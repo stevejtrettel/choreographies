@@ -167,11 +167,10 @@ index; double-double arithmetic for refinement; non-TS background tools
 
 ## Who does what
 
-- **Steve:** numerical algorithms (integrators, optimizers, refinement,
-  continuation, eigensolvers).
-- **Claude:** scaffolding, interface drafts for joint design, test harnesses
-  and reference cases, derivation checks, code review, possibly the viz/app
-  layer.
+- **Steve:** directs. Sets goals, makes design decisions, reviews.
+- **Claude:** plans and writes all the code (numerics included), tests,
+  docs, and literature checks. Builds in small explained pieces and checks
+  in on decisions.
 - **Richard:** (to discuss)
 
 ---

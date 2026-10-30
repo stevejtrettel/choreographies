@@ -6,6 +6,7 @@ A concrete plan for writing the first integrator. Read with:
   `OdeSystem`, `Stepper`, drivers.
 
 Goal: every piece is small, reviewable, and has a test that is written first.
+Claude writes the code; Steve directs and decides.
 
 ---
 
@@ -245,7 +246,7 @@ Each problem has `system`, `y0`, `exact(t, out)` where known, and notes.
 
 Tests are written first; each block in `dop853.test.ts` matches a step.
 
-**Step A: types + test problems** (Claude drafts; Steve reviews). *Done
+**Step A: types + test problems** (Claude). *Done
 2026-10-30.*
 - `types.ts`, `ode-problems.ts`, with self-tests that the exact solutions
   satisfy their ODEs (finite differences).
@@ -254,7 +255,7 @@ Tests are written first; each block in `dop853.test.ts` matches a step.
   Their thresholds were calibrated against a throwaway fixed-step
   implementation.
 
-**Step B: fixed-step DOP853** (Steve). Constructor, buffers, `reset`
+**Step B: fixed-step DOP853** (Claude; Steve reviews). *Done 2026-10-30.* Constructor, buffers, `reset`
 (with `h0` given), `step()` with `fixedStep: true`.
 Tests:
 - one step costs 12 evaluations; `reset` costs 1;
@@ -262,7 +263,7 @@ Tests:
   order `log2(err(h)/err(h/2))` is in [7.5, 8.5] while errors stay above ~1e-12;
 - backward integration (`direction = −1`) returns to the start to ~1e-13.
 
-**Step C: error control** (Steve). Hairer's error estimate, step-size
+**Step C: error control** (Claude; Steve reviews). *Done 2026-10-30.* Hairer's error estimate, step-size
 control, rejection, `hinit`, `tLimit` landing.
 Tests:
 - Kepler e = 0.9 over 3 periods at `rtol = atol ∈ {1e-6, …, 1e-12}`:
@@ -273,7 +274,7 @@ Tests:
 - `step(tLimit)` lands exactly (`t === tLimit`).
 - **Blow-up:** fails cleanly.
 
-**Step D: dense output** (Steve). Lazy stages 14–16, `r0..r7`, `interpolate`.
+**Step D: dense output** (Claude; Steve reviews). *Done 2026-10-30.* Lazy stages 14–16, `r0..r7`, `interpolate`.
 Tests:
 - **local order**: harmonic oscillator, fixed steps; the max over θ of
   |interpolant − local exact flow from `yPrev`| scales like h⁸ (observed order
@@ -282,7 +283,7 @@ Tests:
   (derivative of the interpolant vs `f`, to ~tol);
 - exactly 3 evaluations on the first `interpolate` in a step, 0 on later ones.
 
-**Step E: compensated summation + rewind** (Steve).
+**Step E: compensated summation + rewind** (Claude; Steve reviews).
 Tests:
 - `rewind()` restores the state bitwise;
 - re-stepping after `rewind()` with the same `tLimit` reproduces the step bitwise;
@@ -291,7 +292,7 @@ Tests:
   `rtol = 1e-14`; energy error with `compensated: true` is smaller than
   without. Make this a diagnostic script if it turns out too noisy for a test.
 
-**Step F: `advanceTo` driver** (either of us).
+**Step F: `advanceTo` driver** (Claude; Steve reviews).
 Tests:
 - lands exactly at `tEnd`;
 - `onStep` is called once per accepted step;

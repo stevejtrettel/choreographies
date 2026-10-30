@@ -10,9 +10,9 @@ import test from "node:test";
 
 import { Dop853, type Dop853Options } from "../src/core/integrate/dop853.ts";
 import type { OdeProblem } from "./helpers/ode-problems.ts";
-import { explicitTime, harmonicOscillator, withCounter } from "./helpers/ode-problems.ts";
-
-const STEP_B = { todo: "build step B: fixed-step DOP853" };
+import {
+  arenstorf, blowUp, explicitTime, harmonicOscillator, kepler, withCounter,
+} from "./helpers/ode-problems.ts";
 
 const fixedOptions: Dop853Options = { rtol: 0, atol: 0, fixedStep: true };
 
@@ -33,7 +33,7 @@ function maxAbsDiff(a: Float64Array, b: Float64Array): number {
 
 // --- Step B: fixed-step DOP853 -------------------------------------------------
 
-test("B: reset costs 1 evaluation and each fixed step costs 12", STEP_B, () => {
+test("B: reset costs 1 evaluation and each fixed step costs 12", () => {
   const p = harmonicOscillator(), { system, count } = withCounter(p.system);
   const stepper = new Dop853(system, fixedOptions);
   stepper.reset(0, p.y0, 1, 0.1);
@@ -47,7 +47,7 @@ test("B: reset costs 1 evaluation and each fixed step costs 12", STEP_B, () => {
   assert.equal(stepper.stats.rejected, 0);
 });
 
-test("B: time, previous time, and step size are tracked", STEP_B, () => {
+test("B: time, previous time, and step size are tracked", () => {
   const p = harmonicOscillator(), h = 0.125;
   const stepper = runFixed(p, h, 3);
   assert.equal(stepper.t, 3 * h);        // exact: h is a power of two
@@ -58,7 +58,7 @@ test("B: time, previous time, and step size are tracked", STEP_B, () => {
   assert.equal(back.hNext, -h);
 });
 
-test("B: stepper.y is the same buffer for the stepper's lifetime", STEP_B, () => {
+test("B: stepper.y is the same buffer for the stepper's lifetime", () => {
   const p = harmonicOscillator();
   const stepper = new Dop853(p.system, fixedOptions);
   stepper.reset(0, p.y0, 1, 0.1);
@@ -70,7 +70,7 @@ test("B: stepper.y is the same buffer for the stepper's lifetime", STEP_B, () =>
   assert.notEqual(stepper.y, p.y0, "reset must copy y0, not keep it");
 });
 
-test("B: global order 8 on the harmonic oscillator", STEP_B, () => {
+test("B: global order 8 on the harmonic oscillator", () => {
   // Calibration (one period, N steps): N=8: 5.8e-8, N=16: 2.3e-10, N=32: 8.9e-13,
   // observed orders 7.99, 8.00.
   const p = harmonicOscillator(), exact = new Float64Array(2);
@@ -85,7 +85,7 @@ test("B: global order 8 on the harmonic oscillator", STEP_B, () => {
   }
 });
 
-test("B: stage nodes c are used correctly (explicit time dependence)", STEP_B, () => {
+test("B: stage nodes c are used correctly (explicit time dependence)", () => {
   // One step from t0 = 0.7. Calibration: h=0.4: 3.0e-10, h=0.2: 8.7e-14 (local
   // order > 9). With any wrong node (even c9 off by 1e-3) the error at h=0.2 is
   // ~1e-5 and the observed order drops to ~2.
@@ -101,11 +101,311 @@ test("B: stage nodes c are used correctly (explicit time dependence)", STEP_B, (
   assert.ok(Math.log2(e1 / e2) > 8, `local order ${Math.log2(e1 / e2)}`);
 });
 
-test("B: fixed steps forward then backward return to the start", STEP_B, () => {
+test("B: fixed steps forward then backward return to the start", () => {
   // Calibration: 32 steps over one period and back: 1.3e-13.
   const p = harmonicOscillator(), N = 32, h = p.period! / N;
   const forward = runFixed(p, h, N);
   const back = runFixed(p, h, N, -1, forward.t, Float64Array.from(forward.y));
   assert.ok(Math.abs(back.t - p.t0) < 1e-14, `t = ${back.t}`);
   assert.ok(maxAbsDiff(back.y, p.y0) < 1e-12, `error ${maxAbsDiff(back.y, p.y0)}`);
+});
+
+// --- Step C: error control -------------------------------------------------------
+
+/** Step with error control until t = tEnd exactly. Returns the final status. */
+function integrateTo(stepper: Dop853, tEnd: number, onStep?: () => void): string {
+  for (let guard = 0; guard < 1_000_000; guard++) {
+    if (stepper.t === tEnd) return "reached";
+    const status = stepper.step(tEnd);
+    if (status !== "ok") return status;
+    onStep?.();
+  }
+  return "guard";
+}
+
+function adaptive(p: OdeProblem, tol: number, extra: Partial<Dop853Options> = {}): Dop853 {
+  return new Dop853(p.system, { rtol: tol, atol: tol, ...extra });
+}
+
+test("C: reset without h0 chooses a step (hinit) at the cost of one extra evaluation", () => {
+  const p = kepler(0.5), { system, count } = withCounter(p.system);
+  for (const dir of [1, -1] as const) {
+    const stepper = new Dop853(system, { rtol: 1e-10, atol: 1e-10 });
+    const before = count();
+    stepper.reset(0, p.y0, dir);
+    assert.equal(count() - before, 2);
+    assert.equal(stepper.stats.evaluations, 2);
+    assert.ok(Number.isFinite(stepper.hNext) && stepper.hNext * dir > 0, `hNext = ${stepper.hNext}`);
+  }
+});
+
+test("C: Kepler e = 0.9: energy error tracks the tolerance; steps grow like tol^(-1/8)", () => {
+  // Calibration (3 periods): energy error ≈ 10–20 × tol; accepted steps 79 → 124
+  // → 209 → 349 (ratios 1.57–1.69; ideal 100^(1/8) ≈ 1.78). Position error is
+  // ~2e4 × tol: the run ends at pericentre, where the orbital speed turns the
+  // accumulated phase drift into a large position error. That is the problem,
+  // not the method, so position error is only required to decrease.
+  const p = kepler(0.9), tEnd = 3 * p.period!, exact = new Float64Array(4);
+  p.exact!(tEnd, exact);
+  const energy = (y: Float64Array) => 0.5 * (y[2]! ** 2 + y[3]! ** 2) - 1 / Math.hypot(y[0]!, y[1]!);
+  const tols = [1e-6, 1e-8, 1e-10, 1e-12];
+  const runs = tols.map((tol) => {
+    const stepper = adaptive(p, tol);
+    stepper.reset(p.t0, p.y0);
+    assert.equal(integrateTo(stepper, tEnd), "reached");
+    return {
+      tol,
+      energyErr: Math.abs(energy(stepper.y) + 0.5),
+      posErr: maxAbsDiff(stepper.y, exact),
+      steps: stepper.stats.accepted,
+    };
+  });
+  for (let k = 0; k < runs.length; k++) {
+    const { tol, energyErr, posErr, steps } = runs[k]!;
+    assert.ok(energyErr / tol > 0.1 && energyErr / tol < 100, `tol ${tol}: energy error ${energyErr}`);
+    if (k > 0) {
+      const prev = runs[k - 1]!;
+      if (k < 3) assert.ok(posErr < prev.posErr, `position error should decrease: ${prev.posErr} → ${posErr}`);
+      const ratio = steps / prev.steps;
+      assert.ok(ratio > 1.3 && ratio < 2.5, `step ratio ${ratio} (${prev.steps} → ${steps})`);
+    }
+  }
+});
+
+test("C: Arenstorf orbit closes after one period", () => {
+  const p = arenstorf(), stepper = adaptive(p, 1e-12);
+  stepper.reset(p.t0, p.y0);
+  assert.equal(integrateTo(stepper, p.period!), "reached");
+  // Calibration: closure 8.1e-10 with 298 accepted / 61 rejected steps.
+  const err = maxAbsDiff(stepper.y, p.y0);
+  assert.ok(err < 1e-8, `closure error ${err} after ${stepper.stats.accepted} steps`);
+});
+
+test("C: adaptive forward then backward returns to the start", () => {
+  const p = kepler(0.5), fwd = adaptive(p, 1e-12);
+  fwd.reset(p.t0, p.y0);
+  assert.equal(integrateTo(fwd, p.period!), "reached");
+  const back = adaptive(p, 1e-12);
+  back.reset(fwd.t, Float64Array.from(fwd.y), -1);
+  assert.equal(integrateTo(back, p.t0), "reached");
+  assert.ok(maxAbsDiff(back.y, p.y0) < 1e-9, `error ${maxAbsDiff(back.y, p.y0)}`);
+});
+
+test("C: step(tLimit) lands exactly, then reports reachedLimit", () => {
+  const p = kepler(0.5), stepper = adaptive(p, 1e-9), tLimit = 1.2345678901234567;
+  stepper.reset(p.t0, p.y0);
+  assert.equal(integrateTo(stepper, tLimit), "reached");
+  assert.equal(stepper.t, tLimit);
+  assert.equal(stepper.step(tLimit), "reachedLimit");
+  assert.equal(stepper.t, tLimit);
+});
+
+test("C: an oversized first step is rejected, counted, and recovered from", () => {
+  const p = kepler(0.9), stepper = adaptive(p, 1e-10), exact = new Float64Array(4);
+  stepper.reset(p.t0, p.y0, 1, 3.0);
+  assert.equal(integrateTo(stepper, 2), "reached");
+  assert.ok(stepper.stats.rejected >= 1, `rejected = ${stepper.stats.rejected}`);
+  p.exact!(2, exact);
+  assert.ok(maxAbsDiff(stepper.y, exact) < 1e-8);
+  // Evaluations: 1 (reset) + 12 per accepted step + 11 per rejected attempt.
+  const s = stepper.stats;
+  assert.equal(s.evaluations, 1 + 12 * s.accepted + 11 * s.rejected);
+});
+
+test("C: hmax bounds every step", () => {
+  const p = kepler(0.5), hmax = 0.05, stepper = adaptive(p, 1e-6, { hmax });
+  stepper.reset(p.t0, p.y0);
+  let worst = 0;
+  assert.equal(integrateTo(stepper, 2, () => { worst = Math.max(worst, stepper.t - stepper.tPrev); }), "reached");
+  assert.ok(worst <= hmax * (1 + 1e-12), `largest step ${worst}`);
+});
+
+test("C: blow-up fails cleanly before the singularity, with a finite state", () => {
+  const p = blowUp(), stepper = adaptive(p, 1e-10);
+  stepper.reset(p.t0, p.y0);
+  const status = integrateTo(stepper, 2);
+  assert.ok(status === "stepTooSmall" || status === "tooManyRejections", `status ${status}`);
+  // The numerical blow-up time differs from the exact one by about the tolerance
+  // (calibration: stops at 1 + 1.2e-11).
+  assert.ok(stepper.t < 1 + 1e-8, `t = ${stepper.t}`);
+  assert.ok(stepper.y.every(Number.isFinite));
+});
+
+test("C: NaN from the right-hand side is a rejection, never an accepted state", () => {
+  // y′ = 1, but the right-hand side is NaN once y ≥ 2 (think: past a collision).
+  const system = { dimension: 1, rhs(_t: number, y: Float64Array, out: Float64Array) { out[0] = y[0]! < 2 ? 1 : Number.NaN; } };
+  const stepper = new Dop853(system, { rtol: 1e-8, atol: 1e-8 });
+  stepper.reset(0, Float64Array.of(0), 1, 0.5);
+  const status = integrateTo(stepper, 5);
+  assert.ok(status === "stepTooSmall" || status === "tooManyRejections", `status ${status}`);
+  assert.ok(Number.isFinite(stepper.y[0]!) && stepper.y[0]! <= 2, `y = ${stepper.y[0]}`);
+  assert.ok(Number.isFinite(stepper.hNext), `hNext = ${stepper.hNext}`);
+});
+
+test("C: components beyond errorDimension don't control the step", () => {
+  // y0′ = −y0 (smooth); y1′ = 50·cos(50 t) (fast, but excluded from error control).
+  const make = (errorDimension: number) => ({
+    dimension: 2, errorDimension,
+    rhs(t: number, y: Float64Array, out: Float64Array) { out[0] = -y[0]!; out[1] = 50 * Math.cos(50 * t); },
+  });
+  const steps = (errorDimension: number): number => {
+    const stepper = new Dop853(make(errorDimension), { rtol: 1e-10, atol: 1e-10 });
+    stepper.reset(0, Float64Array.of(1, 0));
+    assert.equal(integrateTo(stepper, 10), "reached");
+    return stepper.stats.accepted;
+  };
+  const restricted = steps(1), full = steps(2);
+  assert.ok(restricted * 5 < full, `steps with errorDimension=1: ${restricted}, with 2: ${full}`);
+});
+
+test("C: an atol array of the wrong length is rejected", () => {
+  const p = kepler(0.5);
+  assert.throws(() => new Dop853(p.system, { rtol: 1e-8, atol: new Float64Array(3) }), RangeError);
+  assert.doesNotThrow(() => new Dop853(p.system, { rtol: 1e-8, atol: new Float64Array(4) }));
+});
+
+// --- Step D: dense output ---------------------------------------------------------
+
+const THETAS = [0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9];
+
+/** Max over interior θ of |interpolant − exact local flow| for one fixed step of size h from (t0, y(t0)). */
+function denseLocalError(p: OdeProblem, t0: number, h: number): number {
+  const n = p.system.dimension, y0 = new Float64Array(n), out = new Float64Array(n), exact = new Float64Array(n);
+  p.exact!(t0, y0);
+  const stepper = runFixed(p, h, 1, 1, t0, y0);
+  let worst = 0;
+  for (const th of THETAS) {
+    const t = t0 + th * h;
+    stepper.interpolate(t, out);
+    p.flow!(t0, y0, t, exact);
+    worst = Math.max(worst, maxAbsDiff(out, exact));
+  }
+  return worst;
+}
+
+test("D: dense output has local order 7 (error ~ h^8) on the harmonic oscillator", () => {
+  const p = harmonicOscillator();
+  const errs = [0.8, 0.4, 0.2].map((h) => denseLocalError(p, 0.3, h));
+  for (let k = 1; k < errs.length; k++) {
+    const order = Math.log2(errs[k - 1]! / errs[k]!);
+    assert.ok(order > 7.3, `observed local order ${order} (errors ${errs})`);
+  }
+});
+
+test("D: dense output uses the extra stage nodes c14..c16 correctly (explicit time)", () => {
+  // Calibration: h=0.2: 4.1e-11, h=0.1: 1.9e-13 (observed order 7.72; 7.31 at the
+  // coarser pair 0.4/0.2, which is still pre-asymptotic).
+  const p = explicitTime();
+  const e1 = denseLocalError(p, 0.7, 0.2), e2 = denseLocalError(p, 0.7, 0.1);
+  assert.ok(e2 < 1e-12, `dense error at h=0.1: ${e2}`);
+  assert.ok(Math.log2(e1 / e2) > 7.3, `observed local order ${Math.log2(e1 / e2)}`);
+});
+
+test("D: interpolation at the step endpoints is exact (bitwise)", () => {
+  const p = kepler(0.5), stepper = adaptive(p, 1e-10), out = new Float64Array(4);
+  stepper.reset(p.t0, p.y0);
+  for (let k = 0; k < 20; k++) {
+    const yBefore = Float64Array.from(stepper.y);
+    assert.equal(stepper.step(), "ok");
+    stepper.interpolate(stepper.t, out);
+    assert.deepEqual([...out], [...stepper.y]);
+    stepper.interpolate(stepper.tPrev, out);
+    assert.deepEqual([...out], [...yBefore]);
+  }
+});
+
+test("D: the interpolant's derivative matches f at both ends of a step (C¹ across steps)", () => {
+  const p = kepler(0.5), stepper = adaptive(p, 1e-12), f = new Float64Array(4);
+  const p0 = new Float64Array(4), p1 = new Float64Array(4), p2 = new Float64Array(4);
+  stepper.reset(p.t0, p.y0);
+  for (let k = 0; k < 10; k++) {
+    const yBefore = Float64Array.from(stepper.y);
+    assert.equal(stepper.step(), "ok");
+    const a = stepper.tPrev, b = stepper.t, d = 1e-4 * (b - a);
+    // One-sided second-order differences: (3p(x) − 4p(x∓d) + p(x∓2d)) / (±2d).
+    for (const [x, sgn, yx] of [[b, 1, stepper.y], [a, -1, yBefore]] as const) {
+      stepper.interpolate(x, p0);
+      stepper.interpolate(x - sgn * d, p1);
+      stepper.interpolate(x - sgn * 2 * d, p2);
+      p.system.rhs(x, yx, f);
+      for (let i = 0; i < 4; i++) {
+        const fd = (3 * p0[i]! - 4 * p1[i]! + p2[i]!) / (2 * sgn * d);
+        assert.ok(Math.abs(fd - f[i]!) < 1e-6 * (1 + Math.abs(f[i]!)), `step ${k} end ${sgn} [${i}]: ${fd} vs ${f[i]}`);
+      }
+    }
+  }
+});
+
+test("D: dense output costs 3 evaluations, once per step", () => {
+  const p = kepler(0.5), { system, count } = withCounter(p.system);
+  const stepper = new Dop853(system, { rtol: 1e-9, atol: 1e-9 }), out = new Float64Array(4);
+  stepper.reset(p.t0, p.y0);
+  for (let k = 0; k < 3; k++) {
+    assert.equal(stepper.step(), "ok");
+    const before = count(), mid = (stepper.tPrev + stepper.t) / 2;
+    stepper.interpolate(stepper.t, out);          // endpoint: no dense output needed
+    assert.equal(count(), before);
+    stepper.interpolate(mid, out);
+    assert.equal(count(), before + 3);
+    stepper.interpolate(stepper.tPrev + 0.3 * (stepper.t - stepper.tPrev), out);
+    assert.equal(count(), before + 3);
+  }
+  assert.equal(stepper.stats.evaluations, count());
+});
+
+test("D: interpolating doesn't change the integration (bitwise)", () => {
+  const p = arenstorf(), out = new Float64Array(4);
+  const plain = adaptive(p, 1e-10), probed = adaptive(p, 1e-10);
+  plain.reset(p.t0, p.y0);
+  probed.reset(p.t0, p.y0);
+  for (let k = 0; k < 100; k++) {
+    assert.equal(plain.step(), "ok");
+    assert.equal(probed.step(), "ok");
+    probed.interpolate((probed.tPrev + probed.t) / 2, out);
+    assert.equal(probed.t, plain.t);
+    assert.deepEqual([...probed.y], [...plain.y]);
+    assert.equal(probed.hNext, plain.hNext);
+  }
+});
+
+test("D: with error control, interpolated values are as accurate as the steps", () => {
+  const p = kepler(0.5), stepper = adaptive(p, 1e-10), out = new Float64Array(4), exact = new Float64Array(4);
+  stepper.reset(p.t0, p.y0);
+  let worstStep = 0, worstDense = 0;
+  while (stepper.t !== p.period!) {
+    assert.equal(stepper.step(p.period!), "ok");
+    p.exact!(stepper.t, exact);
+    worstStep = Math.max(worstStep, maxAbsDiff(stepper.y, exact));
+    for (const th of THETAS) {
+      const t = stepper.tPrev + th * (stepper.t - stepper.tPrev);
+      stepper.interpolate(t, out);
+      p.exact!(t, exact);
+      worstDense = Math.max(worstDense, maxAbsDiff(out, exact));
+    }
+  }
+  assert.ok(worstDense < 10 * worstStep, `dense ${worstDense} vs steps ${worstStep}`);
+});
+
+test("D: backward integration interpolates too", () => {
+  const p = harmonicOscillator(), stepper = adaptive(p, 1e-12), out = new Float64Array(2), exact = new Float64Array(2);
+  stepper.reset(0, p.y0, -1);
+  for (let k = 0; k < 5; k++) {
+    assert.equal(stepper.step(), "ok");
+    assert.ok(stepper.t < stepper.tPrev);
+    const t = (stepper.tPrev + stepper.t) / 2;
+    stepper.interpolate(t, out);
+    p.exact!(t, exact);
+    assert.ok(maxAbsDiff(out, exact) < 1e-11);
+  }
+});
+
+test("D: interpolate outside the last step throws", () => {
+  const p = harmonicOscillator(), stepper = adaptive(p, 1e-9), out = new Float64Array(2);
+  stepper.reset(0, p.y0);
+  assert.throws(() => stepper.interpolate(0.1, out), RangeError);   // no step yet
+  stepper.interpolate(0, out);                                       // but t itself is fine
+  assert.equal(stepper.step(), "ok");
+  assert.throws(() => stepper.interpolate(stepper.t + 1e-3, out), RangeError);
+  assert.throws(() => stepper.interpolate(stepper.tPrev - 1e-3, out), RangeError);
+  assert.throws(() => stepper.interpolate(stepper.t, new Float64Array(3)), RangeError);
 });
