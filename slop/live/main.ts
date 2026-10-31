@@ -17,7 +17,6 @@ import { currentTheme, onThemeChange } from "../../viz/theme.ts";
 // --- physics and data ---------------------------------------------------------------
 
 const system = nBodySystem({ masses: [1, 1, 1] });
-const ode = system.odeSystem();
 const shapes = new ThreeBodyShape([1, 1, 1]);
 const BRAKE_ENERGY = -1;
 const energyOf = (y: Float64Array) => system.energy(y.subarray(0, 6), y.subarray(6, 12));
@@ -48,7 +47,7 @@ const PREVIEW = 40;    // time units used to frame an orbit of unknown period
 
 /** Integrate ahead (without drawing) to find a good view box. */
 function framing(y0: Float64Array, period: number | null): Bounds {
-  const stepper = new Dop853(ode, { rtol: 1e-9, atol: 1e-9 }), y = new Float64Array(12);
+  const stepper = new Dop853(system, { rtol: 1e-9, atol: 1e-9 }), y = new Float64Array(12);
   stepper.reset(0, y0);
   let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
   let L = 3; // clip escaping bodies at ±L (but never smaller than twice the start)
@@ -93,7 +92,7 @@ const tolerance = () => Number(ui.tol.value);
 
 function start(l: Launch): void {
   launch = l;
-  stepper = new Dop853(ode, { rtol: tolerance(), atol: tolerance() });
+  stepper = new Dop853(system, { rtol: tolerance(), atol: tolerance() });
   stepper.reset(0, l.y0);
   simT = 0;
   status = "ok";

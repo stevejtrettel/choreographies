@@ -17,7 +17,7 @@ interface OdeProblem { name: string; system: OdeSystem; t0: number; y0: Float64A
 function figureEight(): OdeProblem {
   const set = JSON.parse(readFileSync(new URL("../data/ics/figure-eight.json", import.meta.url), "utf8")) as InitialConditionSet;
   const ic = set.orbits[0]!, { masses, y0 } = initialState(set, ic);
-  return { name: "figure-eight", system: nBodySystem({ masses }).odeSystem(), t0: 0, y0, period: runLength(ic).period! };
+  return { name: "figure-eight", system: nBodySystem({ masses }), t0: 0, y0, period: runLength(ic).period! };
 }
 
 /** Arenstorf orbit (Hairer–Nørsett–Wanner I, §II.0): restricted three-body problem, rotating frame. */

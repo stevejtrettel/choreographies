@@ -1,5 +1,5 @@
 {
   "title": "Periodic orbits from papers",
-  "description": "Every published initial condition in data/ics/, sorted by type (periodic with J = 0, free fall, periodic with J ≠ 0, relative periodic) and then by paper, with links to the papers. Orbits loop every period; relative periodic ones can be drawn in the inertial or the rotating frame. The panel shows the closure we measure live.",
+  "description": "Every published initial condition in data/ics/, sorted by type (periodic with J = 0, free fall, periodic with J ≠ 0, relative periodic) and then by paper, with links to the papers. Orbits loop every period; relative periodic ones can be drawn in the inertial or the rotating frame. The panel shows the closure we measure live. At each syzygy a line flashes through the three bodies, and the syzygy word (which body is in the middle) builds up at the bottom.",
   "order": 1
 }

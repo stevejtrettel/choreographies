@@ -1,27 +1,34 @@
 // Integrator comparison: a free-fall orbit (equal masses, bodies at rest at
-// (−1/2, 0), (1/2, 0), (x, y)) integrated side by side by DOP853 (adaptive,
+// (−1/2, 0), (1/2, 0), (x, y), scaled to energy E = −1 as in the free-fall
+// example) integrated side by side by DOP853 (adaptive,
 // 8th order) and RK4 (fixed step, 4th order) on one clock. Each trajectory is
 // drawn as dots at the integrator's accepted steps, so their spacing shows; the
 // chart shows max |q_RK4(t) − q_DOP853(t)| at every frame. Click (x, y) in the
 // triangle to choose the start; the default is Li & Liao's periodic orbit F20,
-// the equal-mass one whose closest approach (3.8e-3) is the least close. Even so,
-// RK4 needs h ≈ 1e-5 (3.5 million f-evaluations) to stay within 2e-2 of DOP853
-// over its period; DOP853 at tolerance 1e-13 uses about 74,000 (measured 2026-10-31).
-// Optional URL parameters: ?x=…&y=…&h=<RK4 step>&tol=<DOP853 tolerance>&speed=<time units per second>
+// the equal-mass one whose closest approach is the least close. Even so, RK4
+// needs about 3.5 million f-evaluations to stay within 2e-2 of DOP853 over its
+// period; DOP853 at tolerance 1e-13 uses about 74,000 (measured 2026-10-31,
+// unscaled). Scaled to E = −1, F20 is λ = 4.64 times larger and λ^{3/2} ≈ 10
+// times slower (period 88), so that is h ≈ 1e-4 here.
+// Playback is sped up by λ^{3/2}, so every start animates at its natural pace;
+// "speed" multiplies that.
+// Optional URL parameters: ?x=…&y=…&h=<RK4 step>&tol=<DOP853 tolerance>&speed=<multiplier>
 
 import "../../viz/viz.css";
 import "../page.css";
 import {
-  Dop853, initialState, nBodySystem, Rk4, TraceState, traceTo,
+  Dop853, freeFallStart, initialState, nBodySystem, Rk4, TraceState, traceTo,
   type InitialConditionSet, type SampleStatus, type Stepper,
 } from "../../src/index.ts";
 import { LogChart } from "../../viz/log-chart.ts";
+import { stopMessage } from "../../viz/live-orbit.ts";
 import { OrbitView } from "../../viz/orbit-view.ts";
 import { RegionPicker } from "../../viz/region-picker.ts";
 import { currentTheme, onThemeChange } from "../../viz/theme.ts";
 
 const MASSES = [1, 1, 1];
-const VIEW = { xmin: -1.5, xmax: 1.5, ymin: -1.5, ymax: 1.5 }; // as in the free-fall example
+const ENERGY = -1;
+const VIEW_FACTOR = 2.5; // view half-width, in units of the start's largest distance from the center of mass (as in the free-fall example)
 const system = nBodySystem({ masses: MASSES });
 const params = new URLSearchParams(location.search);
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -40,7 +47,7 @@ const views = { dop: new OrbitView($("dop"), theme, { trailLength: 1500 }), rk: 
 views.dop.setDotsVisible(true);
 views.rk.setDotsVisible(true);
 onThemeChange((t) => { views.dop.applyTheme(t); views.rk.applyTheme(t); });
-const chart = new LogChart($("chart"), { xLabel: "t", yLabel: "|q_RK4 − q_DOP853|", minXSpan: 10 });
+const chart = new LogChart($("chart"), { xLabel: "t", yLabel: "|q_RK4 − q_DOP853|", minXSpan: 50 });
 
 // --- the two runs -------------------------------------------------------------------------------
 
@@ -61,15 +68,19 @@ let runs: Run[] = [];
 let start = { x: 0, y: 0 };
 let simT = 0, lastFrame: number | null = null;
 const a = new Float64Array(12), b = new Float64Array(12);
-const span = VIEW.xmax - VIEW.xmin;
+let span = 1, timeScale = 1; // view width; λ^{3/2} of the current start
 
 /** Start the free-fall orbit with the third body at (x, y), on both integrators. */
 function launch(x: number, y: number): void {
   start = { x, y };
-  const y0 = Float64Array.of(-0.5, 0, 0.5, 0, x, y, 0, 0, 0, 0, 0, 0);
-  system.toCenterOfMassFrame(y0, y0);
+  const { y0, scale } = freeFallStart(system, x, y, ENERGY);
+  let rMax = 0;
+  for (let i = 0; i < 3; i++) rMax = Math.max(rMax, Math.hypot(y0[2 * i]!, y0[2 * i + 1]!));
+  const R = VIEW_FACTOR * rMax, view = { xmin: -R, xmax: R, ymin: -R, ymax: R };
+  span = 2 * R;
+  timeScale = scale ** 1.5;
   const h = Number(hSelect.value), tol = Number(tolSelect.value);
-  const dop = new Dop853(system.odeSystem(), { rtol: tol, atol: tol }), rk = new Rk4(system.odeSystem());
+  const dop = new Dop853(system, { rtol: tol, atol: tol }), rk = new Rk4(system);
   dop.reset(0, y0);
   rk.reset(0, y0, 1, h);
   runs = [
@@ -79,7 +90,7 @@ function launch(x: number, y: number): void {
     const trace = new TraceState(12);
     trace.begin(0, y0);
     r.view.setBodyCount(3, MASSES);
-    r.view.setBounds(VIEW);
+    r.view.setBounds(view);
     r.view.push(y0);
     r.view.pushDot(y0);
     return { ...r, trace, status: "ok" as SampleStatus, pending: [] };
@@ -99,7 +110,7 @@ function launch(x: number, y: number): void {
 function updateLabels(): void {
   for (const r of runs) {
     const { accepted, rejected, evaluations } = r.stepper.stats;
-    const failed = r.status === "ok" ? "" : ` · <span class="failed">stopped at t = ${r.stepper.t.toFixed(3)} (${r.status})</span>`;
+    const failed = r.status === "ok" ? "" : ` · <span class="failed">${stopMessage(system, r.stepper.t, r.stepper.y, r.status)}</span>`;
     r.label.innerHTML = `<b>${r.name}</b> · ${r.setting}<br>${accepted} steps${rejected > 0 ? ` (+${rejected} rejected)` : ""} · ${evaluations} f-evaluations${failed}`;
   }
   $("time").textContent = `t = ${simT.toFixed(2)}`;
@@ -109,7 +120,7 @@ function frame(now: number): void {
   const dt = lastFrame === null ? 0 : Math.min(Math.max(0, (now - lastFrame) / 1000), 0.1);
   lastFrame = now;
   if (runs.length > 0 && runs.some((r) => r.status === "ok")) {
-    const target = simT + Number(speedSelect.value) * dt;
+    const target = simT + Number(speedSelect.value) * timeScale * dt;
     for (const r of runs) {
       if (r.status !== "ok") continue;
       const emit = (t: number, y: Float64Array) => {

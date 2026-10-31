@@ -39,7 +39,7 @@ function check(ok: boolean, what: string): void {
 /** Integrate to T and fit the rotation θ with y(T) ≈ R(θ) y(0); returns θ and the closure after rotating. */
 function fitRotation(set: InitialConditionSet, ic: InitialCondition, T: number): { theta: number; closure: number } {
   const { masses, y0 } = initialState(set, ic), sys = nBodySystem({ masses }), n = y0.length;
-  const st = new Dop853(sys.odeSystem(), { rtol: 1e-13, atol: 1e-13 });
+  const st = new Dop853(sys, { rtol: 1e-13, atol: 1e-13 });
   st.reset(0, y0);
   while (st.t !== T) if (st.step(T) !== "ok") return { theta: NaN, closure: Infinity };
   const a = new Float64Array(n), b = new Float64Array(n);

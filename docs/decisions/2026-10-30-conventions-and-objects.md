@@ -43,3 +43,13 @@ Mathematical things (a system, a loop space, an integrator, …) are
 - own their scratch buffers, so methods don't allocate,
 - expose methods that write into caller-supplied output buffers
   (raw indexing, see [raw-indexing](2026-10-30-raw-indexing.md)).
+
+Added 2026-10-31:
+
+- **A system with equations of motion is itself an `OdeSystem`.** It
+  `implements OdeSystem` (`dimension`, `rhs`) and goes straight to a stepper,
+  e.g. `new Dop853(nBodySystem({ masses }), …)`. There is no separate
+  `odeSystem()` factory.
+- **Things with no parameters are plain functions, not objects.** An
+  example is a coordinate change like Levi-Civita's
+  `toLeviCivita` / `fromLeviCivita`.

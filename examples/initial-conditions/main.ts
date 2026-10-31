@@ -2,6 +2,8 @@
 // sorted by type (computed from the numbers, see orbitType) and then by paper.
 // Integrated live; each period starts over, so orbits loop without drifting.
 // Behind a button in the corner, the shape sphere with the orbit's shape curve.
+// At each syzygy a line flashes through the bodies, and the syzygy word (middle
+// bodies, 1-based; "|" between periods) builds up at the bottom.
 // Optional URL parameters: ?set=<id>&k=<index>&rotating=1&info=1&sphere=1&speed=<time units per second>&tol=<tolerance>&steps=1
 
 import "../../viz/viz.css";
@@ -37,8 +39,20 @@ const s: Vec3 = [0, 0, 0];
 const renderSphere = () => { if (sphereOpen) sphere.render(); requestAnimationFrame(renderSphere); };
 requestAnimationFrame(renderSphere);
 
+// --- the syzygy word: middle bodies (1-based) as the animation reaches each syzygy -------------
+
+// Periods are separated by "|"; only the most recent part is shown.
+const wordEl = document.getElementById("word")!;
+let word = "";
+const showWord = () => {
+  const MAX = 90;
+  wordEl.textContent = word.length > MAX ? "…" + word.slice(word.length - MAX) : word;
+  wordEl.hidden = word.length === 0;
+};
+
 const live = new LiveOrbit(document.getElementById("orbit")!, document.getElementById("overlay")!, {
   onSample: (y) => { if (shape !== null) { shape.shape(y, s); sphere.push(s); } },
+  onSyzygy: (z) => { word += String(z.middle + 1); showWord(); },
   speed: 1,
   // Long periods (up to T ≈ 200) need a tight tolerance to close: see test/initial-conditions.test.ts.
   tolerance: Number(params.get("tol") ?? 1e-14),
@@ -96,7 +110,7 @@ const ZOOM_OUT = 1.25;
  * they get a box around the whole disc they sweep out.
  */
 function framing(sys: NBodySystem, y0: Float64Array, T: number, rotation: number, frame: "inertial" | "rotating" | "none"): Bounds {
-  const st = new Dop853(sys.odeSystem(), { rtol: 1e-10, atol: 1e-10 }), s = new Float64Array(y0.length), r = new Float64Array(y0.length);
+  const st = new Dop853(sys, { rtol: 1e-10, atol: 1e-10 }), s = new Float64Array(y0.length), r = new Float64Array(y0.length);
   st.reset(0, y0);
   let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity, radius = 0;
   for (let f = 0; f <= 800; f++) {
@@ -177,7 +191,9 @@ function start(e: Entry): void {
   head.append(title, toggle);
   info.replaceChildren(head, body);
 
-  const onPeriod = (c: number) => { closure.textContent = c.toExponential(1); };
+  const onPeriod = (c: number) => { closure.textContent = c.toExponential(1); word += " | "; showWord(); };
+  word = "";
+  showWord();
   live.start(masses, y0, framing(sys, y0, T, theta, frame), period !== undefined
     ? { period, ...(rotation !== undefined ? { rotation } : {}), frame: frame === "rotating" ? "rotating" : "inertial", onPeriod }
     : undefined);

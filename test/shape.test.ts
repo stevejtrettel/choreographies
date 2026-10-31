@@ -133,7 +133,7 @@ test("brake from the Lagrange point collapses homothetically, on schedule", () =
   const sys = nBodySystem({ masses: [1, 1, 1] }), shape = new ThreeBodyShape([1, 1, 1]), y0 = new Float64Array(12);
   brakeState(sys, shape, [0, 0, 1], -1, y0);
   const Uhat = 3, r0 = 3, T = (Math.PI / 2) * r0 ** 1.5 / Math.sqrt(2 * Uhat);
-  const stepper = new Dop853(sys.odeSystem(), { rtol: 1e-12, atol: 1e-12 });
+  const stepper = new Dop853(sys, { rtol: 1e-12, atol: 1e-12 });
   stepper.reset(0, y0);
   const y = new Float64Array(12), s: Vec3 = [0, 0, 0];
   const t = 0.9 * T;

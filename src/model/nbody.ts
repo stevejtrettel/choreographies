@@ -2,8 +2,8 @@
 // Conventions (docs/decisions/2026-10-30-conventions-and-objects.md):
 //   K = ½ Σ m_i |q̇_i|²,  L = K + U,  H = K − U,  m_i q̈_i = ∂U/∂q_i,  G = 1.
 // Layouts (docs/decisions/2026-10-30-raw-indexing.md): positions, velocities,
-// forces are body-major [x0, y0, x1, y1, …] (length 2N). The ODE state is
-// [q | v] (length 4N): all positions, then all velocities.
+// forces are body-major [x0, y0, x1, y1, …] (length 2N). As an OdeSystem the
+// state is [q | v] (length 4N): all positions, then all velocities.
 
 import type { OdeSystem } from "../integrate/types.ts";
 
@@ -14,7 +14,7 @@ export interface NBodyOptions {
   readonly exponent?: number;
 }
 
-export class NBodySystem {
+export class NBodySystem implements OdeSystem {
   /** Number of bodies N. */
   readonly bodies: number;
   readonly masses: Float64Array;
@@ -22,6 +22,8 @@ export class NBodySystem {
   readonly exponent: number;
   /** Length of a position or velocity vector: 2N. */
   readonly configDimension: number;
+  /** Length of the ODE state [q | v]: 4N. */
+  readonly dimension: number;
 
   private readonly massProducts: Float64Array; // m_i m_j, row-major N×N
 
@@ -35,6 +37,7 @@ export class NBodySystem {
     this.masses = Float64Array.from(options.masses);
     this.exponent = a;
     this.configDimension = 2 * N;
+    this.dimension = 4 * N;
     this.massProducts = new Float64Array(N * N);
     for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) this.massProducts[i * N + j] = this.masses[i]! * this.masses[j]!;
   }
@@ -72,6 +75,37 @@ export class NBodySystem {
   /** H = K − U. */
   energy(q: Float64Array, v: Float64Array): number {
     return this.kineticEnergy(v) - this.forceFunction(q);
+  }
+
+  /**
+   * Rescale a state [q | v] (length 4N) to have energy `energy`, using the
+   * scaling symmetry: q → λq, v → λ^(−a/2) v (and t → λ^(1+a/2) t) maps
+   * solutions to solutions and multiplies H by λ^(−a). So
+   * λ = (H / energy)^(1/a), which needs H and `energy` of the same sign
+   * (both negative for bound motion). Writes into out (may be y); returns λ.
+   * Example: a brake state (v = 0) has H = −U, so for energy −1 (Newtonian)
+   * the positions are multiplied by U.
+   */
+  scaleToEnergy(y: Float64Array, energy: number, out: Float64Array): number {
+    const d = this.configDimension, H = this.energy(y.subarray(0, d), y.subarray(d));
+    if (!(H / energy > 0 && Number.isFinite(H / energy))) {
+      throw new RangeError(`scaleToEnergy: energy ${H} cannot be scaled to ${energy} (signs must match)`);
+    }
+    const lambda = (H / energy) ** (1 / this.exponent), vFactor = lambda ** (-this.exponent / 2);
+    for (let k = 0; k < d; k++) { out[k] = lambda * y[k]!; out[d + k] = vFactor * y[d + k]!; }
+    return lambda;
+  }
+
+  /** The closest pair of bodies (i < j) in configuration q and their distance. */
+  closestPair(q: Float64Array): { i: number; j: number; distance: number } {
+    let best = { i: 0, j: 1, distance: Infinity };
+    for (let i = 0; i < this.bodies; i++) {
+      for (let j = i + 1; j < this.bodies; j++) {
+        const r = Math.hypot(q[2 * j]! - q[2 * i]!, q[2 * j + 1]! - q[2 * i + 1]!);
+        if (r < best.distance) best = { i, j, distance: r };
+      }
+    }
+    return best;
   }
 
   /** J = Σ m_i (x_i ẏ_i − y_i ẋ_i), about the origin. */
@@ -160,24 +194,19 @@ export class NBodySystem {
   }
 
   /**
-   * Newton's equations as a first-order system on the state [q | v] (length 4N):
+   * Newton's equations as a first-order system on the state [q | v]:
    * q̇ = v, v̇ = accelerations(q). All components are under error control.
    */
-  odeSystem(): OdeSystem {
+  rhs(_t: number, y: Float64Array, out: Float64Array): void {
     const d = this.configDimension;
-    return {
-      dimension: 2 * d,
-      rhs: (_t, y, out) => {
-        for (let k = 0; k < d; k++) out[k] = y[d + k]!;
-        this.kernel(y, 0, out, d, true);
-      },
-    };
+    for (let k = 0; k < d; k++) out[k] = y[d + k]!;
+    this.kernel(y, 0, out, d, true);
   }
 
   /**
    * The one hot loop. Reads positions from q[qOff ..], writes forces (or
    * accelerations, if `perMass`) into out[outOff ..] when out is given, and
-   * returns U. Offsets let odeSystem() work on [q | v] without subarrays.
+   * returns U. Offsets let rhs() work on [q | v] without subarrays.
    */
   private kernel(q: Float64Array, qOff: number, out: Float64Array | null, outOff: number, perMass: boolean): number {
     const N = this.bodies, a = this.exponent, mm = this.massProducts, newton = a === 1;

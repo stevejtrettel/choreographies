@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
+import { freeFallStart } from "../src/ics/free-fall.ts";
 import { initialState, orbitType, runLength, type InitialCondition, type InitialConditionSet } from "../src/ics/initial-conditions.ts";
 import { Dop853 } from "../src/integrate/dop853.ts";
 import { nBodySystem } from "../src/model/nbody.ts";
@@ -20,7 +21,7 @@ const set = (id: string) => {
 function closure(s: InitialConditionSet, ic: InitialCondition, tol: number): number {
   const { masses, y0 } = initialState(s, ic), { period: T, rotation } = runLength(ic);
   assert.ok(T !== undefined, `${ic.name}: period`);
-  const sys = nBodySystem({ masses }), st = new Dop853(sys.odeSystem(), { rtol: tol, atol: tol });
+  const sys = nBodySystem({ masses }), st = new Dop853(sys, { rtol: tol, atol: tol });
   st.reset(0, y0);
   while (st.t !== T) assert.equal(st.step(T), "ok", `${s.id} / ${ic.name}`);
   const target = new Float64Array(y0.length);
@@ -187,4 +188,19 @@ test("the entry kinds produce the documented states", () => {
   assert.ok(close(nBodySystem({ masses: [1, 1, 1] }).angularMomentum(j.subarray(0, 6), j.subarray(6)), 0.7));
   assert.throws(() => initialState(s, { name: "bad", kind: "collinear-vertical", x: [1, 2], ydot: [0, 0, 0] }), RangeError);
   assert.throws(() => initialState({ ...s, masses: [1, 1, 2] }, s.orbits[6]!), RangeError, "Jacobi form needs equal masses");
+});
+
+test("freeFallStart: at rest, center of mass at the origin, energy −1, same shape as the triangle point", () => {
+  const system = nBodySystem({ masses: [1, 1, 1] });
+  const { y0, scale } = freeFallStart(system, 0.25, 0.4);
+  assert.ok(y0.subarray(6).every((v) => v === 0));
+  assert.ok(Math.abs(system.energy(y0.subarray(0, 6), y0.subarray(6)) + 1) < 1e-14);
+  const c = new Float64Array(2);
+  system.centerOfMass(y0.subarray(0, 6), c);
+  assert.ok(Math.abs(c[0]!) < 1e-14 && Math.abs(c[1]!) < 1e-14);
+  // λ = U of the unscaled start; distances scale by λ (bodies 1, 2 were 1 apart).
+  const raw = Float64Array.of(-0.5, 0, 0.5, 0, 0.25, 0.4);
+  assert.ok(Math.abs(scale - system.forceFunction(raw)) < 1e-14);
+  assert.ok(Math.abs(Math.hypot(y0[2]! - y0[0]!, y0[3]! - y0[1]!) - scale) < 1e-13);
+  assert.ok(Math.abs(system.energy(freeFallStart(system, 0.25, 0.4, -3).y0.subarray(0, 6), new Float64Array(6)) + 3) < 1e-13);
 });

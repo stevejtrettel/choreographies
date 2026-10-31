@@ -11,12 +11,32 @@
 //   rotating: restart from y(0) and draw R(−θ t/T) y(t), in which the orbit closes.
 //             The background axes are the inertial x and y directions, so they turn
 //             by −θ per period.
+//
+// Syzygies (three bodies, with onSyzygy): each accepted step is scanned for
+// collinear instants; when the animation reaches one, a line through the three
+// bodies flashes and onSyzygy is called. With a period T, a period's syzygies
+// are those in [0, T − δ), δ = 1e-7 T: a crossing at T is the next period's
+// starting syzygy, so it is counted once, at the start.
 
 import {
-  Dop853, nBodySystem, TraceState, traceTo, type NBodySystem, type SampleStatus,
+  Dop853, nBodySystem, SyzygyDetector, TraceState, traceTo, type NBodySystem, type SampleStatus, type Syzygy,
 } from "../src/index.ts";
 import { OrbitView, type Bounds } from "./orbit-view.ts";
 import { currentTheme, onThemeChange } from "./theme.ts";
+
+/** A syzygy line extends past each outer body by this times their separation (total 1 + 2·this). */
+const SYZYGY_LINE_EXTEND = 0.5;
+
+/**
+ * Why an integration stopped, in words. A collapsed step (or overflow) almost
+ * always means a near-collision: name the closest pair and their distance.
+ * Bodies are numbered from 1, as in the papers.
+ */
+export function stopMessage(system: NBodySystem, t: number, y: Float64Array, status: SampleStatus): string {
+  const { i, j, distance } = system.closestPair(y.subarray(0, system.configDimension));
+  const what = status === "stepTooSmall" || status === "nonFinite" ? "near-collision" : status === "tooManySteps" ? "too many steps" : "the step was rejected too often";
+  return `Stopped at t = ${t.toFixed(4)}: ${what}. Bodies ${i + 1} and ${j + 1} were ${distance.toExponential(1)} apart (${status}).`;
+}
 
 export interface LiveOrbitOptions {
   /** Time units per second of wall-clock time. */
@@ -28,6 +48,8 @@ export interface LiveOrbitOptions {
   readonly showSteps?: boolean;
   /** Called with every state drawn (each trail sample, and the start), e.g. to feed a second view. */
   readonly onSample?: (y: Float64Array) => void;
+  /** Three bodies: detect syzygies, flash the line through the bodies, and report each one when it is drawn. */
+  readonly onSyzygy?: (s: Syzygy) => void;
 }
 
 /** How to loop a (relative) periodic orbit. */
@@ -56,6 +78,10 @@ export class LiveOrbit {
   // Accepted steps not yet reached by the drawn trail (the stepper runs ahead of
   // the frame time); each becomes a dot once the trail gets there.
   private pendingSteps: { t: number; y: Float64Array }[] = [];
+  // Syzygies found but not yet reached by the animation (null: not detecting).
+  private syzygies: SyzygyDetector | null = null;
+  private pendingSyzygies: Syzygy[] = [];
+  private skipSyzygiesBefore = -Infinity; // just after a start syzygy, the same crossing found again
   private bounds: Bounds = { xmin: -1, xmax: 1, ymin: -1, ymax: 1 };
   private simT = 0;
   private periods = 0; // full periods completed since start()
@@ -79,7 +105,7 @@ export class LiveOrbit {
    */
   start(masses: readonly number[], y0: Float64Array, bounds: Bounds, loop?: Loop): void {
     this.system = nBodySystem({ masses: [...masses] });
-    this.stepper = new Dop853(this.system.odeSystem(), { rtol: this.options.tolerance, atol: this.options.tolerance });
+    this.stepper = new Dop853(this.system, { rtol: this.options.tolerance, atol: this.options.tolerance });
     this.stepper.reset(0, y0);
     this.trace = new TraceState(y0.length);
     this.trace.begin(0, y0);
@@ -98,6 +124,32 @@ export class LiveOrbit {
     this.view.setBounds(bounds);
     this.view.push(this.y);
     this.options.onSample?.(this.y);
+    this.syzygies = this.options.onSyzygy !== undefined && this.system.bodies === 3 ? new SyzygyDetector() : null;
+    this.beginSyzygies(this.start0);
+  }
+
+  /** Start watching for syzygies from the start of a period (or run); report a start on one. */
+  private beginSyzygies(y: Float64Array): void {
+    this.pendingSyzygies = [];
+    this.skipSyzygiesBefore = -Infinity;
+    if (this.syzygies === null) return;
+    const s = this.syzygies.begin(0, y);
+    if (s !== null) {
+      this.showSyzygy(s);
+      this.skipSyzygiesBefore = 1e-7 * (this.loop?.period ?? 1);
+    }
+  }
+
+  /** Flash the line through the bodies at syzygy s (in the drawn frame) and report it. */
+  private showSyzygy(s: Syzygy): void {
+    const q = new Float64Array(s.y.length), a = this.drawAngle(s.t);
+    if (a === 0) q.set(s.y); else this.system!.rotateAboutCenterOfMass(s.y, a, q);
+    // Through the two outer bodies (the pair other than the middle body), extended
+    // past each by SYZYGY_LINE_EXTEND times their separation.
+    const [i, j] = ([[1, 2], [0, 2], [0, 1]] as const)[s.middle], e = SYZYGY_LINE_EXTEND;
+    const dx = q[2 * j]! - q[2 * i]!, dy = q[2 * j + 1]! - q[2 * i + 1]!;
+    this.view.flashLine(q[2 * i]! - e * dx, q[2 * i + 1]! - e * dy, q[2 * j]! + e * dx, q[2 * j + 1]! + e * dy);
+    this.options.onSyzygy?.(s);
   }
 
   /** Draw the trails as dots at the accepted integrator steps (true) or as curves (false). */
@@ -130,6 +182,7 @@ export class LiveOrbit {
       };
       const dot = new Float64Array(this.y.length);
       const emit = (t: number, s: Float64Array) => {
+        while (this.pendingSyzygies.length > 0 && this.pendingSyzygies[0]!.t <= t) this.showSyzygy(this.pendingSyzygies.shift()!);
         while (this.pendingSteps.length > 0 && this.pendingSteps[0]!.t <= t) {
           const p = this.pendingSteps.shift()!;
           draw(p.t, p.y, dot);
@@ -143,7 +196,13 @@ export class LiveOrbit {
       // step also gets a dot, so the integrator's actual steps can be shown.
       const opts = {
         ds: 0.003 * span, dtMax: 0.05, positions: 2 * system.bodies,
-        onStep: () => this.pendingSteps.push({ t: stepper.t, y: stepper.y.slice() }),
+        onStep: () => {
+          this.pendingSteps.push({ t: stepper.t, y: stepper.y.slice() });
+          if (this.syzygies === null) return;
+          // Keep this period's syzygies: after a start syzygy's echo, before T − δ.
+          const end = this.loop !== null ? this.loop.period * (1 - 1e-7) : Infinity;
+          for (const z of this.syzygies.scan(stepper)) if (z.t >= this.skipSyzygiesBefore && z.t < end) this.pendingSyzygies.push(z);
+        },
       };
       // Finish each full period exactly, then start over (no drift).
       const loop = this.loop;
@@ -163,6 +222,7 @@ export class LiveOrbit {
         stepper.reset(0, this.start0);
         trace.begin(0, this.start0);
         this.pendingSteps = []; // steps past T belong to the discarded continuation
+        this.beginSyzygies(this.start0);
         target -= loop.period;
         this.periods += 1;
       }
@@ -172,7 +232,7 @@ export class LiveOrbit {
       if (loop !== null) this.view.setAxesAngle(this.drawAngle(target) - (loop.frame === "rotating" ? (loop.rotation ?? 0) * this.periods : 0));
       if (this.status !== "ok") {
         this.overlay.hidden = false;
-        this.overlay.textContent = `Integration stopped at t = ${stepper.t.toFixed(6)} (${this.status}).`;
+        this.overlay.textContent = stopMessage(system, stepper.t, stepper.y, this.status);
       }
     }
     this.view.render();

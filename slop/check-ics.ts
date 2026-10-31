@@ -24,7 +24,7 @@ for (const set of sets) {
   for (const ic of set.orbits) {
     const { masses, y0 } = initialState(set, ic), { period: T, rotation } = runLength(ic);
     if (T === undefined) continue;
-    const sys = nBodySystem({ masses }), n = y0.length, st = new Dop853(sys.odeSystem(), { rtol: tol, atol: tol });
+    const sys = nBodySystem({ masses }), n = y0.length, st = new Dop853(sys, { rtol: tol, atol: tol });
     st.reset(0, y0);
     let rmin = Infinity, ok = true;
     while (st.t !== T) {

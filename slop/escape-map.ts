@@ -28,7 +28,6 @@ const TOL_VERIFY = 1e-12;   // second run; disagreement → gray
 
 const MASSES = [1, 1, 1];
 const system = nBodySystem({ masses: MASSES });
-const ode = system.odeSystem();
 
 /** Body that has escaped (0, 1, 2), or −1. */
 function escapedBody(y: Float64Array): number {
@@ -54,7 +53,7 @@ interface Outcome { body: number; t: number; minR: number; failed: boolean }
 function run(x: number, y: number, tol: number): Outcome {
   const y0 = Float64Array.of(-0.5, 0, 0.5, 0, x, y, 0, 0, 0, 0, 0, 0);
   system.toCenterOfMassFrame(y0, y0);
-  const st = new Dop853(ode, { rtol: tol, atol: tol });
+  const st = new Dop853(system, { rtol: tol, atol: tol });
   st.reset(0, y0);
   let minR = Infinity, n = 0;
   while (st.t < T_MAX) {

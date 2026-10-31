@@ -18,6 +18,8 @@ const MIN_TRAIL_WIDTH = 0.75; // px
 const BODY_RADIUS = 0.012; // fraction of the larger view span, for the heaviest body
 const DOT_SIZE = 3;        // px
 const DOT_CAP = 6000;      // dots kept (oldest dropped first)
+const FLASH_MS = 800;      // a flashed line fades out over this long (wall-clock)
+const FLASH_WIDTH = 1.5;   // px
 
 export class OrbitView {
   private readonly renderer: THREE.WebGLRenderer;
@@ -44,6 +46,8 @@ export class OrbitView {
   private dotsDirty = false;
   private dotsVisible = false;
   private readonly dotTexture = OrbitView.circleTexture();
+  // Briefly shown lines (e.g. through the bodies at a syzygy), fading out.
+  private flashes: { line: Line2; material: LineMaterial; born: number }[] = [];
 
   constructor(container: HTMLElement, theme: Theme, options: { trailLength?: number } = {}) {
     this.container = container;
@@ -93,7 +97,19 @@ export class OrbitView {
     }
     this.filled = 0;
     this.setupDots(n);
+    this.clearFlashes();
     this.updateDiscScale();
+  }
+
+  /** Show the segment (x0, y0)–(x1, y1) briefly; it fades out over FLASH_MS. */
+  flashLine(x0: number, y0: number, x1: number, y1: number): void {
+    const geometry = new LineGeometry();
+    geometry.setPositions([x0, y0, 0.5, x1, y1, 0.5]);
+    const material = new LineMaterial({ color: this.theme.text, linewidth: FLASH_WIDTH, worldUnits: false, transparent: true, opacity: 1 });
+    material.resolution.set(this.container.clientWidth, this.container.clientHeight);
+    const line = new Line2(geometry, material);
+    this.scene.add(line);
+    this.flashes.push({ line, material, born: performance.now() });
   }
 
   setBounds(bounds: Bounds): void {
@@ -163,6 +179,7 @@ export class OrbitView {
   }
 
   render(): void {
+    if (this.flashes.length > 0) this.fadeFlashes();
     if (this.dirty && this.filled >= 2) this.updateTrails();
     this.dirty = false;
     if (this.dotsDirty) this.updateDots();
@@ -186,6 +203,23 @@ export class OrbitView {
   }
 
   // --- internals ------------------------------------------------------------------
+
+  private fadeFlashes(): void {
+    const now = performance.now();
+    this.flashes = this.flashes.filter((f) => {
+      const age = (now - f.born) / FLASH_MS;
+      if (age < 1) { f.material.opacity = 1 - age; return true; }
+      this.scene.remove(f.line);
+      f.line.geometry.dispose();
+      f.material.dispose();
+      return false;
+    });
+  }
+
+  private clearFlashes(): void {
+    for (const f of this.flashes) { this.scene.remove(f.line); f.line.geometry.dispose(); f.material.dispose(); }
+    this.flashes = [];
+  }
 
   private setupDots(n: number): void {
     if (this.dots) {
@@ -283,6 +317,7 @@ export class OrbitView {
     this.renderer.domElement.style.width = "100%";
     this.renderer.domElement.style.height = "100%";
     for (const b of this.bodies) b.material.resolution.set(w, h);
+    for (const f of this.flashes) f.material.resolution.set(w, h);
 
     const { xmin, xmax, ymin, ymax } = this.bounds;
     const cx = (xmin + xmax) / 2, cy = (ymin + ymax) / 2;

@@ -99,18 +99,18 @@ test("U, H, J, I are unchanged by rotating the configuration", () => {
   close(sys.momentOfInertia(qr), sys.momentOfInertia(q), 1e-12, "I");
 });
 
-test("odeSystem matches the test-only figure-eight right-hand side exactly", () => {
-  const sys = nBodySystem({ masses: [1, 1, 1] }), ode = sys.odeSystem(), ref = figureEight();
+test("rhs matches the test-only figure-eight right-hand side exactly", () => {
+  const sys = nBodySystem({ masses: [1, 1, 1] }), ref = figureEight();
   const a = new Float64Array(12), b = new Float64Array(12);
-  ode.rhs(0, ref.y0, a);
+  sys.rhs(0, ref.y0, a);
   ref.system.rhs(0, ref.y0, b);
-  assert.equal(ode.dimension, 12);
+  assert.equal(sys.dimension, 12);
   for (let k = 0; k < 12; k++) close(a[k]!, b[k]!, 1e-15, `component ${k}`);
 });
 
 test("energy and angular momentum are conserved along the figure-eight", () => {
   const sys = nBodySystem({ masses: [1, 1, 1] }), ref = figureEight();
-  const stepper = new Dop853(sys.odeSystem(), { rtol: 1e-12, atol: 1e-12 });
+  const stepper = new Dop853(sys, { rtol: 1e-12, atol: 1e-12 });
   const H = (y: Float64Array) => sys.energy(y.subarray(0, 6), y.subarray(6));
   const J = (y: Float64Array) => sys.angularMomentum(y.subarray(0, 6), y.subarray(6));
   const H0 = H(ref.y0), J0 = J(ref.y0);
@@ -164,6 +164,29 @@ test("rotateAboutCenterOfMass: keeps the center of mass, momentum, E and J; rota
   close(J(out), J(y), 1e-14, "J about the center of mass");
   sys.rotateAboutCenterOfMass(out, -a, out); // in place, and back
   for (let k = 0; k < 12; k++) close(out[k]!, y[k]!, 1e-15, `round trip ${k}`);
+});
+
+test("scaleToEnergy: hits the target energy; brake states scale by U; solutions map to solutions", () => {
+  const sys = nBodySystem({ masses: [1, 2, 3] });
+  const y = Float64Array.of(0.3, -0.7, 1.1, 0.4, -0.5, 0.9, 0.2, 0.1, -0.3, 0.5, 0.7, -0.2), out = new Float64Array(12);
+  const H = sys.energy(y.subarray(0, 6), y.subarray(6));
+  const lambda = sys.scaleToEnergy(y, -1, out);
+  close(sys.energy(out.subarray(0, 6), out.subarray(6)), -1, 1e-14, "energy −1");
+  close(lambda, H / -1, 1e-14, "λ = H / E for the Newtonian force");
+  // At rest, λ = U: the free-fall triangle scaled to E = −1.
+  const rest = Float64Array.of(-0.5, 0, 0.5, 0, 0.25, 0.4, 0, 0, 0, 0, 0, 0), U = nBodySystem({ masses: [1, 1, 1] }).forceFunction(rest.subarray(0, 6));
+  close(nBodySystem({ masses: [1, 1, 1] }).scaleToEnergy(rest, -1, rest), U, 1e-15, "λ = U at rest");
+  close(rest[4]!, 0.25 * U, 1e-15, "positions multiplied by U");
+  // Strong force (a = 2): H scales by λ^−2.
+  const strong = nBodySystem({ masses: [1, 2, 3], exponent: 2 });
+  strong.scaleToEnergy(y, -1, out);
+  close(strong.energy(out.subarray(0, 6), out.subarray(6)), -1, 1e-13, "energy −1, a = 2");
+  assert.throws(() => sys.scaleToEnergy(y, 1, out), RangeError, "a bound state cannot be scaled to positive energy");
+});
+
+test("closestPair finds the nearest two bodies", () => {
+  const sys = nBodySystem({ masses: [1, 1, 1, 1] });
+  assert.deepEqual(sys.closestPair(Float64Array.of(0, 0, 5, 0, 5, 0.25, -3, 1)), { i: 1, j: 2, distance: 0.25 });
 });
 
 test("invalid inputs are rejected", () => {

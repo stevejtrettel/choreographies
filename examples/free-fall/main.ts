@@ -1,20 +1,25 @@
-// Free-fall (brake) orbits, equal masses: bodies at rest at (−1/2, 0), (1/2, 0), (x, y).
-// Click (x, y) in the region x ≥ 0, y ≥ 0, (x + 1/2)² + y² ≤ 1 to integrate it live.
-// Drawn in the center-of-mass frame, in a fixed view.
-// Optional URL parameters: ?x=…&y=…&speed=<time units per second>&tol=<tolerance>&steps=1
+// Free-fall (brake) orbits, equal masses: bodies at rest at (−1/2, 0), (1/2, 0), (x, y),
+// scaled to energy E = −1 (positions × U, see freeFallStart), so (x, y) only picks
+// the starting shape. Click (x, y) in the region x ≥ 0, y ≥ 0, (x + 1/2)² + y² ≤ 1
+// to integrate it live, in the center-of-mass frame, in a view sized to the start.
+// The scaled motion is λ^{3/2} times slower (λ = U); playback is sped up by the
+// same factor, so every start animates at its natural pace.
+// Optional URL parameters: ?x=…&y=…&speed=<multiplier>&tol=<tolerance>&steps=1
 
 import "../../viz/viz.css";
 import "../page.css";
-import { initialState, nBodySystem, type InitialConditionSet } from "../../src/index.ts";
+import { freeFallStart, initialState, nBodySystem, type InitialConditionSet } from "../../src/index.ts";
 import { RegionPicker } from "../../viz/region-picker.ts";
 import { LiveOrbit } from "../../viz/live-orbit.ts";
 
 const MASSES = [1, 1, 1];
-const VIEW = { xmin: -1.5, xmax: 1.5, ymin: -1.5, ymax: 1.5 };
+const ENERGY = -1;
+const VIEW_FACTOR = 2.5; // view half-width, in units of the start's largest distance from the center of mass
 
 const params = new URLSearchParams(location.search);
+const speedFactor = Number(params.get("speed") ?? 1);
 const live = new LiveOrbit(document.getElementById("orbit")!, document.getElementById("overlay")!, {
-  speed: Number(params.get("speed") ?? 1),
+  speed: speedFactor,
   tolerance: Number(params.get("tol") ?? 1e-12),
   trailLength: 2000,
   showSteps: params.get("steps") === "1",
@@ -42,13 +47,16 @@ const files = import.meta.glob<InitialConditionSet>("../../data/ics/li-liao-2018
 const table = Object.values(files)[0]!;
 const points = table.orbits.filter((ic) => ic.masses?.every((m) => m === 1) ?? true).map((ic) => {
   const { y0 } = initialState(table, ic);
-  return { label: ic.name, x: y0[4]!, y: y0[5]! };
+  return { label: ic.name.replace(/ \(.*\)$/, ""), x: y0[4]!, y: y0[5]! }; // "F15 (1, 1, 1)" → "F15"
 });
 
 function launch(x: number, y: number): void {
-  const y0 = Float64Array.of(-0.5, 0, 0.5, 0, x, y, 0, 0, 0, 0, 0, 0);
-  system.toCenterOfMassFrame(y0, y0);
-  live.start(MASSES, y0, VIEW);
+  const { y0, scale } = freeFallStart(system, x, y, ENERGY);
+  let r = 0;
+  for (let i = 0; i < 3; i++) r = Math.max(r, Math.hypot(y0[2 * i]!, y0[2 * i + 1]!));
+  const R = VIEW_FACTOR * r;
+  live.setSpeed(speedFactor * scale ** 1.5);
+  live.start(MASSES, y0, { xmin: -R, xmax: R, ymin: -R, ymax: R });
   picker.setCurrent(x, y);
   const url = new URL(location.href);
   url.searchParams.set("x", String(x));
