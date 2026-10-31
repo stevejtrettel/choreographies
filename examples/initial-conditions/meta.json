@@ -1,5 +1,5 @@
 {
   "title": "Initial conditions",
-  "description": "Pick an initial condition from the dropdown and watch it integrate live. Add more by dropping a JSON file in data/ics/.",
+  "description": "Pick an initial condition from the dropdown and watch it integrate live. Orbits with a known period start over every period, so they loop without drifting. Add more by dropping a JSON file in data/ics/.",
   "order": 1
 }

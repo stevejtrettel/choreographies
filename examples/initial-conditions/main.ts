@@ -40,7 +40,8 @@ function framing(sys: NBodySystem, y0: Float64Array, T: number): Bounds {
 function start(set: InitialConditionSet, ic: InitialCondition): void {
   const { masses, y0 } = initialState(set, ic);
   const { period, duration } = runLength(ic);
-  live.start(masses, y0, framing(nBodySystem({ masses }), y0, period ?? duration ?? 20));
+  // With a period, the orbit starts over from y0 every period (no drift).
+  live.start(masses, y0, framing(nBodySystem({ masses }), y0, period ?? duration ?? 20), period);
 }
 
 // One option per entry; sets with several entries become a group.

@@ -2,6 +2,9 @@
 // OrbitView. Trails are sampled by distance (traceTo), so close encounters stay
 // smooth. If the integration stops (e.g. a near-collision collapses the step
 // size), a one-line message appears in `overlay`.
+//
+// Periodic orbits: given a period T, the integration runs exactly to T and then
+// starts over from y0, so a periodic orbit loops forever without drifting.
 
 import {
   Dop853, nBodySystem, TraceState, traceTo, type NBodySystem, type SampleStatus,
@@ -25,6 +28,8 @@ export class LiveOrbit {
   private stepper: Dop853 | null = null;
   private trace: TraceState | null = null;
   private y = new Float64Array(0);
+  private y0 = new Float64Array(0);
+  private period: number | null = null;
   private bounds: Bounds = { xmin: -1, xmax: 1, ymin: -1, ymax: 1 };
   private simT = 0;
   private status: SampleStatus = "ok";
@@ -38,14 +43,19 @@ export class LiveOrbit {
     requestAnimationFrame((now) => this.frame(now));
   }
 
-  /** Start integrating state y0 = [q | v] for the given masses, drawn in `bounds`. */
-  start(masses: readonly number[], y0: Float64Array, bounds: Bounds): void {
+  /**
+   * Start integrating state y0 = [q | v] for the given masses, drawn in
+   * `bounds`. With a `period`, restart from y0 every time t reaches it.
+   */
+  start(masses: readonly number[], y0: Float64Array, bounds: Bounds, period?: number): void {
     this.system = nBodySystem({ masses: [...masses] });
     this.stepper = new Dop853(this.system.odeSystem(), { rtol: this.options.tolerance, atol: this.options.tolerance });
     this.stepper.reset(0, y0);
     this.trace = new TraceState(y0.length);
     this.trace.begin(0, y0);
     this.y = Float64Array.from(y0);
+    this.y0 = Float64Array.from(y0);
+    this.period = period !== undefined && period > 0 ? period : null;
     this.bounds = bounds;
     this.simT = 0;
     this.status = "ok";
@@ -61,10 +71,19 @@ export class LiveOrbit {
     this.lastFrame = now;
     const { system, stepper, trace } = this;
     if (system !== null && stepper !== null && trace !== null && this.status === "ok") {
-      const target = this.simT + this.options.speed * dt;
+      let target = this.simT + this.options.speed * dt;
       const span = Math.max(this.bounds.xmax - this.bounds.xmin, this.bounds.ymax - this.bounds.ymin);
-      this.status = traceTo(stepper, target, trace, (_t, s) => { this.y.set(s); this.view.push(this.y); },
-        { ds: 0.003 * span, dtMax: 0.05, positions: 2 * system.bodies });
+      const emit = (_t: number, s: Float64Array) => { this.y.set(s); this.view.push(this.y); };
+      const opts = { ds: 0.003 * span, dtMax: 0.05, positions: 2 * system.bodies };
+      // Finish each full period exactly, then start over from y0 (no drift).
+      while (this.period !== null && target >= this.period && this.status === "ok") {
+        this.status = traceTo(stepper, this.period, trace, emit, opts);
+        if (this.status !== "ok") break;
+        stepper.reset(0, this.y0);
+        trace.begin(0, this.y0);
+        target -= this.period;
+      }
+      if (this.status === "ok") this.status = traceTo(stepper, target, trace, emit, opts);
       this.simT = target;
       if (this.status !== "ok") {
         this.overlay.hidden = false;
