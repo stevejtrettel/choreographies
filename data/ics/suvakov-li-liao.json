@@ -1,7 +1,17 @@
 {
   "id": "suvakov-li-liao",
-  "title": "Šuvakov–Dmitrašinović orbits (Li & Liao values)",
+  "title": "Šuvakov & Dmitrašinović 2013 (Li & Liao values)",
   "source": "Families from M. Šuvakov and V. Dmitrašinović, PRL 110, 114301 (2013); 10-digit values from X. Li and S. Liao, arXiv:1705.00527 (2017), supplementary tables.",
+  "links": [
+    {
+      "label": "arXiv:1303.0181",
+      "url": "https://arxiv.org/abs/1303.0181"
+    },
+    {
+      "label": "arXiv:1705.00527 (values)",
+      "url": "https://arxiv.org/abs/1705.00527"
+    }
+  ],
   "masses": [
     1,
     1,

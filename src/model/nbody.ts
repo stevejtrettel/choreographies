@@ -137,6 +137,29 @@ export class NBodySystem {
   }
 
   /**
+   * Rotate a state [q | v] (length 4N) counterclockwise by `angle` about the
+   * center of mass: positions about the center of mass, velocities about the
+   * center-of-mass velocity. Writes into out (may be the same array as y).
+   * A relative periodic orbit with rotation θ satisfies y(T) = rotate(y(0), θ).
+   */
+  rotateAboutCenterOfMass(y: Float64Array, angle: number, out: Float64Array): void {
+    const N = this.bodies, d = this.configDimension, c = Math.cos(angle), s = Math.sin(angle);
+    let M = 0, cx = 0, cy = 0, ux = 0, uy = 0;
+    for (let i = 0; i < N; i++) {
+      const m = this.masses[i]!;
+      M += m;
+      cx += m * y[2 * i]!; cy += m * y[2 * i + 1]!;
+      ux += m * y[d + 2 * i]!; uy += m * y[d + 2 * i + 1]!;
+    }
+    cx /= M; cy /= M; ux /= M; uy /= M;
+    for (let i = 0; i < N; i++) {
+      const x = y[2 * i]! - cx, yy = y[2 * i + 1]! - cy, vx = y[d + 2 * i]! - ux, vy = y[d + 2 * i + 1]! - uy;
+      out[2 * i] = cx + c * x - s * yy; out[2 * i + 1] = cy + s * x + c * yy;
+      out[d + 2 * i] = ux + c * vx - s * vy; out[d + 2 * i + 1] = uy + s * vx + c * vy;
+    }
+  }
+
+  /**
    * Newton's equations as a first-order system on the state [q | v] (length 4N):
    * q̇ = v, v̇ = accelerations(q). All components are under error control.
    */

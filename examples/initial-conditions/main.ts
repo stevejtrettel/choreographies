@@ -1,65 +1,185 @@
-// Integrate an initial condition from data/ics/*.json and draw it. Nothing else.
-// Optional URL parameters: ?set=<id>&k=<index>&speed=<time units per second>&tol=<tolerance>
+// Periodic orbits from papers: every initial condition in data/ics/*.json,
+// sorted by type (computed from the numbers, see orbitType) and then by paper.
+// Integrated live; each period starts over, so orbits loop without drifting.
+// Optional URL parameters: ?set=<id>&k=<index>&rotating=1&info=1&speed=<time units per second>&tol=<tolerance>&steps=1
 
 import "../../viz/viz.css";
 import "../page.css";
 import {
-  Dop853, initialState, nBodySystem, runLength, sampleAt,
-  type InitialCondition, type InitialConditionSet, type NBodySystem,
+  Dop853, initialState, nBodySystem, ORBIT_TYPES, orbitType, runLength, sampleAt,
+  type InitialCondition, type InitialConditionSet, type NBodySystem, type OrbitType,
 } from "../../src/index.ts";
 import type { Bounds } from "../../viz/orbit-view.ts";
 import { LiveOrbit } from "../../viz/live-orbit.ts";
 
 const params = new URLSearchParams(location.search);
 const live = new LiveOrbit(document.getElementById("orbit")!, document.getElementById("overlay")!, {
-  speed: Number(params.get("speed") ?? 1),
-  tolerance: Number(params.get("tol") ?? 1e-12),
+  speed: 1,
+  // Long periods (up to T ≈ 200) need a tight tolerance to close: see test/initial-conditions.test.ts.
+  tolerance: Number(params.get("tol") ?? 1e-14),
   trailLength: 2000,
+  showSteps: params.get("steps") === "1",
 });
 
-const files = import.meta.glob<InitialConditionSet>("../../data/ics/*.json", { eager: true, import: "default" });
-const sets = Object.values(files).sort((a, b) => a.title.localeCompare(b.title));
-const select = document.getElementById("ic-select") as HTMLSelectElement;
+// "steps": draw the trails as dots at the integrator's accepted steps instead of
+// curves (which are drawn from dense output between steps). Also ?steps=1.
+const stepsBox = document.getElementById("steps") as HTMLInputElement;
+stepsBox.checked = params.get("steps") === "1";
+stepsBox.addEventListener("change", () => live.setShowSteps(stepsBox.checked));
 
-/** Integrate ahead (without drawing) to choose a view box. */
-function framing(sys: NBodySystem, y0: Float64Array, T: number): Bounds {
-  const st = new Dop853(sys.odeSystem(), { rtol: 1e-10, atol: 1e-10 }), s = new Float64Array(y0.length);
+// --- the catalog: type → paper → orbit ------------------------------------------------------
+
+const files = import.meta.glob<InitialConditionSet>("../../data/ics/*.json", { eager: true, import: "default" });
+interface Entry { readonly set: InitialConditionSet; readonly ic: InitialCondition; readonly k: number; readonly type: OrbitType }
+const sets = Object.values(files).sort((a, b) => a.title.localeCompare(b.title));
+const entries: Entry[] = sets.flatMap((set) => set.orbits.map((ic, k) => ({ set, ic, k, type: orbitType(set, ic) })));
+
+const typeSelect = document.getElementById("type") as HTMLSelectElement;
+const paperSelect = document.getElementById("paper") as HTMLSelectElement;
+const orbitSelect = document.getElementById("orbit-select") as HTMLSelectElement;
+const rotatingBox = document.getElementById("rotating") as HTMLInputElement;
+const frameLabel = document.getElementById("frame-label")!;
+rotatingBox.checked = params.get("rotating") === "1";
+
+for (const type of ORBIT_TYPES) {
+  const n = entries.filter((e) => e.type === type).length;
+  const papers = new Set(entries.filter((e) => e.type === type).map((e) => e.set.id)).size;
+  typeSelect.append(new Option(`${type} (${n} orbits, ${papers} papers)`, type));
+}
+const inType = () => entries.filter((e) => e.type === typeSelect.value);
+const inPaper = () => inType().filter((e) => e.set.id === paperSelect.value);
+
+function fillPapers(): void {
+  paperSelect.replaceChildren();
+  for (const set of sets) {
+    const n = inType().filter((e) => e.set === set).length;
+    if (n > 0) paperSelect.append(new Option(`${set.title} (${n})`, set.id));
+  }
+}
+function fillOrbits(): void {
+  orbitSelect.replaceChildren(...inPaper().map((e) => new Option(e.ic.name, String(e.k))));
+}
+
+// --- running one orbit --------------------------------------------------------------------
+
+/** How much room to leave around the orbit (1 = just fits, with a 6% margin). */
+const ZOOM_OUT = 1.25;
+
+/**
+ * Integrate one period ahead (without drawing) to choose a view box, in the
+ * frame the orbit will be drawn in. Inertial relative periodic orbits turn, so
+ * they get a box around the whole disc they sweep out.
+ */
+function framing(sys: NBodySystem, y0: Float64Array, T: number, rotation: number, frame: "inertial" | "rotating" | "none"): Bounds {
+  const st = new Dop853(sys.odeSystem(), { rtol: 1e-10, atol: 1e-10 }), s = new Float64Array(y0.length), r = new Float64Array(y0.length);
   st.reset(0, y0);
-  let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
+  let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity, radius = 0;
   for (let f = 0; f <= 800; f++) {
-    if (sampleAt(st, (f / 800) * T, s) !== "ok") break;
+    const t = (f / 800) * T;
+    if (sampleAt(st, t, s) !== "ok") break;
+    if (frame === "rotating") sys.rotateAboutCenterOfMass(s, (-rotation * t) / T, r); else r.set(s);
     for (let i = 0; i < sys.bodies; i++) {
-      xmin = Math.min(xmin, s[2 * i]!); xmax = Math.max(xmax, s[2 * i]!);
-      ymin = Math.min(ymin, s[2 * i + 1]!); ymax = Math.max(ymax, s[2 * i + 1]!);
+      const x = r[2 * i]!, y = r[2 * i + 1]!;
+      xmin = Math.min(xmin, x); xmax = Math.max(xmax, x); ymin = Math.min(ymin, y); ymax = Math.max(ymax, y);
+      radius = Math.max(radius, Math.hypot(x, y));
     }
   }
-  const pad = 0.06 * Math.max(xmax - xmin, ymax - ymin);
-  return { xmin: xmin - pad, xmax: xmax + pad, ymin: ymin - pad, ymax: ymax + pad };
+  if (frame === "inertial") ({ xmin, xmax, ymin, ymax } = { xmin: -radius, xmax: radius, ymin: -radius, ymax: radius });
+  // Pad by 6% of the larger span, then zoom out by ZOOM_OUT about the center.
+  const pad = 0.06 * Math.max(xmax - xmin, ymax - ymin), cx = (xmin + xmax) / 2, cy = (ymin + ymax) / 2;
+  const hx = ZOOM_OUT * ((xmax - xmin) / 2 + pad), hy = ZOOM_OUT * ((ymax - ymin) / 2 + pad);
+  return { xmin: cx - hx, xmax: cx + hx, ymin: cy - hy, ymax: cy + hy };
 }
 
-function start(set: InitialConditionSet, ic: InitialCondition): void {
-  const { masses, y0 } = initialState(set, ic);
-  const { period, duration } = runLength(ic);
-  // With a period, the orbit starts over from y0 every period (no drift).
-  live.start(masses, y0, framing(nBodySystem({ masses }), y0, period ?? duration ?? 20), period);
-}
-
-// One option per entry; sets with several entries become a group.
-for (const set of sets) {
-  // Several tables reuse names like "F15", so grouped entries also show the masses.
-  const label = (ic: InitialCondition) => set.orbits.length === 1 ? ic.name : `${ic.name} (m = ${set.masses.join(", ")})`;
-  const options = set.orbits.map((ic, k) => new Option(label(ic), `${set.id}#${k}`));
-  if (options.length === 1) { select.append(options[0]!); continue; }
-  const group = document.createElement("optgroup");
-  group.label = set.title;
-  group.append(...options);
-  select.append(group);
-}
-const choose = (value: string) => {
-  const [id, k] = value.split("#") as [string, string];
-  const set = sets.find((x) => x.id === id)!;
-  start(set, set.orbits[Number(k)]!);
+// The info panel starts collapsed to a small "info" button (the dropdowns
+// already say which paper and orbit); the button opens it.
+// Its state carries over from orbit to orbit. Also ?info=1.
+const info = document.getElementById("info")!;
+let infoOpen = params.get("info") === "1";
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text = "", cls = ""): HTMLElementTagNameMap[K] => {
+  const e = document.createElement(tag);
+  e.textContent = text;
+  if (cls !== "") e.className = cls;
+  return e;
 };
-select.addEventListener("change", () => choose(select.value));
-if (params.has("set")) select.value = `${params.get("set")}#${params.get("k") ?? 0}`;
-choose(select.value);
+const fmt = (x: number) => (Math.abs(x) < 1e-12 ? "0" : Math.abs(x) >= 1e-3 && Math.abs(x) < 1e4 ? x.toPrecision(10).replace(/\.?0+$/, "") : x.toExponential(3));
+
+function start(e: Entry): void {
+  const { set, ic } = e, { masses, y0 } = initialState(set, ic), sys = nBodySystem({ masses });
+  sys.toCenterOfMassFrame(y0, y0);
+  const { period, rotation, duration } = runLength(ic), theta = rotation ?? 0;
+  const frame = rotation === undefined ? "none" : rotatingBox.checked ? "rotating" : "inertial";
+  const T = period ?? duration ?? 20;
+  frameLabel.hidden = rotation === undefined;
+  // About 12 seconds per period, at least one time unit per second.
+  live.setSpeed(Number(params.get("speed") ?? Math.max(1, T / 12)));
+
+  // Info panel: the paper, the numbers, and the closure measured live.
+  const closure = el("dd", "after the first period");
+  const ours = (field: string) => ((ic.computed ?? []).includes(field) ? el("span", " (computed by us)", "ours") : "");
+  const q = y0.subarray(0, 6), v = y0.subarray(6);
+  const rows: [string, (string | HTMLElement)[]][] = [
+    ["orbit", [ic.name]],
+    ["masses", [masses.map(fmt).join(", ")]],
+    ...(period !== undefined ? [["period T", [fmt(period), ours("period")]] as [string, (string | HTMLElement)[]]] : []),
+    ...(rotation !== undefined ? [["rotation θ", [`${fmt(rotation)} rad = ${fmt((rotation * 180) / Math.PI)}°`, ours("rotation")]] as [string, (string | HTMLElement)[]]] : []),
+    ["energy E", [fmt(sys.energy(q, v))]],
+    ["ang. mom. J", [fmt(sys.angularMomentum(q, v))]],
+  ];
+  const dl = el("dl");
+  for (const [k, vals] of rows) { const dd = el("dd"); dd.append(...vals); dl.append(el("dt", k), dd); }
+  dl.append(el("dt", rotation !== undefined ? "|y(T) − R(θ)y(0)|" : "|y(T) − y(0)|"), closure);
+  const links = el("p");
+  for (const l of set.links ?? []) { const a = el("a", l.label); a.href = l.url; a.target = "_blank"; a.rel = "noopener"; links.append(a); }
+  const about = el("details");
+  about.append(el("summary", "about this data"), el("p", set.source), ...(set.notes !== undefined ? [el("p", set.notes)] : []));
+  const body = el("div");
+  body.append(...(links.childElementCount > 0 ? [links] : []), dl, ...(ic.notes !== undefined ? [el("p", ic.notes)] : []), about);
+  const title = el("h2", set.title), toggle = el("button", "", "toggle");
+  const show = () => {
+    body.hidden = title.hidden = !infoOpen;
+    info.classList.toggle("open", infoOpen);
+    toggle.textContent = infoOpen ? "−" : "info";
+    toggle.setAttribute("aria-label", infoOpen ? "Hide details" : "Show details");
+    toggle.setAttribute("aria-expanded", String(infoOpen));
+  };
+  toggle.addEventListener("click", () => { infoOpen = !infoOpen; show(); });
+  show();
+  const head = el("div", "", "head");
+  head.append(title, toggle);
+  info.replaceChildren(head, body);
+
+  const onPeriod = (c: number) => { closure.textContent = c.toExponential(1); };
+  live.start(masses, y0, framing(sys, y0, T, theta, frame), period !== undefined
+    ? { period, ...(rotation !== undefined ? { rotation } : {}), frame: frame === "rotating" ? "rotating" : "inertial", onPeriod }
+    : undefined);
+
+  const url = new URL(location.href);
+  url.searchParams.set("set", set.id);
+  url.searchParams.set("k", String(e.k));
+  if (rotatingBox.checked) url.searchParams.set("rotating", "1"); else url.searchParams.delete("rotating");
+  history.replaceState(null, "", url);
+}
+
+const current = () => inPaper().find((e) => String(e.k) === orbitSelect.value)!;
+typeSelect.addEventListener("change", () => { fillPapers(); fillOrbits(); start(current()); });
+paperSelect.addEventListener("change", () => { fillOrbits(); start(current()); });
+orbitSelect.addEventListener("change", () => start(current()));
+rotatingBox.addEventListener("change", () => start(current()));
+const step = (d: number) => {
+  const i = orbitSelect.selectedIndex + d;
+  if (i < 0 || i >= orbitSelect.options.length) return;
+  orbitSelect.selectedIndex = i;
+  start(current());
+};
+document.getElementById("prev")!.addEventListener("click", () => step(-1));
+document.getElementById("next")!.addEventListener("click", () => step(1));
+
+// Initial choice: from the URL, else the figure-eight.
+const initial = entries.find((e) => e.set.id === (params.get("set") ?? "figure-eight") && e.k === Number(params.get("k") ?? 0)) ?? entries[0]!;
+typeSelect.value = initial.type;
+fillPapers();
+paperSelect.value = initial.set.id;
+fillOrbits();
+orbitSelect.value = String(initial.k);
+start(initial);

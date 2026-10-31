@@ -3,16 +3,42 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Initial conditions</title>
+    <title>Periodic orbits from papers</title>
     <style>
       body { height: 100vh; }
       #orbit { position: fixed; inset: 0; }
-      #ic-select { position: fixed; top: 12px; left: 12px; z-index: 1; }
+      .controls { flex-wrap: wrap; right: 12px; }
+      .controls select { max-width: 22em; }
+      #info { position: absolute; left: 12px; bottom: 12px; z-index: 1; font-size: 12px; color: var(--text-2); }
+      #info.open {
+        max-width: min(36em, calc(100vw - 24px));
+        background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px;
+      }
+      #info .head { display: flex; align-items: baseline; gap: 8px; }
+      #info h2 { margin: 0; font-size: 13px; color: var(--text); }
+      #info .toggle { margin-left: auto; padding: 2px 8px; font-size: 12px; }
+      #info.open .toggle { padding: 0 7px; line-height: 18px; }
+      #info .head + div { margin-top: 4px; }
+      #info p { margin: 2px 0; }
+      #info a { color: var(--accent); margin-right: 8px; }
+      #info dl { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; margin: 4px 0; }
+      #info dt { color: var(--muted); }
+      #info dd { margin: 0; color: var(--text); font-variant-numeric: tabular-nums; }
+      #info .ours { color: var(--muted); font-style: italic; }
     </style>
   </head>
   <body>
     <div id="orbit"></div>
-    <select id="ic-select" aria-label="Initial condition"></select>
+    <div class="controls">
+      <select id="type" aria-label="Type of orbit"></select>
+      <select id="paper" aria-label="Paper"></select>
+      <button id="prev" aria-label="Previous orbit">‹</button>
+      <select id="orbit-select" aria-label="Orbit"></select>
+      <button id="next" aria-label="Next orbit">›</button>
+      <label id="frame-label"><input id="rotating" type="checkbox" /> rotating frame</label>
+      <label><input id="steps" type="checkbox" /> steps</label>
+    </div>
+    <div id="info"></div>
     <div id="overlay" class="overlay" hidden></div>
     <script type="module" src="./main.ts"></script>
   </body>

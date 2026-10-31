@@ -14,6 +14,8 @@
 | [dop853.md](plans/dop853.md) | DOP853 specification, following Hairer | implemented (`src/integrate/dop853.ts`) |
 | [integrator-build.md](plans/integrator-build.md) | Step-by-step build plan for the integrator | done; kept as a record |
 | [symmetry.md](plans/symmetry.md) | Symmetry groups on loop space; the figure-eight's D6 | draft (the data format is provisional) |
+| [newton-poincare.md](plans/newton-poincare.md) | Explainer: refining periodic orbits by Newton on a Poincaré (syzygy) return map; symmetries, reduction, sources | draft, no code yet |
+| [data-sources.md](plans/data-sources.md) | Published three-body periodic orbits and choreographies: where the initial conditions are, their formats, and our closure checks | reference |
 | [regularization.md](plans/regularization.md) | Collision regularization (Moeckel–Montgomery, from the Mathematica notebook) and escape-map measurements | deferred |
 
 ## Decisions

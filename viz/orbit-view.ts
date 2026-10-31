@@ -1,6 +1,7 @@
 // three.js view of a planar N-body configuration: bodies as discs with fading
-// trails. Knows nothing about integration: it is fed positions
-// [x0, y0, x1, y1, …] one frame at a time.
+// trails. Alternatively ("dots" mode) the trails are drawn as fading dots at
+// given points instead, e.g. the integrator's accepted steps. Knows nothing
+// about integration: it is fed positions [x0, y0, x1, y1, …].
 
 import * as THREE from "three";
 import { Line2 } from "three/examples/jsm/lines/Line2.js";
@@ -12,8 +13,11 @@ import type { Theme } from "./theme.ts";
 export interface Bounds { xmin: number; xmax: number; ymin: number; ymax: number }
 
 const DEFAULT_TRAIL = 900; // samples kept per body
-const TRAIL_WIDTH = 2;    // px
-const BODY_RADIUS = 0.012; // fraction of the larger view span
+const TRAIL_WIDTH = 2;    // px, for the heaviest body
+const MIN_TRAIL_WIDTH = 0.75; // px
+const BODY_RADIUS = 0.012; // fraction of the larger view span, for the heaviest body
+const DOT_SIZE = 3;        // px
+const DOT_CAP = 6000;      // dots kept (oldest dropped first)
 
 export class OrbitView {
   private readonly renderer: THREE.WebGLRenderer;
@@ -23,12 +27,23 @@ export class OrbitView {
 
   private theme: Theme;
   private bounds: Bounds = { xmin: -1.5, xmax: 1.5, ymin: -1, ymax: 1 };
-  private bodies: { disc: THREE.Mesh; line: Line2; material: LineMaterial; geometry: LineGeometry; trail: Float32Array }[] = [];
+  // size: √(m / m_max), so disc areas are proportional to the masses.
+  private bodies: { disc: THREE.Mesh; line: Line2; material: LineMaterial; geometry: LineGeometry; trail: Float32Array; size: number }[] = [];
   private readonly trailLength: number; // samples kept per body
   private filled = 0; // samples in the trails (≤ trailLength)
   private dirty = false; // trails changed since the last render
   private readonly axes: THREE.LineSegments;
   private readonly container: HTMLElement;
+  // Dots along the trails. Each dot remembers the trail sample it belongs to
+  // (a running count of push() calls), so dots disappear with their stretch of trail.
+  private pushes = 0;
+  private dots: THREE.Points | null = null;
+  private dotPositions = new Float32Array(0);   // DOT_CAP × bodies × 3
+  private dotSerial = new Float64Array(DOT_CAP);
+  private dotCount = 0;                          // dot rows in use (one row = all bodies)
+  private dotsDirty = false;
+  private dotsVisible = false;
+  private readonly dotTexture = OrbitView.circleTexture();
 
   constructor(container: HTMLElement, theme: Theme, options: { trailLength?: number } = {}) {
     this.container = container;
@@ -49,8 +64,11 @@ export class OrbitView {
     this.resize();
   }
 
-  /** Prepare for `n` bodies; clears trails. */
-  setBodyCount(n: number): void {
+  /**
+   * Prepare for `n` bodies; clears trails. With `masses`, disc areas and trail
+   * widths scale with mass (radius ∝ √m), the heaviest body drawn at full size.
+   */
+  setBodyCount(n: number, masses?: readonly number[]): void {
     for (const b of this.bodies) {
       this.scene.remove(b.disc, b.line);
       b.disc.geometry.dispose();
@@ -59,19 +77,22 @@ export class OrbitView {
       b.material.dispose();
     }
     this.bodies = [];
+    const mMax = masses !== undefined ? Math.max(...masses) : 1;
     for (let i = 0; i < n; i++) {
+      const size = masses !== undefined ? Math.sqrt(masses[i]! / mMax) : 1;
       const color = this.theme.bodies[i % this.theme.bodies.length]!;
       const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 32), new THREE.MeshBasicMaterial({ color }));
       disc.position.z = 1;
       const geometry = new LineGeometry();
-      const material = new LineMaterial({ linewidth: TRAIL_WIDTH, vertexColors: true, worldUnits: false });
+      const material = new LineMaterial({ linewidth: Math.max(MIN_TRAIL_WIDTH, TRAIL_WIDTH * size), vertexColors: true, worldUnits: false });
       material.resolution.set(this.container.clientWidth, this.container.clientHeight);
       const line = new Line2(geometry, material);
       line.visible = false;
       this.scene.add(line, disc);
-      this.bodies.push({ disc, line, material, geometry, trail: new Float32Array(this.trailLength * 3) });
+      this.bodies.push({ disc, line, material, geometry, trail: new Float32Array(this.trailLength * 3), size });
     }
     this.filled = 0;
+    this.setupDots(n);
     this.updateDiscScale();
   }
 
@@ -81,9 +102,44 @@ export class OrbitView {
     this.updateDiscScale();
   }
 
+  /** Turn the background axes by `angle` (radians, counterclockwise about the origin). */
+  setAxesAngle(angle: number): void {
+    this.axes.rotation.z = angle;
+  }
+
   clearTrails(): void {
     this.filled = 0;
     for (const b of this.bodies) b.line.visible = false;
+    this.dotCount = 0;
+    this.dotsDirty = true;
+  }
+
+  /** Dots mode: draw the dots instead of the trail curves. */
+  setDotsVisible(visible: boolean): void {
+    this.dotsVisible = visible;
+    if (this.dots) this.dots.visible = visible;
+    for (const b of this.bodies) b.line.visible = !visible && this.filled >= 2;
+    this.dotsDirty = true;
+  }
+
+  /** Add a dot for every body at positions q (on the trail at its current end). */
+  pushDot(q: Float64Array): void {
+    const n = this.bodies.length;
+    if (n === 0) return;
+    if (this.dotCount === DOT_CAP) {
+      this.dotPositions.copyWithin(0, 3 * n);
+      this.dotSerial.copyWithin(0, 1);
+      this.dotCount -= 1;
+    }
+    const row = this.dotCount;
+    for (let i = 0; i < n; i++) {
+      this.dotPositions[3 * (row * n + i)] = q[2 * i]!;
+      this.dotPositions[3 * (row * n + i) + 1] = q[2 * i + 1]!;
+      this.dotPositions[3 * (row * n + i) + 2] = 0.5;
+    }
+    this.dotSerial[row] = this.pushes;
+    this.dotCount += 1;
+    this.dotsDirty = true;
   }
 
   /** Move the bodies to positions q and extend their trails (drawn at the next render). */
@@ -99,12 +155,14 @@ export class OrbitView {
       b.trail[3 * k + 2] = 0;
     }
     if (!full) this.filled += 1;
+    this.pushes += 1;
     this.dirty = true;
   }
 
   render(): void {
     if (this.dirty && this.filled >= 2) this.updateTrails();
     this.dirty = false;
+    if (this.dotsDirty) this.updateDots();
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -114,6 +172,7 @@ export class OrbitView {
     (this.axes.material as THREE.LineBasicMaterial).color.set(theme.grid);
     this.bodies.forEach((b, i) => (b.disc.material as THREE.MeshBasicMaterial).color.set(theme.bodies[i % theme.bodies.length]!));
     if (this.filled >= 2) this.updateTrails();
+    this.dotsDirty = true;
   }
 
   dispose(): void {
@@ -124,6 +183,69 @@ export class OrbitView {
   }
 
   // --- internals ------------------------------------------------------------------
+
+  private setupDots(n: number): void {
+    if (this.dots) {
+      this.scene.remove(this.dots);
+      this.dots.geometry.dispose();
+      (this.dots.material as THREE.Material).dispose();
+      this.dots = null;
+    }
+    this.dotCount = 0;
+    if (n === 0) return;
+    this.dotPositions = new Float32Array(DOT_CAP * n * 3);
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(this.dotPositions, 3).setUsage(THREE.DynamicDrawUsage));
+    geometry.setAttribute("color", new THREE.BufferAttribute(new Float32Array(DOT_CAP * n * 3), 3));
+    geometry.setDrawRange(0, 0);
+    const material = new THREE.PointsMaterial({
+      size: DOT_SIZE, sizeAttenuation: false, vertexColors: true, map: this.dotTexture, alphaTest: 0.5, transparent: true,
+    });
+    this.dots = new THREE.Points(geometry, material);
+    this.dots.frustumCulled = false;
+    this.dots.visible = this.dotsVisible;
+    this.scene.add(this.dots);
+  }
+
+  /** Drop dots whose stretch of trail is gone, then upload. */
+  private updateDots(): void {
+    this.dotsDirty = false;
+    if (!this.dots) return;
+    const n = this.bodies.length, oldest = this.pushes - this.filled;
+    let drop = 0;
+    while (drop < this.dotCount && this.dotSerial[drop]! < oldest) drop += 1;
+    if (drop > 0) {
+      this.dotPositions.copyWithin(0, 3 * n * drop, 3 * n * this.dotCount);
+      this.dotSerial.copyWithin(0, drop, this.dotCount);
+      this.dotCount -= drop;
+    }
+    // Each body's color, fading toward the background with age, like the trails.
+    const colors = this.dots.geometry.getAttribute("color") as THREE.BufferAttribute;
+    const surface = new THREE.Color(this.theme.surface), c = new THREE.Color();
+    const bodyColors = this.bodies.map((_, i) => new THREE.Color(this.theme.bodies[i % this.theme.bodies.length]!));
+    for (let row = 0; row < this.dotCount; row++) {
+      const f = 0.15 + (0.85 * (row + 1)) / this.dotCount;
+      for (let i = 0; i < n; i++) {
+        c.copy(surface).lerp(bodyColors[i]!, f);
+        colors.setXYZ(row * n + i, c.r, c.g, c.b);
+      }
+    }
+    colors.needsUpdate = true;
+    const pos = this.dots.geometry.getAttribute("position") as THREE.BufferAttribute;
+    pos.needsUpdate = true;
+    this.dots.geometry.setDrawRange(0, this.dotCount * n);
+  }
+
+  private static circleTexture(): THREE.Texture {
+    const size = 64, canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(size / 2, size / 2, size / 2 - 2, 0, 2 * Math.PI);
+    ctx.fill();
+    return new THREE.CanvasTexture(canvas);
+  }
 
   /** Trails fade from the surface color (oldest) to the body color (newest). */
   private updateTrails(): void {
@@ -142,13 +264,13 @@ export class OrbitView {
       b.geometry.setColors(colors);
       b.line.geometry = b.geometry;
       b.line.computeLineDistances();
-      b.line.visible = true;
+      b.line.visible = !this.dotsVisible;
     });
   }
 
   private updateDiscScale(): void {
     const span = Math.max(this.bounds.xmax - this.bounds.xmin, this.bounds.ymax - this.bounds.ymin);
-    for (const b of this.bodies) b.disc.scale.setScalar(BODY_RADIUS * span);
+    for (const b of this.bodies) b.disc.scale.setScalar(BODY_RADIUS * span * b.size);
   }
 
   /** Fit the bounds into the container, preserving aspect ratio. */

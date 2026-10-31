@@ -1,7 +1,7 @@
 // Free-fall (brake) orbits, equal masses: bodies at rest at (−1/2, 0), (1/2, 0), (x, y).
 // Click (x, y) in the region x ≥ 0, y ≥ 0, (x + 1/2)² + y² ≤ 1 to integrate it live.
 // Drawn in the center-of-mass frame, in a fixed view.
-// Optional URL parameters: ?x=…&y=…&speed=<time units per second>&tol=<tolerance>
+// Optional URL parameters: ?x=…&y=…&speed=<time units per second>&tol=<tolerance>&steps=1
 
 import "../../viz/viz.css";
 import "../page.css";
@@ -17,7 +17,14 @@ const live = new LiveOrbit(document.getElementById("orbit")!, document.getElemen
   speed: Number(params.get("speed") ?? 1),
   tolerance: Number(params.get("tol") ?? 1e-12),
   trailLength: 2000,
+  showSteps: params.get("steps") === "1",
 });
+
+// "steps": draw the trails as dots at the integrator's accepted steps instead of
+// curves (which are drawn from dense output between steps). Also ?steps=1.
+const stepsBox = document.getElementById("steps") as HTMLInputElement;
+stepsBox.checked = params.get("steps") === "1";
+stepsBox.addEventListener("change", () => live.setShowSteps(stepsBox.checked));
 const system = nBodySystem({ masses: MASSES });
 
 const inRegion = (x: number, y: number) => x >= 0 && y >= 0 && (x + 0.5) ** 2 + y * y <= 1;
@@ -30,10 +37,10 @@ for (let k = 1; k <= 60; k++) {
   boundary.push([-0.5 + Math.cos(a), Math.sin(a)]);
 }
 
-// Known periodic orbits: Li & Liao, Table A1 (equal masses).
-const files = import.meta.glob<InitialConditionSet>("../../data/ics/li-liao-free-fall-a1.json", { eager: true, import: "default" });
+// Known periodic orbits: Li & Liao, the equal-mass ones (Table A1).
+const files = import.meta.glob<InitialConditionSet>("../../data/ics/li-liao-2018-free-fall.json", { eager: true, import: "default" });
 const table = Object.values(files)[0]!;
-const points = table.orbits.map((ic) => {
+const points = table.orbits.filter((ic) => ic.masses?.every((m) => m === 1) ?? true).map((ic) => {
   const { y0 } = initialState(table, ic);
   return { label: ic.name, x: y0[4]!, y: y0[5]! };
 });

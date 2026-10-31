@@ -144,6 +144,28 @@ test("toCenterOfMassFrame: zero center of mass and momentum, same relative posit
   assert.deepEqual([...y], [...out]);
 });
 
+test("rotateAboutCenterOfMass: keeps the center of mass, momentum, E and J; rotates relative vectors", () => {
+  const sys = nBodySystem({ masses: [1, 2, 3] });
+  const y = Float64Array.of(0.3, -0.7, 1.1, 0.4, -0.5, 0.9, 0.2, 0.1, -0.3, 0.5, 0.7, -0.2), out = new Float64Array(12);
+  const a = 0.7;
+  sys.rotateAboutCenterOfMass(y, a, out);
+  const c0 = new Float64Array(2), c1 = new Float64Array(2), P0 = new Float64Array(2), P1 = new Float64Array(2);
+  sys.centerOfMass(y.subarray(0, 6), c0); sys.centerOfMass(out.subarray(0, 6), c1);
+  sys.linearMomentum(y.subarray(6), P0); sys.linearMomentum(out.subarray(6), P1);
+  for (let k = 0; k < 2; k++) { close(c1[k]!, c0[k]!, 1e-15, "center of mass"); close(P1[k]!, P0[k]!, 1e-15, "momentum"); }
+  close(sys.energy(out.subarray(0, 6), out.subarray(6)), sys.energy(y.subarray(0, 6), y.subarray(6)), 1e-14, "E");
+  // Relative positions turn by a: (q1 − q0) → R(a)(q1 − q0).
+  const dx = y[2]! - y[0]!, dy = y[3]! - y[1]!;
+  close(out[2]! - out[0]!, Math.cos(a) * dx - Math.sin(a) * dy, 1e-15, "relative x");
+  close(out[3]! - out[1]!, Math.sin(a) * dx + Math.cos(a) * dy, 1e-15, "relative y");
+  const com = new Float64Array(12);
+  sys.toCenterOfMassFrame(y, com);
+  const J = (s: Float64Array) => { const t = new Float64Array(12); sys.toCenterOfMassFrame(s, t); return sys.angularMomentum(t.subarray(0, 6), t.subarray(6)); };
+  close(J(out), J(y), 1e-14, "J about the center of mass");
+  sys.rotateAboutCenterOfMass(out, -a, out); // in place, and back
+  for (let k = 0; k < 12; k++) close(out[k]!, y[k]!, 1e-15, `round trip ${k}`);
+});
+
 test("invalid inputs are rejected", () => {
   assert.throws(() => nBodySystem({ masses: [1] }), RangeError);
   assert.throws(() => nBodySystem({ masses: [1, -1] }), RangeError);

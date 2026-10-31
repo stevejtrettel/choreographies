@@ -8,7 +8,7 @@ the reading.
 Sources:
 - X. Li and S. Liao, *Collisionless periodic orbits in the free-fall
   three-body problem*, arXiv:1805.07980 (our data files
-  `data/ics/li-liao-free-fall-a1.json` and `…-a2.json`).
+  `data/ics/li-liao-2018-free-fall.json`, Tables A1 and A2).
 - R. Moeckel and R. Montgomery, *Symmetric regularization, reduction and
   blow-up of the planar three-body problem*, arXiv:1202.0972.
 - The notebook `RegularizedPlanar3BPforPlaying.nb` (Steve's Downloads,
