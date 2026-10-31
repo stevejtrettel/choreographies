@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Live three-body orbits</title>
+  </head>
+  <body>
+    <header>
+      <h1>Live three-body orbits</h1>
+      <p class="sub">Equal masses, planar, G = 1. Integrated live with DOP853 (order 8, adaptive), sampled by dense output.</p>
+    </header>
+    <main>
+      <section class="views">
+        <div class="view">
+          <div id="orbit"></div>
+          <div id="overlay" class="overlay" hidden></div>
+        </div>
+        <div class="view sphere-pane">
+          <div id="sphere"></div>
+          <p class="pane-caption">
+            Shape sphere (equator: collinear shapes). Drag to rotate; click to start a
+            <strong>brake orbit</strong> from rest with that shape, E = −1 (other energies are rescalings).
+            The orange curve is the live shape of whatever orbit is running.
+          </p>
+        </div>
+      </section>
+      <aside>
+        <div class="group">
+          <label for="orbit-select">Orbit</label>
+          <select id="orbit-select"></select>
+          <p id="orbit-source" class="source"></p>
+        </div>
+        <div class="group row">
+          <button id="play" type="button">Pause</button>
+          <button id="restart" type="button">Restart</button>
+        </div>
+        <div class="group">
+          <label for="speed">Speed <span id="speed-value"></span></label>
+          <input id="speed" type="range" min="-1" max="1.5" step="0.05" value="0" />
+        </div>
+        <div class="group row">
+          <label for="tol">Tolerance</label>
+          <select id="tol">
+            <option value="1e-6">1e-6</option>
+            <option value="1e-9">1e-9</option>
+            <option value="1e-12" selected>1e-12</option>
+          </select>
+        </div>
+        <div class="group row">
+          <label><input id="loop" type="checkbox" checked /> restart each period</label>
+        </div>
+        <dl id="readout" class="readout"></dl>
+        <div class="group">
+          <h2>Initial conditions</h2>
+          <p class="source">Bodies start at (−1, 0), (1, 0), (0, 0) with velocities v, v, −2v, where v = (vx, vy). Click to launch.</p>
+          <div id="plane"></div>
+        </div>
+      </aside>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

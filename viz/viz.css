@@ -1,0 +1,56 @@
+/* Styles for viz/ components, and the shared palette (light and dark are
+   separately chosen steps of the reference palette; see viz/theme.ts).
+   Pages import this from their script: import "<path>/viz/viz.css". */
+
+:root {
+  color-scheme: light;
+  --surface: #fcfcfb;
+  --surface-2: #f3f2ee;
+  --text: #0b0b0b;
+  --text-2: #52514e;
+  --muted: #898781;
+  --grid: #e1e0d9;
+  --border: rgba(11, 11, 11, 0.1);
+  --accent: #2a78d6;
+  --bound: #e9f1fb;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --surface: #1a1a19;
+    --surface-2: #232322;
+    --text: #f0efec;
+    --text-2: #c3c2b7;
+    --muted: #898781;
+    --grid: #2c2c2a;
+    --border: rgba(255, 255, 255, 0.1);
+    --accent: #3987e5;
+    --bound: #1f2a38;
+  }
+}
+
+/* "Integration stopped" message (viz/live-orbit.ts). */
+.overlay {
+  position: absolute; left: 12px; bottom: 12px; padding: 6px 10px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; color: var(--text);
+}
+
+/* Region picker (viz/region-picker.ts). */
+.rp { width: 100%; height: auto; max-height: 100%; font-size: 11px; }
+.rp.rp-inside { cursor: crosshair; }
+.rp-grid { stroke: var(--grid); stroke-width: 1; }
+.rp-axis { stroke: var(--muted); stroke-width: 1; }
+.rp-tick { fill: var(--muted); }
+.rp-region { fill: var(--bound); stroke: var(--accent); stroke-width: 1.5; }
+.rp-point { fill: var(--accent); stroke: var(--surface); stroke-width: 1.5; cursor: pointer; }
+.rp-point:hover, .rp-point:focus { r: 6; }
+.rp-current { fill: none; stroke: var(--text); stroke-width: 2; pointer-events: none; }
+.rp-readout { fill: var(--text-2); font-variant-numeric: tabular-nums; }
+
+/* Shape sphere (viz/shape-sphere-view.ts). */
+.sphere-labels { position: absolute; inset: 0; pointer-events: none; }
+.sphere-label { font-size: 11px; font-weight: 600; color: var(--text); background: var(--surface-2);
+  padding: 0 4px; border-radius: 4px; border: 1px solid var(--border); }
+.sphere-label.collision { color: #e34948; }
+.sphere-hover { position: absolute; left: 10px; top: 8px; font-size: 12px; color: var(--text-2);
+  font-variant-numeric: tabular-nums; pointer-events: none; }

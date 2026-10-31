@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { ThreeBodyShape, type Vec3 } from "../src/core/coords/shape.ts";
-import { brakeState } from "../src/core/ics/brake.ts";
-import { Dop853 } from "../src/core/integrate/dop853.ts";
-import { sampleAt } from "../src/core/integrate/sample.ts";
-import { nBodySystem } from "../src/core/model/nbody.ts";
+import { ThreeBodyShape, type Vec3 } from "../src/coords/shape.ts";
+import { brakeState } from "../src/ics/brake.ts";
+import { Dop853 } from "../src/integrate/dop853.ts";
+import { sampleAt } from "../src/integrate/sample.ts";
+import { nBodySystem } from "../src/model/nbody.ts";
 
 const close = (a: number, b: number, tol: number, msg: string) =>
   assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} vs ${b} (diff ${Math.abs(a - b)})`);

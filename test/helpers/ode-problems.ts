@@ -1,7 +1,7 @@
 // Test ODEs for integrators. Each one is chosen to catch a particular kind of bug;
 // see docs/plans/integrator-build.md §5.
 
-import type { OdeSystem } from "../../src/core/integrate/types.ts";
+import type { OdeSystem } from "../../src/integrate/types.ts";
 
 export interface OdeProblem {
   readonly name: string;

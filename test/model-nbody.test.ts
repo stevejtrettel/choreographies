@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { Dop853 } from "../src/core/integrate/dop853.ts";
-import { nBodySystem } from "../src/core/model/nbody.ts";
+import { Dop853 } from "../src/integrate/dop853.ts";
+import { nBodySystem } from "../src/model/nbody.ts";
 import { figureEight } from "./helpers/ode-problems.ts";
 
 const close = (a: number, b: number, tol: number, msg: string) =>

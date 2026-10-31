@@ -57,19 +57,22 @@ Status: **draft, under discussion.** Nothing here is final.
 
 ## Architecture
 
-One package, with strict folder boundaries:
+One package. Dependencies run one way: `examples/ → viz/ → src/`.
 
 ```
-src/core/   numerics: no DOM, no Node APIs (checked by tsconfig.core.json)
-src/viz/    three.js visualizer, consumes data products only   (later)
-src/demos/  pages wiring core → viz, through workers           (later)
-scripts/    Node batch runs → catalog files                    (later)
-test/       node --test
-docs/plans/, docs/decisions/
+src/        the mathematics: no DOM, no Node APIs (checked by src/tsconfig.json)
+viz/        drawing components (three.js / SVG) and the live runner
+examples/   pages; `npm run dev` opens the main page, one card per folder
+data/       inputs as JSON; data/ics/ holds initial conditions from papers
+test/       tests of src/ (node --test)
+docs/       plans/ and decisions/ (index: docs/README.md)
+slop/       experiments and one-off scripts (`npm run slop` serves its pages)
+output/     everything generated (gitignored)
 ```
 
-The orbit file format (JSON) is the contract between core, viz, catalog,
-and any future non-TS tools.
+The initial-condition files in `data/ics/` (format: `data/ics/README.md`)
+are the first version of the "orbit file format": the contract between
+the mathematics, the pages, and any future non-TS tools.
 
 ---
 
@@ -124,7 +127,10 @@ with the first demo.
 Reordered 2026-10-30: the brake → syzygy pipeline comes before action
 minimization (see [papers.md](papers.md)).
 
-**M1 — Model + coordinates + first integrator.** Planar `model`; `coords`
+**M1 — Model + coordinates + first integrator.** *Mostly done:* model
+(`src/model/nbody.ts`), shape-sphere coordinates (`src/coords/shape.ts`),
+DOP853 with dense output, sampling and tracing drivers, all tested. Still open:
+`rewind()`, events, the Pythagorean stress test. Planar `model`; `coords`
 (Jacobi, size/shape, shape sphere); one adaptive integrator for generic
 ODE systems; `Trajectory` + `Diagnostics` products. Tests: Lagrange and
 Euler solutions, conservation of energy and angular momentum, convergence
@@ -133,7 +139,9 @@ a trajectory and an energy-error plot. First integrator: DOP853, specified in
 [dop853.md](dop853.md), with generated and verified coefficients. The step-by-step
 build plan is in [integrator-build.md](integrator-build.md).
 
-**M2 — Events + brake orbits → syzygy map.** Dense output and event
+**M2 — Events + brake orbits → syzygy map.** *Started:* brake initial
+conditions from the shape sphere (`src/ics/brake.ts`). Events and the syzygy
+map are not yet built. Dense output and event
 location; syzygy detection and type; the brake initial-condition space
 (shape sphere at fixed energy). Demo: pick a shape, watch the brake orbit
 fall to syzygy; sample the syzygy map over the shape sphere. Check against
@@ -151,12 +159,17 @@ conditions at events (e.g. orthogonal syzygy → periodic brake orbit).
 Variational equations, monodromy, Floquet multipliers. The figure-eight
 becomes a high-accuracy regression orbit.
 
-**M5 — Orbit schema + catalog + explorer.** Freeze v1 of the file
+**M5 — Orbit schema + catalog + explorer.** *Started early:* `data/ics/`
+(initial conditions from papers) and the examples main page. Freeze v1 of the file
 format; batch scripts; an app that loads orbits and shows physical space,
 the shape sphere, and diagnostics live.
 
 **M6 — Continuation.** Rotating-frame families, mass and exponent
 continuation, with stability tracked along the branch.
+
+**Deferred:** collision regularization and a free-fall escape map; what
+we measured and learned, including the Moeckel–Montgomery formulation from
+Steve's Mathematica notebook, is in [regularization.md](regularization.md).
 
 **Later / as needed:** more integrators (Taylor, Gauss–Legendre, symplectic
 composition); regularization near collisions; saddle-point methods and Morse

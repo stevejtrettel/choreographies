@@ -5,7 +5,7 @@ analysis code gets clumsy.
 
 ## Decision
 
-Numerical code in `src/core` reads and writes `Float64Array`s by direct
+Numerical code in `src/` reads and writes `Float64Array`s by direct
 index arithmetic. There are no view objects (`Vec2`-style windows onto a buffer).
 
 Planar positions of N bodies are stored body-major and interleaved:

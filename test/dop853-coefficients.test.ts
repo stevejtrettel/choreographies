@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { dop853Tableau as T } from "../src/core/integrate/dop853-coefficients.ts";
+import { dop853Tableau as T } from "../src/integrate/dop853-coefficients.ts";
 import { orderResiduals, rootedTrees } from "./helpers/rk-order-conditions.ts";
 
 // Residuals in doubles are ≤ ~6e-15. TOL is loose enough for round-off and

@@ -30,4 +30,4 @@ Optional per entry: `period`, `duration` (suggested run length), `notes`.
 ```
 
 A new parametrization means a new `kind` in
-`src/core/ics/initial-conditions.ts`, with a test.
+`src/ics/initial-conditions.ts`, with a test.

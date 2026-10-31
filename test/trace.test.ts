@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { Dop853 } from "../src/core/integrate/dop853.ts";
-import { TraceState, traceTo } from "../src/core/integrate/trace.ts";
+import { Dop853 } from "../src/integrate/dop853.ts";
+import { TraceState, traceTo } from "../src/integrate/trace.ts";
 import { exponential, kepler } from "./helpers/ode-problems.ts";
 
 interface Sample { t: number; y: Float64Array }

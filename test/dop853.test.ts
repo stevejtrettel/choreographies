@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { Dop853, type Dop853Options } from "../src/core/integrate/dop853.ts";
+import { Dop853, type Dop853Options } from "../src/integrate/dop853.ts";
 import type { OdeProblem } from "./helpers/ode-problems.ts";
 import {
   arenstorf, blowUp, explicitTime, harmonicOscillator, kepler, withCounter,
@@ -408,4 +408,50 @@ test("D: interpolate outside the last step throws", () => {
   assert.throws(() => stepper.interpolate(stepper.t + 1e-3, out), RangeError);
   assert.throws(() => stepper.interpolate(stepper.tPrev - 1e-3, out), RangeError);
   assert.throws(() => stepper.interpolate(stepper.t, new Float64Array(3)), RangeError);
+});
+
+// --- Step E: rewind ---------------------------------------------------------------
+
+test("E: rewind restores the start of the last step exactly", () => {
+  const p = kepler(0.9), stepper = adaptive(p, 1e-10);
+  stepper.reset(p.t0, p.y0);
+  for (let k = 0; k < 5; k++) assert.equal(stepper.step(), "ok");
+  const t = stepper.t, y = Float64Array.from(stepper.y), h = stepper.hNext;
+  assert.equal(stepper.step(), "ok");
+  stepper.rewind();
+  assert.equal(stepper.t, t);
+  assert.equal(stepper.tPrev, t);
+  assert.equal(stepper.hNext, h);
+  assert.deepEqual([...stepper.y], [...y]);
+});
+
+test("E: stepping again after rewind reproduces the step bitwise (also with a tLimit)", () => {
+  const p = arenstorf(), a = adaptive(p, 1e-10), b = adaptive(p, 1e-10);
+  a.reset(p.t0, p.y0);
+  b.reset(p.t0, p.y0);
+  for (let k = 0; k < 40; k++) { assert.equal(a.step(), "ok"); assert.equal(b.step(), "ok"); }
+  // a: step, rewind, step again; b: step once.
+  assert.equal(a.step(), "ok");
+  a.rewind();
+  assert.equal(a.step(), "ok");
+  assert.equal(b.step(), "ok");
+  assert.equal(a.t, b.t);
+  assert.deepEqual([...a.y], [...b.y]);
+  assert.equal(a.hNext, b.hNext);
+  // Landing exactly on a time inside the step just taken (exact event landing).
+  const tStar = (a.tPrev + a.t) / 2;
+  a.rewind();
+  while (a.t !== tStar) assert.equal(a.step(tStar), "ok");
+  assert.equal(a.t, tStar);
+});
+
+test("E: rewind is allowed once per accepted step, and not after reset", () => {
+  const p = harmonicOscillator(), stepper = adaptive(p, 1e-9), out = new Float64Array(2);
+  stepper.reset(0, p.y0);
+  assert.throws(() => stepper.rewind());
+  assert.equal(stepper.step(), "ok");
+  stepper.rewind();
+  assert.throws(() => stepper.rewind());
+  assert.throws(() => stepper.interpolate(stepper.t + 0.01, out), RangeError); // no step to interpolate
+  assert.equal(stepper.step(), "ok");
 });

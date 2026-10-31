@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { Dop853 } from "../src/core/integrate/dop853.ts";
-import { sampleAt } from "../src/core/integrate/sample.ts";
+import { Dop853 } from "../src/integrate/dop853.ts";
+import { sampleAt } from "../src/integrate/sample.ts";
 import { blowUp, harmonicOscillator, kepler, withCounter } from "./helpers/ode-problems.ts";
 
 function maxAbsDiff(a: Float64Array, b: Float64Array): number {

@@ -1,0 +1,5 @@
+{
+  "title": "Live three-body orbits (experimental)",
+  "description": "Known periodic orbits from data/ics/, the Šuvakov (vx, vy) initial-condition plane, and the shape sphere: click a shape to launch a brake orbit. With controls, readouts, and a live shape curve.",
+  "order": 1
+}

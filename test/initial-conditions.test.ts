@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
-import { initialState, runLength, type InitialConditionSet } from "../src/core/ics/initial-conditions.ts";
-import { Dop853 } from "../src/core/integrate/dop853.ts";
-import { nBodySystem } from "../src/core/model/nbody.ts";
+import { initialState, runLength, type InitialConditionSet } from "../src/ics/initial-conditions.ts";
+import { Dop853 } from "../src/integrate/dop853.ts";
+import { nBodySystem } from "../src/model/nbody.ts";
 
 const DIR = new URL("../data/ics/", import.meta.url);
 const sets: InitialConditionSet[] = readdirSync(DIR)
@@ -74,6 +74,34 @@ test("Li–Liao free-fall Table A2: 29 orbits, masses 1, 0.8, 0.8; a well-behave
   for (let k = 0; k < 12; k++) e += (stepper.y[k]! - y0[k]!) ** 2;
   assert.ok(Math.sqrt(e) < 1e-6, `F6 return proximity ${Math.sqrt(e)}`);
 });
+
+// Sets of known periodic orbits that should close after one period (tol 1e-12).
+// Measured 2026-10-30: figure-eight 2e-13; the Šuvakov orbits 5e-11 … 7e-8,
+// limited by their 10-digit initial conditions.
+for (const id of ["figure-eight", "suvakov-li-liao"]) {
+  test(`${id}: every orbit is bound, has zero momentum and angular momentum, and closes after one period`, () => {
+    const set = sets.find((s) => s.id === id)!;
+    for (const ic of set.orbits) {
+      const { masses, y0 } = initialState(set, ic), T = runLength(ic).period!;
+      const sys = nBodySystem({ masses }), q = y0.subarray(0, 6), v = y0.subarray(6), P = new Float64Array(2);
+      const E = sys.energy(q, v);
+      assert.ok(E < 0, `${ic.name}: energy ${E}`);
+      sys.linearMomentum(v, P);
+      assert.ok(Math.abs(P[0]!) < 1e-15 && Math.abs(P[1]!) < 1e-15, `${ic.name}: momentum`);
+      assert.ok(Math.abs(sys.angularMomentum(q, v)) < 1e-15, `${ic.name}: angular momentum`);
+      if (ic.kind === "suvakov") {
+        const vx = Number(ic.vx), vy = Number(ic.vy);
+        assert.ok(Math.abs(E - (-2.5 + 3 * (vx * vx + vy * vy))) < 1e-14, `${ic.name}: E = −5/2 + 3|v|²`);
+      }
+      const stepper = new Dop853(sys.odeSystem(), { rtol: 1e-12, atol: 1e-12 });
+      stepper.reset(0, y0);
+      while (stepper.t !== T) assert.equal(stepper.step(T), "ok");
+      let err = 0;
+      for (let k = 0; k < 12; k++) err = Math.max(err, Math.abs(stepper.y[k]! - y0[k]!));
+      assert.ok(err < 2e-7, `${ic.name}: closure ${err}`);
+    }
+  });
+}
 
 test("the entry kinds produce the documented states", () => {
   const set: InitialConditionSet = {

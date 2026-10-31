@@ -1,5 +1,13 @@
 # Build plan: DOP853 stepper and first driver
 
+**Status: done (2026-10-30). Kept as a record.**
+- Steps A–E are built and tested: `src/integrate/dop853.ts`, `test/dop853.test.ts`.
+- Compensated summation went in with step B.
+- Step F's `advanceTo` was replaced by two drivers: `sampleAt`
+  (`src/integrate/sample.ts`) and `traceTo` (`src/integrate/trace.ts`).
+- Step G's figure-eight closure is checked in `test/initial-conditions.test.ts`.
+- Events are the next integrator work.
+
 A concrete plan for writing the first integrator. Read with:
 - [dop853.md](dop853.md): the algorithm, following Hairer exactly;
 - [the interface decision](../decisions/2026-10-30-integrator-interface.md):
@@ -13,7 +21,7 @@ Claude writes the code; Steve directs and decides.
 ## 1. Files
 
 ```
-src/core/integrate/
+src/integrate/
   types.ts                  OdeSystem, Stepper, StepStatus, StepStats
   dop853-coefficients.ts    (generated, done)
   dop853.ts                 class Dop853 implements Stepper
@@ -283,7 +291,7 @@ Tests:
   (derivative of the interpolant vs `f`, to ~tol);
 - exactly 3 evaluations on the first `interpolate` in a step, 0 on later ones.
 
-**Step E: compensated summation + rewind** (Claude; Steve reviews).
+**Step E: compensated summation + rewind** (Claude; Steve reviews). *Done 2026-10-30.*
 Tests:
 - `rewind()` restores the state bitwise;
 - re-stepping after `rewind()` with the same `tLimit` reproduces the step bitwise;

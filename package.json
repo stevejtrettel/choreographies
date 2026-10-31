@@ -4,11 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.core.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p src/tsconfig.json",
     "test": "node --test test/*.test.ts",
-    "example:orbits": "node examples/orbits.ts",
     "dev": "vite",
-    "build": "vite build"
+    "build": "vite build",
+    "slop": "vite --mode slop"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

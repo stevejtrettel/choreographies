@@ -134,5 +134,5 @@ decomposition `K = J²/(2I) + |ẇ|²/(2I)` with `w = (r²/2) s`, `r = √I`, `J
    `Û`, with collision, Euler, and Lagrange points marked and the equator
    drawn. Click to launch a brake orbit. While any orbit runs, its shape curve
    `s(t)` is drawn live on the sphere.
-4. **Module:** `src/core/coords/shape.ts` (Jacobi vectors, Hopf map, inverse,
-   area, special points, `Û`) and `src/core/ics/brake.ts`, with tests from §1–4.
+4. **Module:** `src/coords/shape.ts` (Jacobi vectors, Hopf map, inverse,
+   area, special points, `Û`) and `src/ics/brake.ts`, with tests from §1–4.
