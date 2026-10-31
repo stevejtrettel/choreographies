@@ -54,3 +54,14 @@
 .sphere-label.collision { color: #e34948; }
 .sphere-hover { position: absolute; left: 10px; top: 8px; font-size: 12px; color: var(--text-2);
   font-variant-numeric: tabular-nums; pointer-events: none; }
+
+/* Live log-scale chart (viz/log-chart.ts). */
+.log-chart { display: block; font: 11px system-ui, sans-serif; }
+.lc-gridline { stroke: var(--grid); stroke-width: 1; }
+.lc-axis { stroke: var(--muted); stroke-width: 1; }
+.lc-tick { fill: var(--muted); font-variant-numeric: tabular-nums; }
+.lc-label { fill: var(--text-2); }
+.lc-line { stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.lc-crosshair { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.lc-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.lc-readout { fill: var(--text); font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }

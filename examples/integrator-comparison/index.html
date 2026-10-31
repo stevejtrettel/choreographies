@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Integrator comparison</title>
+    <style>
+      body {
+        height: 100vh; display: grid; gap: 1px; background: var(--border);
+        grid-template-columns: 1fr 1fr; grid-template-rows: auto minmax(0, 1fr) minmax(200px, 34%);
+      }
+      body > * { background: var(--surface); min-width: 0; min-height: 0; position: relative; }
+      .bar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 14px; align-items: center; padding: 8px 12px; }
+      .bar label b { color: var(--text); font-weight: 600; }
+      .bar label { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--text-2); }
+      .bar .time { margin-left: auto; font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+      .pane-label {
+        position: absolute; top: 8px; left: 10px; z-index: 1; font-size: 12px; color: var(--text-2);
+        font-variant-numeric: tabular-nums; pointer-events: none;
+      }
+      .pane-label b { color: var(--text); font-weight: 600; }
+      .pane-label .failed { color: #e34948; }
+      .view { position: absolute; inset: 0; }
+      /* Bottom row: the error chart, and the free-fall triangle to pick a start. */
+      .bottom { grid-column: 1 / -1; display: flex; gap: 1px; background: var(--border); }
+      .bottom > * { background: var(--surface); position: relative; min-width: 0; }
+      #chart-pane { flex: 1; }
+      #chart { position: absolute; inset: 26px 8px 0 8px; }
+      #picker-pane { flex: 0 0 auto; aspect-ratio: 0.8; height: 100%; padding: 26px 8px 4px; }
+      #picker { width: 100%; height: 100%; }
+    </style>
+  </head>
+  <body>
+    <div class="bar">
+      <label><b>RK4 step size h</b>
+        <select id="h">
+          <option value="0.1">0.1</option><option value="0.03">0.03</option><option value="0.01">0.01</option>
+          <option value="0.003">0.003</option><option value="0.001">0.001</option><option value="0.0003">3e-4</option>
+          <option value="0.0001">1e-4</option><option value="0.00003">3e-5</option><option value="0.00001">1e-5</option>
+        </select>
+      </label>
+      <label>DOP853 tolerance
+        <select id="tol">
+          <option value="1e-6">1e-6</option><option value="1e-9">1e-9</option><option value="1e-12">1e-12</option><option value="1e-14">1e-14</option>
+        </select>
+      </label>
+      <label>speed
+        <select id="speed">
+          <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option>
+        </select>
+      </label>
+      <button id="restart">restart</button>
+      <span class="time" id="time"></span>
+    </div>
+    <div>
+      <div class="pane-label" id="dop-label"></div>
+      <div class="view" id="dop"></div>
+    </div>
+    <div>
+      <div class="pane-label" id="rk-label"></div>
+      <div class="view" id="rk"></div>
+    </div>
+    <div class="bottom">
+      <div id="chart-pane">
+        <div class="pane-label"><b>Distance between the two</b> · max over bodies and coordinates of |q_RK4(t) − q_DOP853(t)|</div>
+        <div id="chart"></div>
+      </div>
+      <div id="picker-pane">
+        <div class="pane-label"><b>Start</b> · click (x, y)</div>
+        <div id="picker"></div>
+      </div>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

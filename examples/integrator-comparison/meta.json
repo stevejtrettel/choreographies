@@ -1,0 +1,5 @@
+{
+  "title": "Integrator comparison",
+  "description": "The adaptive 8th-order DOP853 and fixed-step RK4 integrate the same free-fall orbit side by side, on one clock. Each trajectory is drawn as dots at the integrator's actual steps, so you can see how each spaces them; the chart shows how far apart their positions are. Click in the triangle to pick the starting position of the third body.",
+  "order": 3
+}

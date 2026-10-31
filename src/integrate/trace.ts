@@ -3,7 +3,7 @@
 // resolved and slow stretches aren't oversampled. Steps are never shortened.
 
 import type { Stepper } from "./types.ts";
-import type { SampleStatus } from "./sample.ts";
+import { failure, type SampleStatus } from "./sample.ts";
 
 export interface TraceOptions {
   /** Max distance between consecutive samples, measured on the position components. */
@@ -15,6 +15,12 @@ export interface TraceOptions {
   /** Called after every accepted step (e.g. to track closest approaches). */
   readonly onStep?: (stepper: Stepper) => void;
   readonly maxSteps?: number;
+  /**
+   * Most samples emitted within one step (default 10 000). A step that moves
+   * absurdly far (e.g. a fixed-step method blowing up near a collision) would
+   * otherwise be subdivided without end; past the cap, the step's end is emitted.
+   */
+  readonly maxSamplesPerStep?: number;
 }
 
 /** Remembers the last emitted sample between calls (one per trajectory). */
@@ -44,6 +50,7 @@ export function traceTo(
   emit: (t: number, y: Float64Array) => void, options: TraceOptions,
 ): SampleStatus {
   const { ds, dtMax, positions, onStep } = options, maxSteps = options.maxSteps ?? 1_000_000;
+  const maxSamples = options.maxSamplesPerStep ?? 10_000;
   const cand = state.scratch;
 
   const moved = () => {
@@ -62,16 +69,22 @@ export function traceTo(
     stepper.interpolate(hi, cand);
     const disp = moved();
     if (disp < ds && hi - state.tLast < dtMax && hi !== tEnd) return;
-    const n = Math.max(1, Math.ceil(disp / ds), Math.ceil((hi - state.tLast) / dtMax));
+    const n = Math.min(maxSamples, Math.max(1, Math.ceil(disp / ds), Math.ceil((hi - state.tLast) / dtMax)));
     const piece = (hi - lo) / n;
-    while (state.tLast < hi) {
+    for (let emitted = 0; state.tLast < hi; emitted++) {
       const base = Math.max(lo, state.tLast);
       let t = Math.min(hi, base + piece);
-      for (let halvings = 0; halvings < 40; halvings++) {
-        stepper.interpolate(t, cand);
-        if (moved() <= ds) break;
-        t = base + (t - base) / 2;
+      if (emitted >= maxSamples - 1) {
+        t = hi; // cap reached: jump to the end of the step
+      } else {
+        // Halve the piece while it moves more than ds (at most 40 times).
+        for (let halvings = 0; halvings < 40; halvings++) {
+          stepper.interpolate(t, cand);
+          if (moved() <= ds) break;
+          t = base + (t - base) / 2;
+        }
       }
+      stepper.interpolate(t, cand);
       emit(t, cand);
       state.last.set(cand);
       state.tLast = t;
@@ -83,7 +96,7 @@ export function traceTo(
   for (let steps = 0; stepper.t < tEnd; steps++) {
     if (steps >= maxSteps) return "tooManySteps";
     const status = stepper.step();
-    if (status === "stepTooSmall" || status === "tooManyRejections") return status;
+    if (status !== "ok") return failure(status);
     onStep?.(stepper);
     scan(stepper.tPrev, stepper.t);
   }

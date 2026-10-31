@@ -1,19 +1,44 @@
 // Periodic orbits from papers: every initial condition in data/ics/*.json,
 // sorted by type (computed from the numbers, see orbitType) and then by paper.
 // Integrated live; each period starts over, so orbits loop without drifting.
-// Optional URL parameters: ?set=<id>&k=<index>&rotating=1&info=1&speed=<time units per second>&tol=<tolerance>&steps=1
+// Behind a button in the corner, the shape sphere with the orbit's shape curve.
+// Optional URL parameters: ?set=<id>&k=<index>&rotating=1&info=1&sphere=1&speed=<time units per second>&tol=<tolerance>&steps=1
 
 import "../../viz/viz.css";
 import "../page.css";
 import {
-  Dop853, initialState, nBodySystem, ORBIT_TYPES, orbitType, runLength, sampleAt,
+  Dop853, initialState, nBodySystem, ORBIT_TYPES, orbitType, runLength, sampleAt, ThreeBodyShape,
   type InitialCondition, type InitialConditionSet, type NBodySystem, type OrbitType,
 } from "../../src/index.ts";
 import type { Bounds } from "../../viz/orbit-view.ts";
 import { LiveOrbit } from "../../viz/live-orbit.ts";
+import { ShapeSphereView, shapeMarkers, type Vec3 } from "../../viz/shape-sphere-view.ts";
+import { currentTheme, onThemeChange } from "../../viz/theme.ts";
 
 const params = new URLSearchParams(location.search);
+
+// --- the shape sphere (three bodies): s(t) for every drawn state ----------------------------
+
+// Closed by default: a small "shape sphere" button opens it ("−" closes it). Also ?sphere=1.
+const spherePanel = document.getElementById("sphere-panel")!, sphereToggle = document.getElementById("sphere-toggle")!;
+let sphereOpen = params.get("sphere") === "1";
+const showSphere = () => {
+  spherePanel.classList.toggle("open", sphereOpen);
+  sphereToggle.textContent = sphereOpen ? "−" : "shape sphere";
+  sphereToggle.setAttribute("aria-label", sphereOpen ? "Hide the shape sphere" : "Show the shape sphere");
+  sphereToggle.setAttribute("aria-expanded", String(sphereOpen));
+};
+showSphere();
+const sphere = new ShapeSphereView(document.getElementById("sphere")!, currentTheme(), { markers: [] });
+onThemeChange((t) => sphere.applyTheme(t));
+let shape: ThreeBodyShape | null = null;
+const s: Vec3 = [0, 0, 0];
+// The curve keeps growing while closed (cheap), so it is there when the sphere opens.
+const renderSphere = () => { if (sphereOpen) sphere.render(); requestAnimationFrame(renderSphere); };
+requestAnimationFrame(renderSphere);
+
 const live = new LiveOrbit(document.getElementById("orbit")!, document.getElementById("overlay")!, {
+  onSample: (y) => { if (shape !== null) { shape.shape(y, s); sphere.push(s); } },
   speed: 1,
   // Long periods (up to T ≈ 200) need a tight tolerance to close: see test/initial-conditions.test.ts.
   tolerance: Number(params.get("tol") ?? 1e-14),
@@ -106,6 +131,9 @@ const fmt = (x: number) => (Math.abs(x) < 1e-12 ? "0" : Math.abs(x) >= 1e-3 && M
 
 function start(e: Entry): void {
   const { set, ic } = e, { masses, y0 } = initialState(set, ic), sys = nBodySystem({ masses });
+  shape = masses.length === 3 ? new ThreeBodyShape(masses) : null;
+  sphere.clear();
+  sphere.setMarkers(shape !== null ? shapeMarkers(shape) : []);
   sys.toCenterOfMassFrame(y0, y0);
   const { period, rotation, duration } = runLength(ic), theta = rotation ?? 0;
   const frame = rotation === undefined ? "none" : rotatingBox.checked ? "rotating" : "inertial";
@@ -166,6 +194,13 @@ typeSelect.addEventListener("change", () => { fillPapers(); fillOrbits(); start(
 paperSelect.addEventListener("change", () => { fillOrbits(); start(current()); });
 orbitSelect.addEventListener("change", () => start(current()));
 rotatingBox.addEventListener("change", () => start(current()));
+sphereToggle.addEventListener("click", () => {
+  sphereOpen = !sphereOpen;
+  showSphere();
+  const url = new URL(location.href);
+  if (sphereOpen) url.searchParams.set("sphere", "1"); else url.searchParams.delete("sphere");
+  history.replaceState(null, "", url);
+});
 const step = (d: number) => {
   const i = orbitSelect.selectedIndex + d;
   if (i < 0 || i >= orbitSelect.options.length) return;

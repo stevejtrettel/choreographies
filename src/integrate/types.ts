@@ -18,6 +18,7 @@ export type StepStatus =
   | "ok"
   | "stepTooSmall" //        0.1·|h| ≤ |t|·eps (Hairer's test); state unchanged
   | "tooManyRejections" //   more than maxRejections in one step() call; state unchanged
+  | "nonFinite" //           a fixed-step method produced a non-finite state; state unchanged
   | "reachedLimit"; //       already at tLimit; nothing to do
 
 export interface StepStats {

@@ -7,6 +7,14 @@
     <style>
       body { height: 100vh; }
       #orbit { position: fixed; inset: 0; }
+      /* The shape sphere: a button in the bottom-right corner that opens a small window. */
+      #sphere-panel { position: fixed; right: 12px; bottom: 12px; z-index: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+      #sphere {
+        width: min(300px, 40vw); aspect-ratio: 1; position: relative;
+        background: var(--surface); border: 1px solid var(--border); border-radius: 6px; overflow: hidden;
+      }
+      #sphere-panel:not(.open) #sphere { display: none; }
+      #sphere-toggle { padding: 2px 8px; font-size: 12px; }
       .controls { flex-wrap: wrap; right: 12px; }
       .controls select { max-width: 22em; }
       #info { position: absolute; left: 12px; bottom: 12px; z-index: 1; font-size: 12px; color: var(--text-2); }
@@ -29,6 +37,10 @@
   </head>
   <body>
     <div id="orbit"></div>
+    <div id="sphere-panel">
+      <div id="sphere"></div>
+      <button id="sphere-toggle" aria-expanded="false">shape sphere</button>
+    </div>
     <div class="controls">
       <select id="type" aria-label="Type of orbit"></select>
       <select id="paper" aria-label="Paper"></select>

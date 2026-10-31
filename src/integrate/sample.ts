@@ -2,9 +2,10 @@
 // frames) without shortening any step. See
 // docs/decisions/2026-10-30-integrator-interface.md (rule 2).
 
-import type { Stepper } from "./types.ts";
+import type { StepStatus, Stepper } from "./types.ts";
 
-export type SampleStatus = "ok" | "stepTooSmall" | "tooManyRejections" | "tooManySteps";
+/** "ok", a failed step's status, or "tooManySteps". */
+export type SampleStatus = "ok" | Exclude<StepStatus, "ok" | "reachedLimit"> | "tooManySteps";
 
 /**
  * Advance `stepper` until its last step contains time `t`, then write y(t) into
@@ -25,8 +26,14 @@ export function sampleAt(stepper: Stepper, t: number, out: Float64Array, maxStep
   for (let steps = 0; (t - stepper.t) * dir > 0; steps++) {
     if (steps >= maxSteps) { out.set(stepper.y); return "tooManySteps"; }
     const status = stepper.step();
-    if (status === "stepTooSmall" || status === "tooManyRejections") { out.set(stepper.y); return status; }
+    if (status !== "ok") { out.set(stepper.y); return failure(status); }
   }
   stepper.interpolate(t, out);
   return "ok";
+}
+
+/** A step() status other than "ok", as a driver result. "reachedLimit" cannot occur without a tLimit. */
+export function failure(status: Exclude<StepStatus, "ok">): Exclude<SampleStatus, "ok"> {
+  if (status === "reachedLimit") throw new Error("step() without tLimit returned reachedLimit");
+  return status;
 }

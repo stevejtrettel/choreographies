@@ -69,7 +69,10 @@ not methods, so every stepper gets them for free:
    and `tLimit` covers the cases where we do.
 7. **Failures are returned, not thrown.** `step()` returns a `StepStatus`
    (`ok`, `stepTooSmall`, `tooManySteps`, …), so a scan over many initial
-   conditions can mark a bad one and continue.
+   conditions can mark a bad one and continue. Drivers stop on any status
+   other than `ok`. *Added 2026-10-31 with the fixed-step RK4 stepper:*
+   `nonFinite`, for a step that overflows when the method cannot retry with a
+   smaller step; the state is left unchanged.
 8. **Events.** Each event says how to land:
    - **exact:** find the root `t*` on dense output, `rewind()`, then call
      `step(t*)` until `t = t*`. This is normally one step, because a step

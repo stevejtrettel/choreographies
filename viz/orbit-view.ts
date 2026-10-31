@@ -127,9 +127,12 @@ export class OrbitView {
     const n = this.bodies.length;
     if (n === 0) return;
     if (this.dotCount === DOT_CAP) {
-      this.dotPositions.copyWithin(0, 3 * n);
-      this.dotSerial.copyWithin(0, 1);
-      this.dotCount -= 1;
+      // Full: drop the oldest quarter at once, so a stream of dots (e.g. a tiny
+      // fixed step) costs O(1) per dot rather than a full shift each time.
+      const drop = DOT_CAP / 4;
+      this.dotPositions.copyWithin(0, 3 * n * drop, 3 * n * DOT_CAP);
+      this.dotSerial.copyWithin(0, drop, DOT_CAP);
+      this.dotCount -= drop;
     }
     const row = this.dotCount;
     for (let i = 0; i < n; i++) {

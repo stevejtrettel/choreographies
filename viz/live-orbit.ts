@@ -26,6 +26,8 @@ export interface LiveOrbitOptions {
   readonly trailLength?: number;
   /** Draw the trails as dots at the accepted integrator steps instead of curves. Default false. */
   readonly showSteps?: boolean;
+  /** Called with every state drawn (each trail sample, and the start), e.g. to feed a second view. */
+  readonly onSample?: (y: Float64Array) => void;
 }
 
 /** How to loop a (relative) periodic orbit. */
@@ -95,6 +97,7 @@ export class LiveOrbit {
     this.view.setBodyCount(this.system.bodies, masses);
     this.view.setBounds(bounds);
     this.view.push(this.y);
+    this.options.onSample?.(this.y);
   }
 
   /** Draw the trails as dots at the accepted integrator steps (true) or as curves (false). */
@@ -134,6 +137,7 @@ export class LiveOrbit {
         }
         draw(t, s, this.y);
         this.view.push(this.y);
+        this.options.onSample?.(this.y);
       };
       // Trail samples come from dense output (spaced by distance); each accepted
       // step also gets a dot, so the integrator's actual steps can be shown.
