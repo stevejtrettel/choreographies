@@ -7,13 +7,13 @@ import test from "node:test";
 import { middleBody, signedArea, signedAreaRate, SyzygyDetector, syzygyWord, type Syzygy } from "../src/coords/syzygy.ts";
 import { initialState, runLength, type InitialConditionSet } from "../src/ics/initial-conditions.ts";
 import { Dop853 } from "../src/integrate/dop853.ts";
-import { nBodySystem } from "../src/model/nbody.ts";
+import { NBodySystem } from "../src/model/nbody.ts";
 
 const load = (id: string) => JSON.parse(readFileSync(new URL(`../data/ics/${id}.json`, import.meta.url), "utf8")) as InitialConditionSet;
 
 /** All syzygies on [0, tEnd], including one at the start. */
 function syzygies(masses: number[], y0: Float64Array, tEnd: number): Syzygy[] {
-  const stepper = new Dop853(nBodySystem({ masses }), { rtol: 1e-12, atol: 1e-12 });
+  const stepper = new Dop853(new NBodySystem({ masses }), { rtol: 1e-12, atol: 1e-12 });
   const detector = new SyzygyDetector(), found: Syzygy[] = [];
   stepper.reset(0, y0);
   const first = detector.begin(0, y0);

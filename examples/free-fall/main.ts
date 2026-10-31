@@ -8,7 +8,7 @@
 
 import "../../viz/viz.css";
 import "../page.css";
-import { freeFallStart, initialState, nBodySystem, type InitialConditionSet } from "../../src/index.ts";
+import { freeFallStart, initialState, NBodySystem, type InitialConditionSet } from "../../src/index.ts";
 import { RegionPicker } from "../../viz/region-picker.ts";
 import { LiveOrbit } from "../../viz/live-orbit.ts";
 
@@ -30,7 +30,7 @@ const live = new LiveOrbit(document.getElementById("orbit")!, document.getElemen
 const stepsBox = document.getElementById("steps") as HTMLInputElement;
 stepsBox.checked = params.get("steps") === "1";
 stepsBox.addEventListener("change", () => live.setShowSteps(stepsBox.checked));
-const system = nBodySystem({ masses: MASSES });
+const system = new NBodySystem({ masses: MASSES });
 
 const inRegion = (x: number, y: number) => x >= 0 && y >= 0 && (x + 0.5) ** 2 + y * y <= 1;
 

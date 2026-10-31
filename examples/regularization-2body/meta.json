@@ -1,0 +1,5 @@
+{
+  "title": "Regularizing the two-body problem",
+  "description": "Levi-Civita regularization, live. Left: two equal masses on a Kepler ellipse. Right: z = √q, which moves on an ellipse of a harmonic oscillator centered at 0, drawn with its images −z, iz, −iz; squaring ±z gives body 2 and squaring ±iz gives body 1 (up to mass factors). Slide the angular momentum to 0: the Kepler ellipse flattens to a segment and the bodies collide and bounce, while z passes smoothly through the origin. Play in physical time t or in the fictitious time s (dt = |q| ds).",
+  "order": 4
+}

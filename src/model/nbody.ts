@@ -241,8 +241,3 @@ export class NBodySystem implements OdeSystem {
     return U;
   }
 }
-
-/** A planar N-body system. */
-export function nBodySystem(options: NBodyOptions): NBodySystem {
-  return new NBodySystem(options);
-}

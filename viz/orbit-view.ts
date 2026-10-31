@@ -30,7 +30,8 @@ export class OrbitView {
   private theme: Theme;
   private bounds: Bounds = { xmin: -1.5, xmax: 1.5, ymin: -1, ymax: 1 };
   // size: √(m / m_max), so disc areas are proportional to the masses.
-  private bodies: { disc: THREE.Mesh; line: Line2; material: LineMaterial; geometry: LineGeometry; trail: Float32Array; size: number }[] = [];
+  // slot: index into theme.bodies for this body's color.
+  private bodies: { disc: THREE.Mesh; line: Line2; material: LineMaterial; geometry: LineGeometry; trail: Float32Array; size: number; slot: number }[] = [];
   private readonly trailLength: number; // samples kept per body
   private filled = 0; // samples in the trails (≤ trailLength)
   private dirty = false; // trails changed since the last render
@@ -71,8 +72,9 @@ export class OrbitView {
   /**
    * Prepare for `n` bodies; clears trails. With `masses`, disc areas and trail
    * widths scale with mass (radius ∝ √m), the heaviest body drawn at full size.
+   * With `slots`, body i gets color theme.bodies[slots[i]] (default: slot i).
    */
-  setBodyCount(n: number, masses?: readonly number[]): void {
+  setBodyCount(n: number, masses?: readonly number[], slots?: readonly number[]): void {
     for (const b of this.bodies) {
       this.scene.remove(b.disc, b.line);
       b.disc.geometry.dispose();
@@ -84,7 +86,7 @@ export class OrbitView {
     const mMax = masses !== undefined ? Math.max(...masses) : 1;
     for (let i = 0; i < n; i++) {
       const size = masses !== undefined ? Math.sqrt(masses[i]! / mMax) : 1;
-      const color = this.theme.bodies[i % this.theme.bodies.length]!;
+      const slot = slots?.[i] ?? i, color = this.bodyColor(slot);
       const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 32), new THREE.MeshBasicMaterial({ color }));
       disc.position.z = 1;
       const geometry = new LineGeometry();
@@ -93,7 +95,7 @@ export class OrbitView {
       const line = new Line2(geometry, material);
       line.visible = false;
       this.scene.add(line, disc);
-      this.bodies.push({ disc, line, material, geometry, trail: new Float32Array(this.trailLength * 3), size });
+      this.bodies.push({ disc, line, material, geometry, trail: new Float32Array(this.trailLength * 3), size, slot });
     }
     this.filled = 0;
     this.setupDots(n);
@@ -190,7 +192,7 @@ export class OrbitView {
     this.theme = theme;
     this.renderer.setClearColor(theme.surface);
     (this.axes.material as THREE.LineBasicMaterial).color.set(theme.grid);
-    this.bodies.forEach((b, i) => (b.disc.material as THREE.MeshBasicMaterial).color.set(theme.bodies[i % theme.bodies.length]!));
+    for (const b of this.bodies) (b.disc.material as THREE.MeshBasicMaterial).color.set(this.bodyColor(b.slot));
     if (this.filled >= 2) this.updateTrails();
     this.dotsDirty = true;
   }
@@ -259,7 +261,7 @@ export class OrbitView {
     // Each body's color, fading toward the background with age, like the trails.
     const colors = this.dots.geometry.getAttribute("color") as THREE.BufferAttribute;
     const surface = new THREE.Color(this.theme.surface), c = new THREE.Color();
-    const bodyColors = this.bodies.map((_, i) => new THREE.Color(this.theme.bodies[i % this.theme.bodies.length]!));
+    const bodyColors = this.bodies.map((b) => new THREE.Color(this.bodyColor(b.slot)));
     for (let row = 0; row < this.dotCount; row++) {
       const f = 0.15 + (0.85 * (row + 1)) / this.dotCount;
       for (let i = 0; i < n; i++) {
@@ -287,8 +289,8 @@ export class OrbitView {
   /** Trails fade from the surface color (oldest) to the body color (newest). */
   private updateTrails(): void {
     const n = this.filled, surface = new THREE.Color(this.theme.surface), c = new THREE.Color();
-    this.bodies.forEach((b, i) => {
-      const body = new THREE.Color(this.theme.bodies[i % this.theme.bodies.length]!);
+    this.bodies.forEach((b) => {
+      const body = new THREE.Color(this.bodyColor(b.slot));
       const colors = new Float32Array(n * 3);
       for (let k = 0; k < n; k++) {
         c.copy(surface).lerp(body, (k + 1) / n);
@@ -303,6 +305,10 @@ export class OrbitView {
       b.line.computeLineDistances();
       b.line.visible = !this.dotsVisible;
     });
+  }
+
+  private bodyColor(slot: number): string {
+    return this.theme.bodies[slot % this.theme.bodies.length]!;
   }
 
   private updateDiscScale(): void {

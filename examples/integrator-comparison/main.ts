@@ -17,7 +17,7 @@
 import "../../viz/viz.css";
 import "../page.css";
 import {
-  Dop853, freeFallStart, initialState, nBodySystem, Rk4, TraceState, traceTo,
+  Dop853, freeFallStart, initialState, NBodySystem, Rk4, TraceState, traceTo,
   type InitialConditionSet, type SampleStatus, type Stepper,
 } from "../../src/index.ts";
 import { LogChart } from "../../viz/log-chart.ts";
@@ -29,7 +29,7 @@ import { currentTheme, onThemeChange } from "../../viz/theme.ts";
 const MASSES = [1, 1, 1];
 const ENERGY = -1;
 const VIEW_FACTOR = 2.5; // view half-width, in units of the start's largest distance from the center of mass (as in the free-fall example)
-const system = nBodySystem({ masses: MASSES });
+const system = new NBodySystem({ masses: MASSES });
 const params = new URLSearchParams(location.search);
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 

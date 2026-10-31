@@ -9,7 +9,7 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 
-import { Dop853, initialState, nBodySystem, orbitType, runLength, type InitialConditionSet } from "../src/index.ts";
+import { Dop853, initialState, NBodySystem, orbitType, runLength, type InitialConditionSet } from "../src/index.ts";
 
 const args = process.argv.slice(2), tol = Number(args.find((a) => a.startsWith("--tol="))?.slice(6) ?? 1e-12);
 const only = args.filter((a) => !a.startsWith("--"));
@@ -24,7 +24,7 @@ for (const set of sets) {
   for (const ic of set.orbits) {
     const { masses, y0 } = initialState(set, ic), { period: T, rotation } = runLength(ic);
     if (T === undefined) continue;
-    const sys = nBodySystem({ masses }), n = y0.length, st = new Dop853(sys, { rtol: tol, atol: tol });
+    const sys = new NBodySystem({ masses }), n = y0.length, st = new Dop853(sys, { rtol: tol, atol: tol });
     st.reset(0, y0);
     let rmin = Infinity, ok = true;
     while (st.t !== T) {

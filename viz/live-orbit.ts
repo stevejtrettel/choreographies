@@ -19,7 +19,7 @@
 // starting syzygy, so it is counted once, at the start.
 
 import {
-  Dop853, nBodySystem, SyzygyDetector, TraceState, traceTo, type NBodySystem, type SampleStatus, type Syzygy,
+  Dop853, NBodySystem, SyzygyDetector, TraceState, traceTo, type SampleStatus, type Syzygy,
 } from "../src/index.ts";
 import { OrbitView, type Bounds } from "./orbit-view.ts";
 import { currentTheme, onThemeChange } from "./theme.ts";
@@ -104,7 +104,7 @@ export class LiveOrbit {
    * `bounds`. With a `loop`, start over at the end of every period.
    */
   start(masses: readonly number[], y0: Float64Array, bounds: Bounds, loop?: Loop): void {
-    this.system = nBodySystem({ masses: [...masses] });
+    this.system = new NBodySystem({ masses: [...masses] });
     this.stepper = new Dop853(this.system, { rtol: this.options.tolerance, atol: this.options.tolerance });
     this.stepper.reset(0, y0);
     this.trace = new TraceState(y0.length);

@@ -15,7 +15,7 @@ import { deflateSync } from "node:zlib";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 
 import { Dop853 } from "../src/integrate/dop853.ts";
-import { nBodySystem } from "../src/model/nbody.ts";
+import { NBodySystem } from "../src/model/nbody.ts";
 
 // --- settings ---------------------------------------------------------------------------
 
@@ -27,7 +27,7 @@ const TOL_VERIFY = 1e-12;   // second run; disagreement → gray
 // --- classification ------------------------------------------------------------------------
 
 const MASSES = [1, 1, 1];
-const system = nBodySystem({ masses: MASSES });
+const system = new NBodySystem({ masses: MASSES });
 
 /** Body that has escaped (0, 1, 2), or −1. */
 function escapedBody(y: Float64Array): number {

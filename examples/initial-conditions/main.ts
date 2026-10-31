@@ -9,8 +9,8 @@
 import "../../viz/viz.css";
 import "../page.css";
 import {
-  Dop853, initialState, nBodySystem, ORBIT_TYPES, orbitType, runLength, sampleAt, ThreeBodyShape,
-  type InitialCondition, type InitialConditionSet, type NBodySystem, type OrbitType,
+  Dop853, initialState, NBodySystem, ORBIT_TYPES, orbitType, runLength, sampleAt, ThreeBodyShape,
+  type InitialCondition, type InitialConditionSet, type OrbitType,
 } from "../../src/index.ts";
 import type { Bounds } from "../../viz/orbit-view.ts";
 import { LiveOrbit } from "../../viz/live-orbit.ts";
@@ -144,7 +144,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text = "", cls = ""):
 const fmt = (x: number) => (Math.abs(x) < 1e-12 ? "0" : Math.abs(x) >= 1e-3 && Math.abs(x) < 1e4 ? x.toPrecision(10).replace(/\.?0+$/, "") : x.toExponential(3));
 
 function start(e: Entry): void {
-  const { set, ic } = e, { masses, y0 } = initialState(set, ic), sys = nBodySystem({ masses });
+  const { set, ic } = e, { masses, y0 } = initialState(set, ic), sys = new NBodySystem({ masses });
   shape = masses.length === 3 ? new ThreeBodyShape(masses) : null;
   sphere.clear();
   sphere.setMarkers(shape !== null ? shapeMarkers(shape) : []);

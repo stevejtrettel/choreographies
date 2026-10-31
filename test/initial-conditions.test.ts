@@ -5,7 +5,7 @@ import test from "node:test";
 import { freeFallStart } from "../src/ics/free-fall.ts";
 import { initialState, orbitType, runLength, type InitialCondition, type InitialConditionSet } from "../src/ics/initial-conditions.ts";
 import { Dop853 } from "../src/integrate/dop853.ts";
-import { nBodySystem } from "../src/model/nbody.ts";
+import { NBodySystem } from "../src/model/nbody.ts";
 
 const DIR = new URL("../data/ics/", import.meta.url);
 const sets: InitialConditionSet[] = readdirSync(DIR)
@@ -21,7 +21,7 @@ const set = (id: string) => {
 function closure(s: InitialConditionSet, ic: InitialCondition, tol: number): number {
   const { masses, y0 } = initialState(s, ic), { period: T, rotation } = runLength(ic);
   assert.ok(T !== undefined, `${ic.name}: period`);
-  const sys = nBodySystem({ masses }), st = new Dop853(sys, { rtol: tol, atol: tol });
+  const sys = new NBodySystem({ masses }), st = new Dop853(sys, { rtol: tol, atol: tol });
   st.reset(0, y0);
   while (st.t !== T) assert.equal(st.step(T), "ok", `${s.id} / ${ic.name}`);
   const target = new Float64Array(y0.length);
@@ -75,7 +75,7 @@ test("orbit types: every orbit is sorted as its paper says", () => {
 
 test("Alex's Orbit: collinear start, E = −1, J = 0, center of mass at rest at the origin", () => {
   const s = set("alexs-orbit"), { masses, y0 } = initialState(s, s.orbits[0]!);
-  const sys = nBodySystem({ masses }), q = y0.subarray(0, 6), v = y0.subarray(6), c = new Float64Array(2), P = new Float64Array(2);
+  const sys = new NBodySystem({ masses }), q = y0.subarray(0, 6), v = y0.subarray(6), c = new Float64Array(2), P = new Float64Array(2);
   for (let i = 0; i < 3; i++) {
     assert.equal(q[2 * i + 1], 0, "y_i = 0");
     assert.equal(v[2 * i], 0, "xdot_i = 0");
@@ -99,7 +99,7 @@ test("Li & Liao free fall, Tables A1–A5: 234 orbits at rest, bound; well-behav
     const { masses, y0 } = initialState(s, ic);
     counts[masses.join(", ")] = (counts[masses.join(", ")] ?? 0) + 1;
     assert.ok(y0.subarray(6).every((v) => v === 0), `${ic.name} at rest`);
-    assert.ok(nBodySystem({ masses }).energy(y0.subarray(0, 6), y0.subarray(6)) < 0, `${ic.name} bound`);
+    assert.ok(new NBodySystem({ masses }).energy(y0.subarray(0, 6), y0.subarray(6)) < 0, `${ic.name} bound`);
   }
   assert.deepEqual(counts, { "1, 1, 1": 30, "1, 0.8, 0.8": 29, "1, 0.8, 0.6": 69, "1, 0.8, 0.4": 44, "1, 0.8, 0.2": 32, "0.6, 0.8, 1": 30 });
   // F15 (1, 1, 1): min distance 3.7e-4, closure 6.1e-8. F6 (1, 0.8, 0.8): min distance 6e-4, closure 5.4e-8.
@@ -137,7 +137,7 @@ test("Šuvakov form: energy E = −5/2 + 3|v|², zero momentum and angular momen
   for (const s of [set("suvakov-li-liao"), set("hristov-2022-trivial-choreographies")]) {
     for (const ic of s.orbits) {
       if (ic.kind !== "suvakov") continue;
-      const { masses, y0 } = initialState(s, ic), sys = nBodySystem({ masses }), q = y0.subarray(0, 6), v = y0.subarray(6), P = new Float64Array(2);
+      const { masses, y0 } = initialState(s, ic), sys = new NBodySystem({ masses }), q = y0.subarray(0, 6), v = y0.subarray(6), P = new Float64Array(2);
       const vx = Number(ic.vx), vy = Number(ic.vy);
       assert.ok(Math.abs(sys.energy(q, v) - (-2.5 + 3 * (vx * vx + vy * vy))) < 1e-14, `${ic.name}: E`);
       sys.linearMomentum(v, P);
@@ -151,7 +151,7 @@ test("Simó's choreographies: masses 1/3, E = −1/2, period 3 c5", () => {
   const s = set("simo-choreographies");
   assert.equal(s.orbits.length, 345);
   for (const ic of s.orbits) {
-    const { masses, y0 } = initialState(s, ic), sys = nBodySystem({ masses });
+    const { masses, y0 } = initialState(s, ic), sys = new NBodySystem({ masses });
     assert.deepEqual(masses, [1 / 3, 1 / 3, 1 / 3]);
     assert.ok(Math.abs(sys.energy(y0.subarray(0, 6), y0.subarray(6)) + 0.5) < 1e-9, `${ic.name}: E`);
     if (ic.kind === "simo") assert.equal(runLength(ic).period, 3 * Number(ic.c[4]));
@@ -185,13 +185,13 @@ test("the entry kinds produce the documented states", () => {
   const j = initialState(s, s.orbits[6]!).y0, r = (i: number) => [j[2 * i]!, j[2 * i + 1]!], close = (a: number, b: number) => Math.abs(a - b) < 1e-15;
   assert.ok(close((r(0)[0]! - r(1)[0]!) / Math.SQRT2, 0.5) && close((r(0)[0]! + r(1)[0]! - 2 * r(2)[0]!) / Math.sqrt(6), 1));
   assert.ok(close(r(0)[0]! + r(1)[0]! + r(2)[0]!, 0) && [1, 3, 5].every((k) => j[k] === 0));
-  assert.ok(close(nBodySystem({ masses: [1, 1, 1] }).angularMomentum(j.subarray(0, 6), j.subarray(6)), 0.7));
+  assert.ok(close(new NBodySystem({ masses: [1, 1, 1] }).angularMomentum(j.subarray(0, 6), j.subarray(6)), 0.7));
   assert.throws(() => initialState(s, { name: "bad", kind: "collinear-vertical", x: [1, 2], ydot: [0, 0, 0] }), RangeError);
   assert.throws(() => initialState({ ...s, masses: [1, 1, 2] }, s.orbits[6]!), RangeError, "Jacobi form needs equal masses");
 });
 
 test("freeFallStart: at rest, center of mass at the origin, energy −1, same shape as the triangle point", () => {
-  const system = nBodySystem({ masses: [1, 1, 1] });
+  const system = new NBodySystem({ masses: [1, 1, 1] });
   const { y0, scale } = freeFallStart(system, 0.25, 0.4);
   assert.ok(y0.subarray(6).every((v) => v === 0));
   assert.ok(Math.abs(system.energy(y0.subarray(0, 6), y0.subarray(6)) + 1) < 1e-14);

@@ -24,7 +24,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { Dop853, initialState, nBodySystem, runLength, type InitialCondition, type InitialConditionSet } from "../src/index.ts";
+import { Dop853, initialState, NBodySystem, runLength, type InitialCondition, type InitialConditionSet } from "../src/index.ts";
 
 const dir = process.argv[2];
 if (dir === undefined) throw new Error("usage: node slop/import-ics.ts <downloads-dir>");
@@ -38,7 +38,7 @@ function check(ok: boolean, what: string): void {
 
 /** Integrate to T and fit the rotation θ with y(T) ≈ R(θ) y(0); returns θ and the closure after rotating. */
 function fitRotation(set: InitialConditionSet, ic: InitialCondition, T: number): { theta: number; closure: number } {
-  const { masses, y0 } = initialState(set, ic), sys = nBodySystem({ masses }), n = y0.length;
+  const { masses, y0 } = initialState(set, ic), sys = new NBodySystem({ masses }), n = y0.length;
   const st = new Dop853(sys, { rtol: 1e-13, atol: 1e-13 });
   st.reset(0, y0);
   while (st.t !== T) if (st.step(T) !== "ok") return { theta: NaN, closure: Infinity };

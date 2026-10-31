@@ -37,7 +37,7 @@ doc comment:
 
 Mathematical things (a system, a loop space, an integrator, …) are
 **objects built once** from their defining data, for example
-`nBodySystem({ masses, a })`. They:
+`new NBodySystem({ masses, exponent })`. They:
 
 - precompute what they can (e.g. `m_i m_j`),
 - own their scratch buffers, so methods don't allocate,
@@ -48,8 +48,10 @@ Added 2026-10-31:
 
 - **A system with equations of motion is itself an `OdeSystem`.** It
   `implements OdeSystem` (`dimension`, `rhs`) and goes straight to a stepper,
-  e.g. `new Dop853(nBodySystem({ masses }), …)`. There is no separate
+  e.g. `new Dop853(new NBodySystem({ masses }), …)`. There is no separate
   `odeSystem()` factory.
 - **Things with no parameters are plain functions, not objects.** An
   example is a coordinate change like Levi-Civita's
   `toLeviCivita` / `fromLeviCivita`.
+- **Objects are built with `new`.** There are no factory functions that only
+  wrap a constructor (the old `nBodySystem(…)` is gone).

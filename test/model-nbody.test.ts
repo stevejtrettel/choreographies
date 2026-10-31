@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { Dop853 } from "../src/integrate/dop853.ts";
-import { nBodySystem } from "../src/model/nbody.ts";
+import { NBodySystem } from "../src/model/nbody.ts";
 import { figureEight } from "./helpers/ode-problems.ts";
 
 const close = (a: number, b: number, tol: number, msg: string) =>
@@ -18,7 +18,7 @@ function config(N: number, seed: number): Float64Array {
 
 test("forces are the gradient of the force function (a = 1 and a = 2, unequal masses)", () => {
   for (const exponent of [1, 2, 0.5]) {
-    const sys = nBodySystem({ masses: [1, 2.5, 0.7, 1.3], exponent });
+    const sys = new NBodySystem({ masses: [1, 2.5, 0.7, 1.3], exponent });
     const q = config(4, 7), F = new Float64Array(8), qp = Float64Array.from(q), qm = Float64Array.from(q);
     sys.forces(q, F);
     const h = 1e-6;
@@ -32,7 +32,7 @@ test("forces are the gradient of the force function (a = 1 and a = 2, unequal ma
 });
 
 test("forceFunctionAndForces agrees with the separate calls; accelerations = forces / m", () => {
-  const sys = nBodySystem({ masses: [3, 4, 5] }), q = config(3, 11);
+  const sys = new NBodySystem({ masses: [3, 4, 5] }), q = config(3, 11);
   const F1 = new Float64Array(6), F2 = new Float64Array(6), A = new Float64Array(6);
   const U = sys.forceFunctionAndForces(q, F1);
   sys.forces(q, F2);
@@ -43,7 +43,7 @@ test("forceFunctionAndForces agrees with the separate calls; accelerations = for
 });
 
 test("Newton's third law: the forces sum to zero", () => {
-  const sys = nBodySystem({ masses: [1, 2, 3, 4, 5] }), F = new Float64Array(10);
+  const sys = new NBodySystem({ masses: [1, 2, 3, 4, 5] }), F = new Float64Array(10);
   sys.forces(config(5, 3), F);
   let fx = 0, fy = 0;
   for (let i = 0; i < 5; i++) { fx += F[2 * i]!; fy += F[2 * i + 1]!; }
@@ -64,7 +64,7 @@ test("central configurations: Û = √I·U matches known constants and q̈ = −
       q: [0, 1, -Math.sqrt(3) / 2, -0.5, Math.sqrt(3) / 2, -0.5, 0, 0].map((x) => x / Math.sqrt(3)) },
   ];
   for (const c of cases) {
-    const sys = nBodySystem({ masses: c.masses }), q = Float64Array.from(c.q);
+    const sys = new NBodySystem({ masses: c.masses }), q = Float64Array.from(c.q);
     const I = sys.momentOfInertia(q), U = sys.forceFunction(q), A = new Float64Array(q.length);
     close(I, 1, 1e-14, `${c.name} I`);
     close(Math.sqrt(I) * U, c.Uhat, 1e-13, `${c.name} Û`);
@@ -76,7 +76,7 @@ test("central configurations: Û = √I·U matches known constants and q̈ = −
 test("Euler central configuration for masses 1, 2, 3 (mass 2 in the middle)", () => {
   // Bodies at 0, r, 1 + r with r the root of the Euler quintic (literature.md §4):
   // r = 0.7806718588, Û = 17.1108237257 (10 digits, from the literature sweep).
-  const r = 0.7806718588, masses = [1, 2, 3], sys = nBodySystem({ masses });
+  const r = 0.7806718588, masses = [1, 2, 3], sys = new NBodySystem({ masses });
   const x = [0, r, 1 + r], M = 6, cx = (1 * x[0]! + 2 * x[1]! + 3 * x[2]!) / M;
   const q = Float64Array.from([x[0]! - cx, 0, x[1]! - cx, 0, x[2]! - cx, 0]);
   const I = sys.momentOfInertia(q), U = sys.forceFunction(q), A = new Float64Array(6);
@@ -86,7 +86,7 @@ test("Euler central configuration for masses 1, 2, 3 (mass 2 in the middle)", ()
 });
 
 test("U, H, J, I are unchanged by rotating the configuration", () => {
-  const sys = nBodySystem({ masses: [1, 2, 3] }), q = config(3, 5), v = config(3, 9);
+  const sys = new NBodySystem({ masses: [1, 2, 3] }), q = config(3, 5), v = config(3, 9);
   const th = 0.73, c = Math.cos(th), s = Math.sin(th), rot = (z: Float64Array) => {
     const out = new Float64Array(z.length);
     for (let i = 0; i < z.length; i += 2) { out[i] = c * z[i]! - s * z[i + 1]!; out[i + 1] = s * z[i]! + c * z[i + 1]!; }
@@ -100,7 +100,7 @@ test("U, H, J, I are unchanged by rotating the configuration", () => {
 });
 
 test("rhs matches the test-only figure-eight right-hand side exactly", () => {
-  const sys = nBodySystem({ masses: [1, 1, 1] }), ref = figureEight();
+  const sys = new NBodySystem({ masses: [1, 1, 1] }), ref = figureEight();
   const a = new Float64Array(12), b = new Float64Array(12);
   sys.rhs(0, ref.y0, a);
   ref.system.rhs(0, ref.y0, b);
@@ -109,7 +109,7 @@ test("rhs matches the test-only figure-eight right-hand side exactly", () => {
 });
 
 test("energy and angular momentum are conserved along the figure-eight", () => {
-  const sys = nBodySystem({ masses: [1, 1, 1] }), ref = figureEight();
+  const sys = new NBodySystem({ masses: [1, 1, 1] }), ref = figureEight();
   const stepper = new Dop853(sys, { rtol: 1e-12, atol: 1e-12 });
   const H = (y: Float64Array) => sys.energy(y.subarray(0, 6), y.subarray(6));
   const J = (y: Float64Array) => sys.angularMomentum(y.subarray(0, 6), y.subarray(6));
@@ -123,7 +123,7 @@ test("energy and angular momentum are conserved along the figure-eight", () => {
 });
 
 test("center of mass and momentum", () => {
-  const sys = nBodySystem({ masses: [1, 3] }), out = new Float64Array(2);
+  const sys = new NBodySystem({ masses: [1, 3] }), out = new Float64Array(2);
   sys.centerOfMass(Float64Array.of(0, 0, 4, 8), out);
   assert.deepEqual([...out], [3, 6]);
   sys.linearMomentum(Float64Array.of(1, 2, -1, 0), out);
@@ -131,7 +131,7 @@ test("center of mass and momentum", () => {
 });
 
 test("toCenterOfMassFrame: zero center of mass and momentum, same relative positions", () => {
-  const sys = nBodySystem({ masses: [1, 2, 3] });
+  const sys = new NBodySystem({ masses: [1, 2, 3] });
   const y = Float64Array.of(0.3, -0.7, 1.1, 0.4, -0.5, 0.9, 0.2, 0.1, -0.3, 0.5, 0.7, -0.2), out = new Float64Array(12);
   sys.toCenterOfMassFrame(y, out);
   const c = new Float64Array(2), P = new Float64Array(2);
@@ -145,7 +145,7 @@ test("toCenterOfMassFrame: zero center of mass and momentum, same relative posit
 });
 
 test("rotateAboutCenterOfMass: keeps the center of mass, momentum, E and J; rotates relative vectors", () => {
-  const sys = nBodySystem({ masses: [1, 2, 3] });
+  const sys = new NBodySystem({ masses: [1, 2, 3] });
   const y = Float64Array.of(0.3, -0.7, 1.1, 0.4, -0.5, 0.9, 0.2, 0.1, -0.3, 0.5, 0.7, -0.2), out = new Float64Array(12);
   const a = 0.7;
   sys.rotateAboutCenterOfMass(y, a, out);
@@ -167,30 +167,30 @@ test("rotateAboutCenterOfMass: keeps the center of mass, momentum, E and J; rota
 });
 
 test("scaleToEnergy: hits the target energy; brake states scale by U; solutions map to solutions", () => {
-  const sys = nBodySystem({ masses: [1, 2, 3] });
+  const sys = new NBodySystem({ masses: [1, 2, 3] });
   const y = Float64Array.of(0.3, -0.7, 1.1, 0.4, -0.5, 0.9, 0.2, 0.1, -0.3, 0.5, 0.7, -0.2), out = new Float64Array(12);
   const H = sys.energy(y.subarray(0, 6), y.subarray(6));
   const lambda = sys.scaleToEnergy(y, -1, out);
   close(sys.energy(out.subarray(0, 6), out.subarray(6)), -1, 1e-14, "energy −1");
   close(lambda, H / -1, 1e-14, "λ = H / E for the Newtonian force");
   // At rest, λ = U: the free-fall triangle scaled to E = −1.
-  const rest = Float64Array.of(-0.5, 0, 0.5, 0, 0.25, 0.4, 0, 0, 0, 0, 0, 0), U = nBodySystem({ masses: [1, 1, 1] }).forceFunction(rest.subarray(0, 6));
-  close(nBodySystem({ masses: [1, 1, 1] }).scaleToEnergy(rest, -1, rest), U, 1e-15, "λ = U at rest");
+  const rest = Float64Array.of(-0.5, 0, 0.5, 0, 0.25, 0.4, 0, 0, 0, 0, 0, 0), U = new NBodySystem({ masses: [1, 1, 1] }).forceFunction(rest.subarray(0, 6));
+  close(new NBodySystem({ masses: [1, 1, 1] }).scaleToEnergy(rest, -1, rest), U, 1e-15, "λ = U at rest");
   close(rest[4]!, 0.25 * U, 1e-15, "positions multiplied by U");
   // Strong force (a = 2): H scales by λ^−2.
-  const strong = nBodySystem({ masses: [1, 2, 3], exponent: 2 });
+  const strong = new NBodySystem({ masses: [1, 2, 3], exponent: 2 });
   strong.scaleToEnergy(y, -1, out);
   close(strong.energy(out.subarray(0, 6), out.subarray(6)), -1, 1e-13, "energy −1, a = 2");
   assert.throws(() => sys.scaleToEnergy(y, 1, out), RangeError, "a bound state cannot be scaled to positive energy");
 });
 
 test("closestPair finds the nearest two bodies", () => {
-  const sys = nBodySystem({ masses: [1, 1, 1, 1] });
+  const sys = new NBodySystem({ masses: [1, 1, 1, 1] });
   assert.deepEqual(sys.closestPair(Float64Array.of(0, 0, 5, 0, 5, 0.25, -3, 1)), { i: 1, j: 2, distance: 0.25 });
 });
 
 test("invalid inputs are rejected", () => {
-  assert.throws(() => nBodySystem({ masses: [1] }), RangeError);
-  assert.throws(() => nBodySystem({ masses: [1, -1] }), RangeError);
-  assert.throws(() => nBodySystem({ masses: [1, 1], exponent: 0 }), RangeError);
+  assert.throws(() => new NBodySystem({ masses: [1] }), RangeError);
+  assert.throws(() => new NBodySystem({ masses: [1, -1] }), RangeError);
+  assert.throws(() => new NBodySystem({ masses: [1, 1], exponent: 0 }), RangeError);
 });

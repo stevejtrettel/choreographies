@@ -10,6 +10,8 @@
 //   node slop/syzygy-census.ts --point=x,y  (one start: print its trusted word and why it stops)
 //   --first=N    stop each start once N syzygies are trusted ("complete"); outputs syzygy-census-firstN.*
 //   --validate   also integrate at TOL_C (1e-14) and count trusted words it contradicts
+//   --exclude=R  leave out starts within R of the vertex (1/2, 0), where body 3 starts
+//                on top of body 2 and nearly every run fails (e.g. R = 0.2)
 //
 // Writes output/syzygy-census.{json,html} (+ two PNGs). Worker threads.
 //
@@ -34,7 +36,7 @@ import { isMainThread, parentPort, Worker, workerData } from "node:worker_thread
 
 import { SyzygyDetector, type Syzygy } from "../src/coords/syzygy.ts";
 import { Dop853 } from "../src/integrate/dop853.ts";
-import { nBodySystem } from "../src/model/nbody.ts";
+import { NBodySystem } from "../src/model/nbody.ts";
 
 // --- settings ---------------------------------------------------------------------------------
 
@@ -53,9 +55,10 @@ let ENERGY = -1;         // every start is scaled to this energy (--energy=…)
 let FIRST = Infinity;    // stop once this many syzygies are trusted (--first=…)
 let VALIDATE = false;    // third run at TOL_C, used only to check (--validate)
 const TOL_C = 1e-14;
+let EXCLUDE = 0;         // radius left out around (1/2, 0) (--exclude=…)
 
 const MASSES = [1, 1, 1];
-const system = nBodySystem({ masses: MASSES });
+const system = new NBodySystem({ masses: MASSES });
 
 const REASONS = ["complete", "time limit", "escape", "diverged", "disagree", "doubtful", "collision", "failed"] as const;
 type Reason = (typeof REASONS)[number];
@@ -190,7 +193,7 @@ if (!isMainThread) {
 
 interface CensusData {
   spacing: number; cols: number; rows: number; tMax: number; seconds: number;
-  settings: { TOL_A: number; TOL_B: number; CHECK_DT: number; DIVERGE: number; MARGIN: number; COLLIDE: number; ENERGY: number; FIRST?: number | null };
+  settings: { TOL_A: number; TOL_B: number; CHECK_DT: number; DIVERGE: number; MARGIN: number; COLLIDE: number; ENERGY: number; FIRST?: number | null; EXCLUDE?: number };
   /** Row-major, row 0 = y = 0; null outside the region. */
   results: (Result | null)[];
 }
@@ -203,7 +206,8 @@ async function compute(spacing: number, tMax: number): Promise<CensusData> {
   const points: [number, number, number][] = [];
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const x = c * spacing, y = r * spacing;
-    if (inRegion(x, y) && y > 0) points.push([r * cols + c, x, y]); // y = 0 starts collinear: skip
+    // y = 0 starts collinear: skip. Also the excluded disk around (1/2, 0).
+    if (inRegion(x, y) && y > 0 && Math.hypot(x - 0.5, y) >= EXCLUDE) points.push([r * cols + c, x, y]);
   }
   const workers = availableParallelism();
   console.log(`${points.length} points (spacing ${spacing}), t ≤ ${tMax}, ${workers} workers`);
@@ -223,7 +227,7 @@ async function compute(spacing: number, tMax: number): Promise<CensusData> {
   })));
   const seconds = (performance.now() - start) / 1000;
   console.log(`done in ${seconds.toFixed(1)} s`);
-  return { spacing, cols, rows, tMax, seconds, settings: { TOL_A, TOL_B, CHECK_DT, DIVERGE, MARGIN, COLLIDE, ENERGY, FIRST: Number.isFinite(FIRST) ? FIRST : null }, results };
+  return { spacing, cols, rows, tMax, seconds, settings: { TOL_A, TOL_B, CHECK_DT, DIVERGE, MARGIN, COLLIDE, ENERGY, FIRST: Number.isFinite(FIRST) ? FIRST : null, EXCLUDE }, results };
 }
 
 // --- rendering --------------------------------------------------------------------------------
@@ -276,6 +280,23 @@ function render(data: CensusData): void {
     console.log(`  complete ${N}-letter words: ${complete.length} of ${inside.length} (${((100 * complete.length) / inside.length).toFixed(1)}%), ${words.size} distinct`);
     for (const [w, n] of [...words].sort((a, b) => b[1] - a[1]).slice(0, 10)) console.log(`    ${w}  ${n}`);
   }
+  if (N) {
+    // The full table of complete words, and of their beginnings, as TSV.
+    const complete = inside.filter((r) => r.reason === "complete");
+    const table = (len: number) => {
+      const m = new Map<string, number>();
+      for (const r of complete) { const w = r.word.slice(0, len); m.set(w, (m.get(w) ?? 0) + 1); }
+      return [...m].sort((a, b) => b[1] - a[1]);
+    };
+    const lines = ["prefix length\tword\tstarts\tfraction of complete"];
+    for (const len of [4, 6, 8, 10, N]) for (const [w, n] of table(len)) lines.push(`${len}\t${w}\t${n}\t${(n / complete.length).toFixed(5)}`);
+    writeFileSync(new URL(`${NAME}-words.tsv`, OUT), lines.join("\n") + "\n");
+    for (const len of [4, 6, 8, 10]) {
+      const t = table(len);
+      console.log(`  first ${len} letters: ${t.length} distinct; top: ${t.slice(0, 6).map(([w, n]) => `${w} ${(100 * n / complete.length).toFixed(1)}%`).join("  ")}`);
+    }
+    console.log(`  wrote output/${NAME}-words.tsv`);
+  }
   const checked = inside.filter((r) => r.check !== undefined);
   if (checked.length > 0) {
     const bad = checked.filter((r) => !r.check!.agree), full = checked.filter((r) => r.check!.letters === r.word.length);
@@ -297,7 +318,7 @@ function render(data: CensusData): void {
   #readout { font: 13px/1.5 ui-monospace, monospace; margin-top: 14px; white-space: pre-wrap; word-break: break-all; max-width: 60em; min-height: 6em; }
 </style>
 <h1>Syzygy census: free fall, equal masses</h1>
-<p>Bodies at rest at (−½, 0), (½, 0), (x, y), scaled to energy E = ${data.settings.ENERGY ?? "(unscaled)"}; each pixel is one start (x, y), spacing ${spacing}, t ≤ ${data.tMax}. The word is the sequence of middle bodies at syzygies, kept only while two integrations (tolerances ${TOL_A}, ${TOL_B}) agree to ${DIVERGE} relative, agree on the word, and each middle body is decided by more than ${MARGIN}× the error estimate; runs also stop at near-collisions (closest approach &lt; ${COLLIDE} × size) and escapes. Hover for the word.</p>
+<p>Bodies at rest at (−½, 0), (½, 0), (x, y), scaled to energy E = ${data.settings.ENERGY ?? "(unscaled)"}; each pixel is one start (x, y), spacing ${spacing}, t ≤ ${data.tMax}${data.settings.EXCLUDE ? `; starts within ${data.settings.EXCLUDE} of (½, 0) left out (white)` : ""}${data.settings.FIRST ? `; each run stops once ${data.settings.FIRST} syzygies are trusted` : ""}. The word is the sequence of middle bodies at syzygies, kept only while two integrations (tolerances ${TOL_A}, ${TOL_B}) agree to ${DIVERGE} relative, agree on the word, and each middle body is decided by more than ${MARGIN}× the error estimate; runs also stop at near-collisions (closest approach &lt; ${COLLIDE} × size) and escapes. Hover for the word.</p>
 <div class="maps">
   <figure><img id="m1" src="${NAME}-count.png" width="${W}" height="${H}"><figcaption>Trusted syzygies (log scale): ${legendCount}</figcaption></figure>
   <figure><img id="m2" src="${NAME}-reason.png" width="${W}" height="${H}"><figcaption>Why the trusted part ends:</figcaption><ul>${legendReason}</ul></figure>
@@ -339,6 +360,8 @@ async function main(): Promise<void> {
   const first = args.find((a) => a.startsWith("--first="));
   if (first !== undefined) { FIRST = Number(first.slice(8)); NAME = `syzygy-census-first${FIRST}`; }
   VALIDATE = args.includes("--validate");
+  EXCLUDE = Number(args.find((a) => a.startsWith("--exclude="))?.slice(10) ?? 0);
+  if (EXCLUDE > 0) NAME += `-excl${EXCLUDE}`;
   const point = args.find((a) => a.startsWith("--point="));
   if (point !== undefined) {
     const [x, y] = point.slice(8).split(",").map(Number) as [number, number];

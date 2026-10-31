@@ -6,7 +6,7 @@
 import "../../viz/viz.css";
 import "./style.css";
 import {
-  brakeState, Dop853, initialState, nBodySystem, runLength, sampleAt, ThreeBodyShape,
+  brakeState, Dop853, initialState, NBodySystem, runLength, sampleAt, ThreeBodyShape,
   type InitialConditionSet, type SampleStatus, type Vec3,
 } from "../../src/index.ts";
 import { OrbitView, type Bounds } from "../../viz/orbit-view.ts";
@@ -16,7 +16,7 @@ import { currentTheme, onThemeChange } from "../../viz/theme.ts";
 
 // --- physics and data ---------------------------------------------------------------
 
-const system = nBodySystem({ masses: [1, 1, 1] });
+const system = new NBodySystem({ masses: [1, 1, 1] });
 const shapes = new ThreeBodyShape([1, 1, 1]);
 const BRAKE_ENERGY = -1;
 const energyOf = (y: Float64Array) => system.energy(y.subarray(0, 6), y.subarray(6, 12));

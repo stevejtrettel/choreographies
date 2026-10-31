@@ -5,7 +5,7 @@ import { ThreeBodyShape, type Vec3 } from "../src/coords/shape.ts";
 import { brakeState } from "../src/ics/brake.ts";
 import { Dop853 } from "../src/integrate/dop853.ts";
 import { sampleAt } from "../src/integrate/sample.ts";
-import { nBodySystem } from "../src/model/nbody.ts";
+import { NBodySystem } from "../src/model/nbody.ts";
 
 const close = (a: number, b: number, tol: number, msg: string) =>
   assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} vs ${b} (diff ${Math.abs(a - b)})`);
@@ -25,7 +25,7 @@ const dist = (q: ArrayLike<number>, i: number, j: number) => Math.hypot(q[2 * i]
 
 test("Hopf vector: |w| = I/2, I is the moment of inertia, w3 ∝ signed area", () => {
   for (const m of MASSES) {
-    const shape = new ThreeBodyShape(m), sys = nBodySystem({ masses: m }), w: Vec3 = [0, 0, 0];
+    const shape = new ThreeBodyShape(m), sys = new NBodySystem({ masses: m }), w: Vec3 = [0, 0, 0];
     const I = shape.hopf(Q, w), qc = centered(Q, m);
     close(Math.hypot(...w), I / 2, 1e-14, `m=${m} |w|`);
     close(I, sys.momentOfInertia(qc), 1e-13, `m=${m} I`);
@@ -53,7 +53,7 @@ test("shape is invariant under translation, rotation, and scaling; reflection fl
 
 test("configuration(s, I) has shape s, moment of inertia I, center of mass 0, same triangle", () => {
   for (const m of MASSES) {
-    const shape = new ThreeBodyShape(m), sys = nBodySystem({ masses: m });
+    const shape = new ThreeBodyShape(m), sys = new NBodySystem({ masses: m });
     const s: Vec3 = [0, 0, 0], back: Vec3 = [0, 0, 0], q = new Float64Array(6), com = new Float64Array(2);
     const I = shape.shape(Q, s);
     shape.configuration(s, I, q);
@@ -84,7 +84,7 @@ test("Euler and Lagrange points are central configurations; Û matches the liter
   // Û from literature.md §4 (10 digits): Lagrange 14.8940704085; Euler with
   // body 2 (mass 2) in the middle 17.1108237257, mass 1 in the middle
   // 17.5365203583, mass 3 in the middle 16.7733133931.
-  const m = [1, 2, 3], shape = new ThreeBodyShape(m), sys = nBodySystem({ masses: m }), sp = shape.specialPoints();
+  const m = [1, 2, 3], shape = new ThreeBodyShape(m), sys = new NBodySystem({ masses: m }), sp = shape.specialPoints();
   const expected: Record<number, number> = { 1: 17.1108237257, 0: 17.5365203583, 2: 16.7733133931 };
   const q = new Float64Array(6), A = new Float64Array(6);
   const checkCC = (s: Vec3, Uhat: number, label: string) => {
@@ -109,7 +109,7 @@ test("unequal masses: collision points are on the equator; Lagrange points are n
 });
 
 test("brake states: at rest, on the Hill boundary, energy −h, zero angular momentum", () => {
-  const sys = nBodySystem({ masses: [1, 1, 1] }), shape = new ThreeBodyShape([1, 1, 1]), y = new Float64Array(12);
+  const sys = new NBodySystem({ masses: [1, 1, 1] }), shape = new ThreeBodyShape([1, 1, 1]), y = new Float64Array(12);
   for (const s of [[0.3, 0.2, 0.9], [0.9, -0.1, 0.4], [0, 0, 1]] as Vec3[]) {
     for (const E of [-1, -2.5]) {
       const I = brakeState(sys, shape, s, E, y);
@@ -130,7 +130,7 @@ test("brake from the Lagrange point collapses homothetically, on schedule", () =
   // Equal masses, h = 1: Û = 3, r0 = √I = 3. Radial Kepler problem
   // r̈ = −Û/r²: r = r0 (1 + cos θ)/2, t = √(r0³/(8Û)) (θ + sin θ); collision at
   // T = (π/2) r0^{3/2} / √(2Û).
-  const sys = nBodySystem({ masses: [1, 1, 1] }), shape = new ThreeBodyShape([1, 1, 1]), y0 = new Float64Array(12);
+  const sys = new NBodySystem({ masses: [1, 1, 1] }), shape = new ThreeBodyShape([1, 1, 1]), y0 = new Float64Array(12);
   brakeState(sys, shape, [0, 0, 1], -1, y0);
   const Uhat = 3, r0 = 3, T = (Math.PI / 2) * r0 ** 1.5 / Math.sqrt(2 * Uhat);
   const stepper = new Dop853(sys, { rtol: 1e-12, atol: 1e-12 });
