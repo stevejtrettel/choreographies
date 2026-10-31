@@ -1,0 +1,6 @@
+{
+  "title": "Live three-body orbits",
+  "description": "Gallery of known periodic orbits (figure-eight, Šuvakov–Dmitrašinović families), the (vx, vy) initial-condition plane, and the shape sphere: click a shape to launch a brake orbit.",
+  "order": 1,
+  "hidden": true
+}

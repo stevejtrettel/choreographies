@@ -1,0 +1,15 @@
+@import "../shared/demo.css";
+
+/* initial-condition plane */
+.ic-plane { width: 100%; height: auto; font-size: 11px; cursor: crosshair; }
+.ic-unbound { fill: var(--surface); stroke: var(--border); }
+.ic-bound { fill: var(--bound); }
+.ic-grid { stroke: var(--grid); stroke-width: 1; }
+.ic-tick, .ic-note { fill: var(--muted); }
+.ic-axis { fill: var(--text-2); font-style: italic; }
+.ic-point circle { fill: var(--accent); stroke: var(--surface); stroke-width: 1.5; }
+.ic-point text { fill: var(--text); font-size: 10.5px; }
+.ic-point { cursor: pointer; }
+.ic-point:hover circle, .ic-point:focus circle { r: 6; }
+.ic-current { fill: none; stroke: var(--text); stroke-width: 2; pointer-events: none; }
+.ic-hover text { fill: var(--text-2); font-variant-numeric: tabular-nums; }

@@ -1,0 +1,151 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { Dop853 } from "../src/core/integrate/dop853.ts";
+import { nBodySystem } from "../src/core/model/nbody.ts";
+import { figureEight } from "./helpers/ode-problems.ts";
+
+const close = (a: number, b: number, tol: number, msg: string) =>
+  assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} vs ${b} (diff ${Math.abs(a - b)})`);
+
+/** Deterministic pseudo-random configuration (no Math.random in tests). */
+function config(N: number, seed: number): Float64Array {
+  const q = new Float64Array(2 * N);
+  let s = seed;
+  for (let k = 0; k < 2 * N; k++) { s = (s * 16807) % 2147483647; q[k] = (s / 2147483647) * 4 - 2; }
+  return q;
+}
+
+test("forces are the gradient of the force function (a = 1 and a = 2, unequal masses)", () => {
+  for (const exponent of [1, 2, 0.5]) {
+    const sys = nBodySystem({ masses: [1, 2.5, 0.7, 1.3], exponent });
+    const q = config(4, 7), F = new Float64Array(8), qp = Float64Array.from(q), qm = Float64Array.from(q);
+    sys.forces(q, F);
+    const h = 1e-6;
+    for (let k = 0; k < 8; k++) {
+      qp[k] = q[k]! + h; qm[k] = q[k]! - h;
+      const fd = (sys.forceFunction(qp) - sys.forceFunction(qm)) / (2 * h);
+      qp[k] = q[k]!; qm[k] = q[k]!;
+      close(fd, F[k]!, 1e-6 * (1 + Math.abs(F[k]!)), `a=${exponent} component ${k}`);
+    }
+  }
+});
+
+test("forceFunctionAndForces agrees with the separate calls; accelerations = forces / m", () => {
+  const sys = nBodySystem({ masses: [3, 4, 5] }), q = config(3, 11);
+  const F1 = new Float64Array(6), F2 = new Float64Array(6), A = new Float64Array(6);
+  const U = sys.forceFunctionAndForces(q, F1);
+  sys.forces(q, F2);
+  sys.accelerations(q, A);
+  assert.equal(U, sys.forceFunction(q));
+  assert.deepEqual([...F1], [...F2]);
+  for (let i = 0; i < 3; i++) for (let c = 0; c < 2; c++) close(A[2 * i + c]!, F1[2 * i + c]! / sys.masses[i]!, 1e-14, `body ${i}`);
+});
+
+test("Newton's third law: the forces sum to zero", () => {
+  const sys = nBodySystem({ masses: [1, 2, 3, 4, 5] }), F = new Float64Array(10);
+  sys.forces(config(5, 3), F);
+  let fx = 0, fy = 0;
+  for (let i = 0; i < 5; i++) { fx += F[2 * i]!; fy += F[2 * i + 1]!; }
+  close(fx, 0, 1e-12, "Σ Fx");
+  close(fy, 0, 1e-12, "Σ Fy");
+});
+
+test("central configurations: Û = √I·U matches known constants and q̈ = −(U/I) q", () => {
+  // Equal masses, center of mass at the origin, scaled to I = 1.
+  const cases: { name: string; masses: number[]; q: number[]; Uhat: number }[] = [
+    { name: "Lagrange", masses: [1, 1, 1], Uhat: 3,
+      q: [0, 1, -Math.sqrt(3) / 2, -0.5, Math.sqrt(3) / 2, -0.5].map((x) => x / Math.sqrt(3)) },
+    { name: "Euler", masses: [1, 1, 1], Uhat: 5 / Math.SQRT2,
+      q: [-Math.SQRT1_2, 0, 0, 0, Math.SQRT1_2, 0] },
+    { name: "square", masses: [1, 1, 1, 1], Uhat: 4 * Math.SQRT2 + 2,
+      q: [0.5, 0, 0, 0.5, -0.5, 0, 0, -0.5] },
+    { name: "equilateral + center", masses: [1, 1, 1, 1], Uhat: 3 + 3 * Math.sqrt(3),
+      q: [0, 1, -Math.sqrt(3) / 2, -0.5, Math.sqrt(3) / 2, -0.5, 0, 0].map((x) => x / Math.sqrt(3)) },
+  ];
+  for (const c of cases) {
+    const sys = nBodySystem({ masses: c.masses }), q = Float64Array.from(c.q);
+    const I = sys.momentOfInertia(q), U = sys.forceFunction(q), A = new Float64Array(q.length);
+    close(I, 1, 1e-14, `${c.name} I`);
+    close(Math.sqrt(I) * U, c.Uhat, 1e-13, `${c.name} Û`);
+    sys.accelerations(q, A);
+    for (let k = 0; k < q.length; k++) close(A[k]!, -(U / I) * q[k]!, 1e-13, `${c.name} CC equation [${k}]`);
+  }
+});
+
+test("Euler central configuration for masses 1, 2, 3 (mass 2 in the middle)", () => {
+  // Bodies at 0, r, 1 + r with r the root of the Euler quintic (literature.md §4):
+  // r = 0.7806718588, Û = 17.1108237257 (10 digits, from the literature sweep).
+  const r = 0.7806718588, masses = [1, 2, 3], sys = nBodySystem({ masses });
+  const x = [0, r, 1 + r], M = 6, cx = (1 * x[0]! + 2 * x[1]! + 3 * x[2]!) / M;
+  const q = Float64Array.from([x[0]! - cx, 0, x[1]! - cx, 0, x[2]! - cx, 0]);
+  const I = sys.momentOfInertia(q), U = sys.forceFunction(q), A = new Float64Array(6);
+  close(Math.sqrt(I) * U, 17.1108237257, 1e-8, "Û");
+  sys.accelerations(q, A);
+  for (let k = 0; k < 6; k += 2) close(A[k]!, -(U / I) * q[k]!, 1e-8, `CC equation body ${k / 2}`);
+});
+
+test("U, H, J, I are unchanged by rotating the configuration", () => {
+  const sys = nBodySystem({ masses: [1, 2, 3] }), q = config(3, 5), v = config(3, 9);
+  const th = 0.73, c = Math.cos(th), s = Math.sin(th), rot = (z: Float64Array) => {
+    const out = new Float64Array(z.length);
+    for (let i = 0; i < z.length; i += 2) { out[i] = c * z[i]! - s * z[i + 1]!; out[i + 1] = s * z[i]! + c * z[i + 1]!; }
+    return out;
+  };
+  const qr = rot(q), vr = rot(v);
+  close(sys.forceFunction(qr), sys.forceFunction(q), 1e-13, "U");
+  close(sys.energy(qr, vr), sys.energy(q, v), 1e-12, "H");
+  close(sys.angularMomentum(qr, vr), sys.angularMomentum(q, v), 1e-12, "J");
+  close(sys.momentOfInertia(qr), sys.momentOfInertia(q), 1e-12, "I");
+});
+
+test("odeSystem matches the test-only figure-eight right-hand side exactly", () => {
+  const sys = nBodySystem({ masses: [1, 1, 1] }), ode = sys.odeSystem(), ref = figureEight();
+  const a = new Float64Array(12), b = new Float64Array(12);
+  ode.rhs(0, ref.y0, a);
+  ref.system.rhs(0, ref.y0, b);
+  assert.equal(ode.dimension, 12);
+  for (let k = 0; k < 12; k++) close(a[k]!, b[k]!, 1e-15, `component ${k}`);
+});
+
+test("energy and angular momentum are conserved along the figure-eight", () => {
+  const sys = nBodySystem({ masses: [1, 1, 1] }), ref = figureEight();
+  const stepper = new Dop853(sys.odeSystem(), { rtol: 1e-12, atol: 1e-12 });
+  const H = (y: Float64Array) => sys.energy(y.subarray(0, 6), y.subarray(6));
+  const J = (y: Float64Array) => sys.angularMomentum(y.subarray(0, 6), y.subarray(6));
+  const H0 = H(ref.y0), J0 = J(ref.y0);
+  close(H0, -1.292970857122, 1e-11, "figure-eight energy (literature.md §5)");
+  stepper.reset(0, ref.y0);
+  while (stepper.t !== ref.period!) assert.equal(stepper.step(ref.period!), "ok");
+  // Energy error ~10 × tol per period (measured 1.1e-11 here, as for Kepler).
+  close(H(stepper.y), H0, 1e-10, "H after one period");
+  close(J(stepper.y), J0, 1e-10, "J after one period");
+});
+
+test("center of mass and momentum", () => {
+  const sys = nBodySystem({ masses: [1, 3] }), out = new Float64Array(2);
+  sys.centerOfMass(Float64Array.of(0, 0, 4, 8), out);
+  assert.deepEqual([...out], [3, 6]);
+  sys.linearMomentum(Float64Array.of(1, 2, -1, 0), out);
+  assert.deepEqual([...out], [-2, 2]);
+});
+
+test("toCenterOfMassFrame: zero center of mass and momentum, same relative positions", () => {
+  const sys = nBodySystem({ masses: [1, 2, 3] });
+  const y = Float64Array.of(0.3, -0.7, 1.1, 0.4, -0.5, 0.9, 0.2, 0.1, -0.3, 0.5, 0.7, -0.2), out = new Float64Array(12);
+  sys.toCenterOfMassFrame(y, out);
+  const c = new Float64Array(2), P = new Float64Array(2);
+  sys.centerOfMass(out.subarray(0, 6), c);
+  sys.linearMomentum(out.subarray(6), P);
+  for (const v of [...c, ...P]) close(v, 0, 1e-15, "center of mass / momentum");
+  close(out[0]! - out[2]!, y[0]! - y[2]!, 1e-15, "relative x");
+  close(out[7]! - out[9]!, y[7]! - y[9]!, 1e-15, "relative vy");
+  sys.toCenterOfMassFrame(y, y); // in place
+  assert.deepEqual([...y], [...out]);
+});
+
+test("invalid inputs are rejected", () => {
+  assert.throws(() => nBodySystem({ masses: [1] }), RangeError);
+  assert.throws(() => nBodySystem({ masses: [1, -1] }), RangeError);
+  assert.throws(() => nBodySystem({ masses: [1, 1], exponent: 0 }), RangeError);
+});

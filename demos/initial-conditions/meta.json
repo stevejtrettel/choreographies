@@ -1,0 +1,5 @@
+{
+  "title": "Initial conditions",
+  "description": "Pick an initial condition from the dropdown and watch it integrate live. Add more by dropping a JSON file in data/ics/.",
+  "order": 1
+}

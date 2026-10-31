@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Initial conditions</title>
+    <link rel="stylesheet" href="../shared/demo.css" />
+    <style>
+      body { height: 100vh; }
+      #orbit { position: fixed; inset: 0; }
+      #ic-select { position: fixed; top: 12px; left: 12px; z-index: 1; }
+    </style>
+  </head>
+  <body>
+    <div id="orbit"></div>
+    <select id="ic-select" aria-label="Initial condition"></select>
+    <div id="overlay" class="overlay" hidden></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

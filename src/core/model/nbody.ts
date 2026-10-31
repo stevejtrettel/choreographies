@@ -1,0 +1,196 @@
+// The planar N-body system: masses and the force function U = Σ_{i<j} m_i m_j / r_ij^a.
+// Conventions (docs/decisions/2026-10-30-conventions-and-objects.md):
+//   K = ½ Σ m_i |q̇_i|²,  L = K + U,  H = K − U,  m_i q̈_i = ∂U/∂q_i,  G = 1.
+// Layouts (docs/decisions/2026-10-30-raw-indexing.md): positions, velocities,
+// forces are body-major [x0, y0, x1, y1, …] (length 2N). The ODE state is
+// [q | v] (length 4N): all positions, then all velocities.
+
+import type { OdeSystem } from "../integrate/types.ts";
+
+export interface NBodyOptions {
+  /** Masses m_0 … m_{N−1}, all > 0. */
+  readonly masses: readonly number[];
+  /** Exponent a in U = Σ m_i m_j / r^a. Default 1 (Newton); a = 2 is the strong force. */
+  readonly exponent?: number;
+}
+
+export class NBodySystem {
+  /** Number of bodies N. */
+  readonly bodies: number;
+  readonly masses: Float64Array;
+  /** Exponent a of the force function. */
+  readonly exponent: number;
+  /** Length of a position or velocity vector: 2N. */
+  readonly configDimension: number;
+
+  private readonly massProducts: Float64Array; // m_i m_j, row-major N×N
+
+  constructor(options: NBodyOptions) {
+    const N = options.masses.length;
+    if (N < 2) throw new RangeError(`need at least 2 bodies, got ${N}`);
+    if (!options.masses.every((m) => m > 0 && Number.isFinite(m))) throw new RangeError("masses must be finite and > 0");
+    const a = options.exponent ?? 1;
+    if (!(a > 0 && Number.isFinite(a))) throw new RangeError(`exponent must be finite and > 0, got ${a}`);
+    this.bodies = N;
+    this.masses = Float64Array.from(options.masses);
+    this.exponent = a;
+    this.configDimension = 2 * N;
+    this.massProducts = new Float64Array(N * N);
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) this.massProducts[i * N + j] = this.masses[i]! * this.masses[j]!;
+  }
+
+  /** U(q) = Σ_{i<j} m_i m_j / r_ij^a. */
+  forceFunction(q: Float64Array): number {
+    return this.kernel(q, 0, null, 0, false);
+  }
+
+  /** ∂U/∂q into out: the force on each body. */
+  forces(q: Float64Array, out: Float64Array): void {
+    this.kernel(q, 0, out, 0, false);
+  }
+
+  /** U(q), with ∂U/∂q written into out, in one pass. */
+  forceFunctionAndForces(q: Float64Array, out: Float64Array): number {
+    return this.kernel(q, 0, out, 0, false);
+  }
+
+  /** q̈_i = (1/m_i) ∂U/∂q_i into out. */
+  accelerations(q: Float64Array, out: Float64Array): void {
+    this.kernel(q, 0, out, 0, true);
+  }
+
+  /** K = ½ Σ m_i |v_i|². */
+  kineticEnergy(v: Float64Array): number {
+    let K = 0;
+    for (let i = 0; i < this.bodies; i++) {
+      const vx = v[2 * i]!, vy = v[2 * i + 1]!;
+      K += this.masses[i]! * (vx * vx + vy * vy);
+    }
+    return 0.5 * K;
+  }
+
+  /** H = K − U. */
+  energy(q: Float64Array, v: Float64Array): number {
+    return this.kineticEnergy(v) - this.forceFunction(q);
+  }
+
+  /** J = Σ m_i (x_i ẏ_i − y_i ẋ_i), about the origin. */
+  angularMomentum(q: Float64Array, v: Float64Array): number {
+    let J = 0;
+    for (let i = 0; i < this.bodies; i++) {
+      J += this.masses[i]! * (q[2 * i]! * v[2 * i + 1]! - q[2 * i + 1]! * v[2 * i]!);
+    }
+    return J;
+  }
+
+  /** I = Σ m_i |q_i|², about the origin (equal to Montgomery's I when the center of mass is at 0). */
+  momentOfInertia(q: Float64Array): number {
+    let I = 0;
+    for (let i = 0; i < this.bodies; i++) {
+      const x = q[2 * i]!, y = q[2 * i + 1]!;
+      I += this.masses[i]! * (x * x + y * y);
+    }
+    return I;
+  }
+
+  /** Center of mass (Σ m_i q_i / M) into out[0..2). */
+  centerOfMass(q: Float64Array, out: Float64Array): void {
+    let M = 0, cx = 0, cy = 0;
+    for (let i = 0; i < this.bodies; i++) {
+      const m = this.masses[i]!;
+      M += m; cx += m * q[2 * i]!; cy += m * q[2 * i + 1]!;
+    }
+    out[0] = cx / M;
+    out[1] = cy / M;
+  }
+
+  /** Total momentum Σ m_i v_i into out[0..2). */
+  linearMomentum(v: Float64Array, out: Float64Array): void {
+    let px = 0, py = 0;
+    for (let i = 0; i < this.bodies; i++) {
+      const m = this.masses[i]!;
+      px += m * v[2 * i]!; py += m * v[2 * i + 1]!;
+    }
+    out[0] = px;
+    out[1] = py;
+  }
+
+  /**
+   * Shift a state [q | v] (length 4N) into the center-of-mass frame: subtract the
+   * center of mass from every position and the center-of-mass velocity from
+   * every velocity. Writes into out (may be the same array as y).
+   */
+  toCenterOfMassFrame(y: Float64Array, out: Float64Array): void {
+    const N = this.bodies, d = this.configDimension;
+    let M = 0, cx = 0, cy = 0, ux = 0, uy = 0;
+    for (let i = 0; i < N; i++) {
+      const m = this.masses[i]!;
+      M += m;
+      cx += m * y[2 * i]!; cy += m * y[2 * i + 1]!;
+      ux += m * y[d + 2 * i]!; uy += m * y[d + 2 * i + 1]!;
+    }
+    cx /= M; cy /= M; ux /= M; uy /= M;
+    for (let i = 0; i < N; i++) {
+      out[2 * i] = y[2 * i]! - cx; out[2 * i + 1] = y[2 * i + 1]! - cy;
+      out[d + 2 * i] = y[d + 2 * i]! - ux; out[d + 2 * i + 1] = y[d + 2 * i + 1]! - uy;
+    }
+  }
+
+  /**
+   * Newton's equations as a first-order system on the state [q | v] (length 4N):
+   * q̇ = v, v̇ = accelerations(q). All components are under error control.
+   */
+  odeSystem(): OdeSystem {
+    const d = this.configDimension;
+    return {
+      dimension: 2 * d,
+      rhs: (_t, y, out) => {
+        for (let k = 0; k < d; k++) out[k] = y[d + k]!;
+        this.kernel(y, 0, out, d, true);
+      },
+    };
+  }
+
+  /**
+   * The one hot loop. Reads positions from q[qOff ..], writes forces (or
+   * accelerations, if `perMass`) into out[outOff ..] when out is given, and
+   * returns U. Offsets let odeSystem() work on [q | v] without subarrays.
+   */
+  private kernel(q: Float64Array, qOff: number, out: Float64Array | null, outOff: number, perMass: boolean): number {
+    const N = this.bodies, a = this.exponent, mm = this.massProducts, newton = a === 1;
+    if (out !== null) for (let k = 0; k < 2 * N; k++) out[outOff + k] = 0;
+    let U = 0;
+    for (let i = 0; i < N; i++) {
+      const xi = q[qOff + 2 * i]!, yi = q[qOff + 2 * i + 1]!;
+      for (let j = i + 1; j < N; j++) {
+        const dx = q[qOff + 2 * j]! - xi, dy = q[qOff + 2 * j + 1]! - yi;
+        const r2 = dx * dx + dy * dy;
+        // U_ij = m_i m_j r^−a and the force on i is a m_i m_j r^−(a+2) (q_j − q_i).
+        let pairU: number, coef: number;
+        if (newton) {
+          const r = Math.sqrt(r2);
+          pairU = mm[i * N + j]! / r;
+          coef = pairU / r2;
+        } else {
+          pairU = mm[i * N + j]! * Math.pow(r2, -0.5 * a);
+          coef = (a * pairU) / r2;
+        }
+        U += pairU;
+        if (out !== null) {
+          const ci = perMass ? coef / this.masses[i]! : coef;
+          const cj = perMass ? coef / this.masses[j]! : coef;
+          out[outOff + 2 * i] = out[outOff + 2 * i]! + ci * dx;
+          out[outOff + 2 * i + 1] = out[outOff + 2 * i + 1]! + ci * dy;
+          out[outOff + 2 * j] = out[outOff + 2 * j]! - cj * dx;
+          out[outOff + 2 * j + 1] = out[outOff + 2 * j + 1]! - cj * dy;
+        }
+      }
+    }
+    return U;
+  }
+}
+
+/** A planar N-body system. */
+export function nBodySystem(options: NBodyOptions): NBodySystem {
+  return new NBodySystem(options);
+}

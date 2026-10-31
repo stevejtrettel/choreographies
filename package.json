@@ -6,10 +6,17 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.core.json",
     "test": "node --test test/*.test.ts",
-    "example:orbits": "node examples/orbits.ts"
+    "example:orbits": "node examples/orbits.ts",
+    "dev": "vite",
+    "build": "vite build"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
-    "typescript": "^7.0.2"
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.5"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
   }
 }
