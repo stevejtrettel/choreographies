@@ -1,11 +1,15 @@
 // Map tiles of refined censuses, for the deep-zoom viewer (docs/plans/census-viewer.md).
 //
-//   node slop/census-tiles.ts survey swirl      (later names are painted on top)
+//   node slop/census-tiles.ts survey:6 swirl:6 [--out=data/census]
 //
-// The pages that show them, served by vite (which serves output/viewer/ at /census/):
-// slop/census-viewer (npm run slop) and examples/syzygy-orbits (npm run dev).
+// Later names are painted on top. name:z draws that dataset only down to zoom z (the
+// committed bundle, data/census/, has the survey to zoom 6 to stay small; without a
+// cap the survey goes to zoom 7). The pages that show the tiles, served by vite (which
+// serves data/census/ at /census/): slop/census-viewer (npm run slop) and
+// examples/syzygy-orbits (npm run dev). The raw starts (output/refine/) stay local;
+// data/census/README.md says what the bundle holds and how it was made.
 //
-// Writes output/viewer/:
+// Writes, in --out (default data/census/):
 //   tiles/<z>/<x>_<y>.png   256 × 256, each pixel a code (red·2^16 + green·2^8 + blue):
 //                           0 nothing; else bits 0–17 word index + 1, 18–20 level, 21–23 dataset
 //   tiles.json              the tiles that exist, per zoom
@@ -23,10 +27,12 @@ import { deflateSync } from "node:zlib";
 import { readJobFile, roundDir, rounds, dirOf, type Config } from "./refine-store.ts";
 import { REASONS, inRegion } from "./census-core.ts";
 
-const names = process.argv.slice(2);
-if (names.length === 0 || names.length > 8) throw new Error("usage: node slop/census-tiles.ts <name> [name …] (at most 8)");
+const args = process.argv.slice(2);
+const sources = args.filter((a) => !a.startsWith("--")).map((a) => { const [name, cap] = a.split(":"); return { name: name!, cap: cap === undefined ? Infinity : Number(cap) }; });
+if (sources.length === 0 || sources.length > 8) throw new Error("usage: node slop/census-tiles.ts <name>[:zoom] [name[:zoom] …] [--out=dir] (at most 8 names)");
+const out = args.find((a) => a.startsWith("--out="))?.slice(6) ?? "data/census";
 const S = Math.sqrt(3) / 2, TILE = 256;
-const OUT = new URL("../output/viewer/", import.meta.url);
+const OUT = new URL(`../${out.replace(/\/$/, "")}/`, import.meta.url);
 const pixel = (z: number) => S / TILE / 2 ** z;
 
 // --- Read every start: center, half side, code. Order: dataset, then level (coarse first).
@@ -34,14 +40,16 @@ const words: [string, number, number][] = [], wordIndex = new Map<string, number
 const xs: number[] = [], ys: number[] = [], halves: number[] = [], codes: number[] = [];
 let exclude = 0; // the disk around the binary collision (0.5, 0) that no census computes
 const datasets: { name: string; window: [number, number, number, number]; finest: number; levels: number; zoom: number; starts: number }[] = [];
-for (const [d, name] of names.entries()) {
+for (const [d, { name, cap }] of sources.entries()) {
   const c = JSON.parse(readFileSync(new URL("config.json", dirOf(name)), "utf8")) as Config;
   const hK = c.h0 / 2 ** c.levels;
   exclude = Math.max(exclude, c.exclude);
   const byLevel: number[][] = Array.from({ length: c.levels + 1 }, () => []); // flat: I, J, word
   for (const n of rounds(name)) {
     const dir = roundDir(name, n);
-    for (const f of readdirSync(dir)) {
+    // In job order, so the word indices (and so the tiles' bytes) are the same for the same data.
+    const job = (f: string) => Number(/job-(\d+)/.exec(f)?.[1] ?? -1);
+    for (const f of readdirSync(dir).sort((a, b) => job(a) - job(b) || a.localeCompare(b))) {
       if (!f.endsWith(".jsonl") && !f.endsWith(".jsonl.part")) continue;
       for (const l of readJobFile(dir, f).split("\n")) {
         if (l.trim() === "") continue;
@@ -65,7 +73,7 @@ for (const [d, name] of names.entries()) {
     }
   }
   let zoom = 0;
-  while (pixel(zoom) > hK * (1 + 1e-9)) zoom++;
+  while (pixel(zoom) > hK * (1 + 1e-9) && zoom < cap) zoom++;
   datasets.push({ name, window: c.window, finest: hK, levels: c.levels, zoom, starts: count });
   console.log(`${name}: ${count} starts, finest ${hK.toPrecision(3)}, deepest zoom ${zoom}`);
 }

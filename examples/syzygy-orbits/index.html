@@ -13,7 +13,11 @@
       .pane header h1 { font-size: 16px; font-weight: 600; }
       .pane header .sub { margin: 2px 0 10px; font-size: 12.5px; }
       .stage { position: relative; flex: 1; overflow: hidden; }
-      #orbit { position: absolute; inset: 0; }
+      #orbit { position: absolute; inset: 0; cursor: crosshair; }
+      .chart-strip { height: 150px; border-top: 1px solid var(--border); padding: 4px 8px 0; }
+      #trust { position: absolute; top: 10px; left: 14px; right: 14px; pointer-events: none; }
+      #trust.ok { color: var(--text-2); }
+      #trust.ended { color: var(--text); font-weight: 600; }
       #hover { left: 14px; bottom: 14px; max-width: calc(100% - 28px); padding: 7px 10px; }
       #hover .census-word { font-size: 13px; }
       #words { left: 14px; right: 14px; bottom: 14px; }
@@ -39,19 +43,21 @@
     <section class="pane">
       <header>
         <h1 id="title">Click a start on the map</h1>
-        <p class="sub" id="detail">Equal masses at rest, scaled to energy −1, integrated live with regularization of close pairs.</p>
+        <p class="sub" id="detail">Equal masses at rest, scaled to energy −1. Integrated live (switching Levi-Civita) and checked against a second run (Lemaître), both at 1e-13; the orbit stops where they stop agreeing. Click in the picture to start body 3 there.</p>
         <div class="census-controls"><div class="census-group"><span class="census-label">Speed</span>
           <div class="census-seg speed" id="speed"><button data-v="0.5">½×</button><button data-v="1" class="on">1×</button><button data-v="2">2×</button><button data-v="4">4×</button></div></div></div>
       </header>
       <div class="stage">
         <div id="orbit"></div>
         <div id="overlay" class="overlay" hidden></div>
+        <div class="census-meta" id="trust"></div>
         <div class="census-card" id="words" hidden>
           <div class="row"><span class="census-label">Census</span><span class="census-word" id="censusWord"></span></div>
           <div class="row"><span class="census-label">This orbit</span><span class="census-word" id="liveWord"></span></div>
           <div class="census-meta" id="status"></div>
         </div>
       </div>
+      <div class="chart-strip" id="chart"></div>
     </section>
     <script type="module" src="./main.ts"></script>
   </body>

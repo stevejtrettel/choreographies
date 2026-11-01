@@ -1,5 +1,5 @@
 {
   "title": "Syzygy census: deep-zoom map",
-  "description": "All the census data (survey + swirl window) as one zoomable map, colored by the first n letters of each start's syzygy word, by refinement level, or by source. Hover for a start's word, click to highlight a beginning. Needs the tiles: node slop/census-tiles.ts survey swirl.",
+  "description": "All the census data (survey + swirl window) as one zoomable map, colored by the first n letters of each start's syzygy word, by refinement level, or by source. Hover for a start's word, click to highlight a beginning. Loads the census data in data/census/.",
   "order": 3
 }

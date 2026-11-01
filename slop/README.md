@@ -52,9 +52,10 @@ node slop/refine-census.ts map <name> [--window=x0,y0,x1,y1]   # the page (a win
   page's "select a window" prints that command. Don't edit `census-core.ts`,
   `refine-census.ts`, `refine-store.ts` or `src/` during a run: each round's
   workers load them afresh.
-- `census-tiles.ts survey swirl`: map tiles for the census pages
+- `census-tiles.ts survey:6 swirl:6`: map tiles for the census pages
   (`docs/plans/census-viewer.md`). Their pixels are word codes. Written to
-  `output/viewer/`, which vite serves at `/census/`; later names are drawn on
+  `data/census/` (committed; see its README), which vite serves at
+  `/census/`; `name:z` caps a run's zoom; later names are drawn on
   top. The pages are `census-viewer/` here, and `examples/syzygy-orbits/`.
 - `census-viewer/`: the deep-zoom viewer of the census (`viz/census-map.ts`):
   legend, hover card, highlight, and the view in the address.

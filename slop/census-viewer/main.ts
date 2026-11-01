@@ -1,7 +1,7 @@
 // The deep-zoom viewer of the syzygy census (docs/plans/census-viewer.md): the map
 // (viz/census-map.ts) with a legend of the beginnings in view, a hover card, a
 // highlight (click a patch or a legend row; Esc clears it), and the view in the
-// address. Needs the tiles: node slop/census-tiles.ts survey swirl.
+// address. Loads the census data in data/census/ (served at /census/ by vite.config.ts).
 // URL: #v=whole|swirl&x=…&y=…&s=…&L=…   ?orbits=<url of examples/syzygy-orbits/>
 
 import "../../viz/viz.css";
@@ -17,7 +17,7 @@ $("sub").textContent = `${(total / 1e6).toFixed(1)} million free-fall starts (${
 
 const hash = new URLSearchParams(location.hash.slice(1));
 const map = new CensusMap($("stage"), census, {
-  letters: Number(hash.get("L") ?? 4),
+  letters: Number(hash.get("L") ?? 13),
   onHover: (p, x, y) => hover(p, x, y),
   onClick: (p) => pin(p !== null && map.mode === "words" ? p.beginning : -1),
   onChange: () => { legend(); scaleBar(); saveHash(); },

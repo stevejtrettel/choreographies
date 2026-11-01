@@ -44,7 +44,7 @@ export interface Census {
 export async function loadCensus(url = "/census/"): Promise<Census> {
   const get = async <T>(f: string): Promise<T> => {
     const r = await fetch(url + f);
-    if (!r.ok) throw new Error(`${url}${f}: ${r.status} (run node slop/census-tiles.ts survey swirl)`);
+    if (!r.ok) throw new Error(`${url}${f}: ${r.status} (run node slop/census-tiles.ts survey:6 swirl:6)`);
     return (await r.json()) as T;
   };
   const [d, m, w] = await Promise.all([
@@ -149,7 +149,7 @@ export class CensusMap {
   constructor(parent: HTMLElement, census: Census, options: CensusMapOptions = {}) {
     this.census = census;
     this.options = options;
-    this.L = Math.max(1, Math.min(census.letters, options.letters ?? 4));
+    this.L = Math.max(1, Math.min(census.letters, options.letters ?? 13));
     this.maxLevel = Math.max(...census.datasets.map((d) => d.levels));
     this.canvas = document.createElement("canvas");
     this.canvas.className = "census-map";
@@ -410,9 +410,34 @@ export class CensusMap {
     }
     return { v: 0, cx: x, cy: y };
   }
-  /** What is at (x, y), or null if no start covers it. */
+  /** What is at (x, y), or null if no start covers it (or its tile isn't loaded). */
   pointAt(x: number, y: number): CensusPoint | null {
     const { v, cx, cy } = this.codeAt(x, y);
+    return this.decode(v, cx, cy, x, y);
+  }
+  /**
+   * The census start at exactly (x, y), if the map data has it: read from the finest
+   * tile there, fetched if need be. Null for any other point, and for a start whose
+   * square is smaller than that tile's pixels (the tiles keep only one start per pixel).
+   */
+  async startAt(x: number, y: number): Promise<CensusPoint | null> {
+    const T = this.census.tile, S = this.census.S;
+    for (let z = this.census.maxZoom; z >= 0; z--) {
+      const p = this.pixel(z), tx = Math.floor(x / (T * p)), ty = Math.floor((S - y) / (T * p));
+      if (!this.exists(z, tx, ty)) continue;
+      const t = this.want(z, tx, ty);
+      if (t.state !== "ready") {
+        this.queue = this.queue.filter((u) => u !== t);
+        try { await this.load(t); } catch { t.state = "failed"; return null; }
+      }
+      const c = Math.floor(x / p) - tx * T, r = Math.floor((S - y) / p) - ty * T;
+      const point = this.decode(t.codes![r * T + c]!, (tx * T + c + 0.5) * p, S - (ty * T + r + 0.5) * p, x, y);
+      return point !== null && Math.hypot(point.start.x - x, point.start.y - y) < 1e-12 ? point : null;
+    }
+    return null;
+  }
+  /** The point (x, y) read from tile code v at the pixel centered at (cx, cy). */
+  private decode(v: number, cx: number, cy: number, x: number, y: number): CensusPoint | null {
     if (v === 0) return null;
     const wi = (v & 0x3ffff) - 1, level = (v >>> 18) & 7, d = this.census.datasets[v >>> 21]!;
     const [word, r] = this.census.words[wi]!;

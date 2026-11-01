@@ -199,7 +199,9 @@ export class LineChart {
     for (const m of this.marks) {
       const x = this.px(m.x, xMax);
       this.el("line", { x1: String(x), x2: String(x), y1: String(y0), y2: String(y1), class: "lc-guide" }, this.grid);
-      const t = this.el("text", { x: String(x + 4), y: String(y1 - 6), class: "lc-guide-label" }, this.grid);
+      // The label right of the line, or left of it near the right edge.
+      const left = x > x1 - 90;
+      const t = this.el("text", { x: String(left ? x - 4 : x + 4), y: String(y1 - 6), class: "lc-guide-label", "text-anchor": left ? "end" : "start" }, this.grid);
       t.textContent = m.label;
     }
     // x ticks at a round step.

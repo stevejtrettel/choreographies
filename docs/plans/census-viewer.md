@@ -69,12 +69,16 @@ all without fetching new tiles.
 
 ## 4. Files
 
-- `slop/census-tiles.ts survey swirl` builds `output/viewer/`:
+- `slop/census-tiles.ts survey:6 swirl:6` builds `data/census/`, which is
+  committed, so a clone has the map. Its README says how the data was made.
+  `name:z` draws a run only down to zoom z: both runs stop at zoom 6, to keep
+  the repository small. The raw runs (1.5 GB) stay in `output/`.
+  The folder holds:
   - `tiles/<z>/<x>_<y>.png` (word codes);
   - `tiles.json` (the tiles that exist);
   - `words.json` (id → word, reason, starts);
   - `datasets.json` (windows, finest spacing, levels, starts).
-- `vite.config.ts` serves `output/viewer/` at `/census/` in dev, under both
+- `vite.config.ts` serves `data/census/` at `/census/` in dev, under both
   `npm run dev` and `npm run slop`.
 - `viz/census-map.ts` is the map. It loads the census, fetches and colours
   the tiles, and handles pan, zoom and pinch. It reports hovers and clicks as

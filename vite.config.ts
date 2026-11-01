@@ -7,9 +7,9 @@ import { defineConfig, type Plugin } from "vite";
 // Every folder <dir>/<name>/ with an index.html is a page; <dir>/index.html
 // lists them. Adding a page means adding a folder.
 
-// The census map's tiles (written by slop/census-tiles.ts to output/viewer/) are
-// generated and large, so they stay in output/ and are served at /census/ in dev.
-const censusDir = fileURLToPath(new URL("./output/viewer/", import.meta.url));
+// The census map's data (tiles, words; written by slop/census-tiles.ts to data/census/,
+// see its README) is served at /census/ in dev.
+const censusDir = fileURLToPath(new URL("./data/census/", import.meta.url));
 const TYPES: Record<string, string> = { ".png": "image/png", ".json": "application/json" };
 const censusTiles: Plugin = {
   name: "census-tiles",
