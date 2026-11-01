@@ -25,6 +25,11 @@ node slop/check-ics.ts [set-id …] [--tol=1e-14]   # closure of every orbit in 
 node slop/syzygy-census.ts [spacing] [--tmax=300] [--energy=-1]  # trusted syzygy words over the free-fall triangle
 node slop/syzygy-census.ts --point=x,y            # one start: its trusted word and why it stops
 node slop/syzygy-census.ts 0.01 --first=20 --validate  # only the first 20 syzygies; check against tol 1e-14
+node slop/syzygy-census.ts 0.0025 --first=20 --exclude=0.2 --regularize  # through near-collisions (Levi-Civita); outputs …-reg.*
+node slop/syzygy-words-map.ts [census-name]       # one map per prefix length 4, 6, …, N, each beginning its own color; hover lights up all its patches
+node slop/refine-census.ts init <name> --spacing=h0 --levels=K [--window=x0,y0,x1,y1] [--letters=25]  # boundary-refined census (output/refine/<name>/)
+node slop/refine-census.ts run <name> [--hours=4.5]   # resumable; status: … status <name>
+node slop/refine-census.ts map <name> [--window=x0,y0,x1,y1]   # the page (a window: at full resolution)
 ```
 
 - `escape-map.ts`: free-fall escape map → `output/escape-map.{png,html,json}`.
@@ -35,6 +40,27 @@ node slop/syzygy-census.ts 0.01 --first=20 --validate  # only the first 20 syzyg
   fits θ for Janković's orbits and T, θ for Alex's Orbit.
 - `check-ics.ts`: integrates one period of every orbit and reports closures by
   set (worst orbits, closest approach).
+- `census-core.ts`: one census start (two integrations, the trust rules); used
+  by `syzygy-census.ts` and `refine-census.ts`.
+- `refine-census.ts` (+ `refine-store.ts`, `refine-map.ts`): coarse grid, then
+  rounds of refinement where neighboring words differ, earliest differing letter
+  first (plan: `docs/plans/deep-syzygy-census.md`). Saves every start as it goes
+  (`output/refine/<name>/rounds/<n>/job-<j>.jsonl`); rerunning `run` resumes.
+  Default trust rule "gap" (gap + near-miss, `docs/plans/syzygy-trust.md`). The
+  page is a raster painted in Node (each start the square of its level), colored
+  by word or by level; `--window` draws a window down to the finest level, and the
+  page's "select a window" prints that command. Don't edit `census-core.ts`,
+  `refine-census.ts`, `refine-store.ts` or `src/` during a run: each round's
+  workers load them afresh.
+- `census-tiles.ts survey swirl`: map tiles for the census pages
+  (`docs/plans/census-viewer.md`). Their pixels are word codes. Written to
+  `output/viewer/`, which vite serves at `/census/`; later names are drawn on
+  top. The pages are `census-viewer/` here, and `examples/syzygy-orbits/`.
+- `census-viewer/`: the deep-zoom viewer of the census (`viz/census-map.ts`):
+  legend, hover card, highlight, and the view in the address.
+- `syzygy-word-stats.ts <name> [--length=20]`: which words of a refined census
+  occur: distinct beginnings per length against 3^n, factors and minimal missing
+  factors, words using two letters. Writes `output/word-stats/<name>-<n>.json`.
 - `syzygy-census.ts`: for each free-fall start (x, y), scaled to energy −1 (so
   (x, y) only picks the shape), the syzygy word for as long as we trust it: two integrations (tol 1e-10 and 1e-13) must agree on the
   word, stay within 1e-3 of each other, and decide every middle body by more

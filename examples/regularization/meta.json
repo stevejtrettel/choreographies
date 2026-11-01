@@ -1,0 +1,5 @@
+{
+  "title": "Regularization",
+  "description": "Two bodies: a Kepler ellipse, and z = √q on an ellipse of a harmonic oscillator, drawn with its images −z, iz, −iz (squaring ±z gives body 2, ±iz body 1). Slide the angular momentum to 0 and the bodies collide and bounce while z passes smoothly through 0. Three bodies: the pair 1–2 is regularized and body 3 perturbs it; click to place body 3 and watch the pair's Kepler energy h(t), flat while body 3 is far and swinging when it comes close. Switching: Levi-Civita coordinates for whichever pair is close, with where and why it switches. Regularized vs plain: the same start side by side, with their difference below. Global: Lemaître’s regularization of all three pairs at once, with its octahedral cover of the shape sphere. And plain vs binary vs global side by side. Play in physical time t or fictitious time s (dt = |q| ds).",
+  "order": 4
+}

@@ -17,9 +17,17 @@
 // bodies flashes and onSyzygy is called. With a period T, a period's syzygies
 // are those in [0, T − δ), δ = 1e-7 T: a crossing at T is the next period's
 // starting syzygy, so it is counted once, at the start.
+//
+// Regularization (three Newtonian bodies, with `regularize`): integrate with
+// RegularizedStepper, which switches to Levi-Civita coordinates for a pair while
+// it is close (src/regularize/switching.ts). Steps taken in Levi-Civita
+// coordinates are drawn as dots in the text color, a line joins the regularized
+// pair while it is regularized, and onChart reports each change of chart when
+// the animation reaches it.
 
 import {
-  Dop853, NBodySystem, SyzygyDetector, TraceState, traceTo, type SampleStatus, type Syzygy,
+  Dop853, NBodySystem, RegularizedStepper, samePair, SyzygyDetector, TraceState, traceTo,
+  type Pair, type SampleStatus, type Stepper, type Syzygy,
 } from "../src/index.ts";
 import { OrbitView, type Bounds } from "./orbit-view.ts";
 import { currentTheme, onThemeChange } from "./theme.ts";
@@ -47,9 +55,13 @@ export interface LiveOrbitOptions {
   /** Draw the trails as dots at the accepted integrator steps instead of curves. Default false. */
   readonly showSteps?: boolean;
   /** Called with every state drawn (each trail sample, and the start), e.g. to feed a second view. */
-  readonly onSample?: (y: Float64Array) => void;
+  readonly onSample?: (y: Float64Array, t: number) => void;
   /** Three bodies: detect syzygies, flash the line through the bodies, and report each one when it is drawn. */
   readonly onSyzygy?: (s: Syzygy) => void;
+  /** Three Newtonian bodies: regularize close pairs (RegularizedStepper). Default false. */
+  readonly regularize?: boolean;
+  /** With regularize: the chart (a pair in Levi-Civita coordinates, or null for Cartesian) from time t on, when drawn. */
+  readonly onChart?: (chart: Pair | null, t: number) => void;
 }
 
 /** How to loop a (relative) periodic orbit. */
@@ -68,7 +80,8 @@ export class LiveOrbit {
   private readonly overlay: HTMLElement;
   private readonly options: LiveOrbitOptions;
   private system: NBodySystem | null = null;
-  private stepper: Dop853 | null = null;
+  private stepper: Stepper | null = null;
+  private regularize: boolean;
   private trace: TraceState | null = null;
   private y = new Float64Array(0);
   // The state the current period started from, and where the next one starts.
@@ -77,7 +90,10 @@ export class LiveOrbit {
   private loop: Loop | null = null;
   // Accepted steps not yet reached by the drawn trail (the stepper runs ahead of
   // the frame time); each becomes a dot once the trail gets there.
-  private pendingSteps: { t: number; y: Float64Array }[] = [];
+  private pendingSteps: { t: number; y: Float64Array; regularized: boolean }[] = [];
+  // Chart changes not yet reached by the animation, and the chart of the latest step taken.
+  private pendingCharts: { t: number; chart: Pair | null }[] = [];
+  private stepChart: Pair | null = null;
   // Syzygies found but not yet reached by the animation (null: not detecting).
   private syzygies: SyzygyDetector | null = null;
   private pendingSyzygies: Syzygy[] = [];
@@ -93,6 +109,7 @@ export class LiveOrbit {
     this.overlay = overlay;
     this.options = options;
     this.speed = options.speed;
+    this.regularize = options.regularize ?? false;
     this.view = new OrbitView(container, currentTheme(), options.trailLength !== undefined ? { trailLength: options.trailLength } : {});
     onThemeChange((t) => this.view.applyTheme(t));
     this.view.setDotsVisible(options.showSteps ?? false);
@@ -105,7 +122,8 @@ export class LiveOrbit {
    */
   start(masses: readonly number[], y0: Float64Array, bounds: Bounds, loop?: Loop): void {
     this.system = new NBodySystem({ masses: [...masses] });
-    this.stepper = new Dop853(this.system, { rtol: this.options.tolerance, atol: this.options.tolerance });
+    const tol = { rtol: this.options.tolerance, atol: this.options.tolerance };
+    this.stepper = this.regularizing(this.system) ? new RegularizedStepper(this.system, tol) : new Dop853(this.system, tol);
     this.stepper.reset(0, y0);
     this.trace = new TraceState(y0.length);
     this.trace.begin(0, y0);
@@ -123,9 +141,44 @@ export class LiveOrbit {
     this.view.setBodyCount(this.system.bodies, masses);
     this.view.setBounds(bounds);
     this.view.push(this.y);
-    this.options.onSample?.(this.y);
+    this.options.onSample?.(this.y, 0);
     this.syzygies = this.options.onSyzygy !== undefined && this.system.bodies === 3 ? new SyzygyDetector() : null;
     this.beginSyzygies(this.start0);
+    this.beginCharts(0);
+  }
+
+  /** Stop integrating (the view keeps its last picture) until the next start(). */
+  stop(): void {
+    this.system = null;
+    this.stepper = null;
+    this.trace = null;
+  }
+
+  /** The point of the plane under client (window) coordinates, e.g. of a click. */
+  pointAt(clientX: number, clientY: number): { x: number; y: number } {
+    return this.view.pointAt(clientX, clientY);
+  }
+
+  /** Regularize from the next start() on (three Newtonian bodies only). */
+  setRegularize(on: boolean): void {
+    this.regularize = on;
+  }
+
+  private regularizing(system: NBodySystem): boolean {
+    return this.regularize && system.bodies === 3 && system.exponent === 1;
+  }
+
+  /** After a (re)start at time t: show the stepper's starting chart. */
+  private beginCharts(t: number): void {
+    this.pendingCharts = [];
+    this.stepChart = this.stepper instanceof RegularizedStepper ? this.stepper.chart : null;
+    this.showChart(this.stepChart, t);
+  }
+
+  /** Join the regularized pair (if any) and report the chart. */
+  private showChart(chart: Pair | null, t: number): void {
+    this.view.setLink(chart);
+    if (this.stepper instanceof RegularizedStepper) this.options.onChart?.(chart, t);
   }
 
   /** Start watching for syzygies from the start of a period (or run); report a start on one. */
@@ -183,21 +236,31 @@ export class LiveOrbit {
       const dot = new Float64Array(this.y.length);
       const emit = (t: number, s: Float64Array) => {
         while (this.pendingSyzygies.length > 0 && this.pendingSyzygies[0]!.t <= t) this.showSyzygy(this.pendingSyzygies.shift()!);
+        while (this.pendingCharts.length > 0 && this.pendingCharts[0]!.t <= t) {
+          const c = this.pendingCharts.shift()!;
+          this.showChart(c.chart, c.t);
+        }
         while (this.pendingSteps.length > 0 && this.pendingSteps[0]!.t <= t) {
           const p = this.pendingSteps.shift()!;
           draw(p.t, p.y, dot);
-          this.view.pushDot(dot);
+          this.view.pushDot(dot, p.regularized);
         }
         draw(t, s, this.y);
         this.view.push(this.y);
-        this.options.onSample?.(this.y);
+        this.options.onSample?.(this.y, t);
       };
       // Trail samples come from dense output (spaced by distance); each accepted
       // step also gets a dot, so the integrator's actual steps can be shown.
       const opts = {
         ds: 0.003 * span, dtMax: 0.05, positions: 2 * system.bodies,
         onStep: () => {
-          this.pendingSteps.push({ t: stepper.t, y: stepper.y.slice() });
+          // The chart this step was taken in; a change shows from the step's start.
+          const chart = stepper instanceof RegularizedStepper ? stepper.lastChart : null;
+          if (!samePair(chart, this.stepChart)) {
+            this.pendingCharts.push({ t: stepper.tPrev, chart });
+            this.stepChart = chart;
+          }
+          this.pendingSteps.push({ t: stepper.t, y: stepper.y.slice(), regularized: chart !== null });
           if (this.syzygies === null) return;
           // Keep this period's syzygies: after a start syzygy's echo, before T − δ.
           const end = this.loop !== null ? this.loop.period * (1 - 1e-7) : Infinity;
@@ -223,6 +286,7 @@ export class LiveOrbit {
         trace.begin(0, this.start0);
         this.pendingSteps = []; // steps past T belong to the discarded continuation
         this.beginSyzygies(this.start0);
+        this.beginCharts(0);
         target -= loop.period;
         this.periods += 1;
       }

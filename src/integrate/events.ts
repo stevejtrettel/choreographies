@@ -104,7 +104,8 @@ export class EventLocator {
     let side = 0;
     for (let it = 0; it < 200; it++) {
       if (Math.abs(b - a) <= 4 * EPS * Math.max(Math.abs(a), Math.abs(b), 1e-300)) break;
-      const c = (a * gb - b * ga) / (gb - ga);
+      // The secant point, kept inside the bracket (rounding can put it just outside).
+      const c = Math.min(Math.max((a * gb - b * ga) / (gb - ga), Math.min(a, b)), Math.max(a, b));
       const gc = at(c);
       if (gc === 0) return c;
       if ((gc < 0) === (gb < 0)) {

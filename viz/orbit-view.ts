@@ -20,6 +20,8 @@ const DOT_SIZE = 3;        // px
 const DOT_CAP = 6000;      // dots kept (oldest dropped first)
 const FLASH_MS = 800;      // a flashed line fades out over this long (wall-clock)
 const FLASH_WIDTH = 1.5;   // px
+const LINK_WIDTH = 1.5;    // px
+const LINK_OPACITY = 0.6;
 
 export class OrbitView {
   private readonly renderer: THREE.WebGLRenderer;
@@ -43,12 +45,17 @@ export class OrbitView {
   private dots: THREE.Points | null = null;
   private dotPositions = new Float32Array(0);   // DOT_CAP × bodies × 3
   private dotSerial = new Float64Array(DOT_CAP);
+  private dotHighlight = new Uint8Array(DOT_CAP); // 1: drawn in the text color, not the body colors
   private dotCount = 0;                          // dot rows in use (one row = all bodies)
   private dotsDirty = false;
   private dotsVisible = false;
   private readonly dotTexture = OrbitView.circleTexture();
   // Briefly shown lines (e.g. through the bodies at a syzygy), fading out.
   private flashes: { line: Line2; material: LineMaterial; born: number }[] = [];
+  // A line joining two bodies (e.g. a regularized pair), kept up to date at each render.
+  private readonly link: Line2;
+  private readonly linkMaterial: LineMaterial;
+  private linkPair: readonly [number, number] | null = null;
 
   constructor(container: HTMLElement, theme: Theme, options: { trailLength?: number } = {}) {
     this.container = container;
@@ -62,6 +69,11 @@ export class OrbitView {
     axesGeometry.setAttribute("position", new THREE.Float32BufferAttribute([-1e3, 0, 0, 1e3, 0, 0, 0, -1e3, 0, 0, 1e3, 0], 3));
     this.axes = new THREE.LineSegments(axesGeometry, new THREE.LineBasicMaterial({ color: theme.grid }));
     this.scene.add(this.axes);
+
+    this.linkMaterial = new LineMaterial({ color: theme.text, linewidth: LINK_WIDTH, worldUnits: false, transparent: true, opacity: LINK_OPACITY });
+    this.link = new Line2(new LineGeometry(), this.linkMaterial);
+    this.link.visible = false;
+    this.scene.add(this.link);
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
@@ -100,6 +112,7 @@ export class OrbitView {
     this.filled = 0;
     this.setupDots(n);
     this.clearFlashes();
+    this.setLink(null);
     this.updateDiscScale();
   }
 
@@ -118,6 +131,13 @@ export class OrbitView {
     this.bounds = bounds;
     this.resize();
     this.updateDiscScale();
+  }
+
+  /** The point of the plane under the client (window) coordinates of a pointer event. */
+  pointAt(clientX: number, clientY: number): { x: number; y: number } {
+    const r = this.renderer.domElement.getBoundingClientRect(), c = this.camera;
+    const u = (clientX - r.left) / r.width, v = (clientY - r.top) / r.height;
+    return { x: c.left + u * (c.right - c.left), y: c.top - v * (c.top - c.bottom) };
   }
 
   /** Turn the background axes by `angle` (radians, counterclockwise about the origin). */
@@ -140,8 +160,17 @@ export class OrbitView {
     this.dotsDirty = true;
   }
 
-  /** Add a dot for every body at positions q (on the trail at its current end). */
-  pushDot(q: Float64Array): void {
+  /** Join bodies i and j by a line that follows them (null: no line). */
+  setLink(pair: readonly [number, number] | null): void {
+    this.linkPair = pair;
+    this.link.visible = pair !== null && pair[1] < this.bodies.length;
+  }
+
+  /**
+   * Add a dot for every body at positions q (on the trail at its current end).
+   * Highlighted dots are drawn in the text color instead of the body colors.
+   */
+  pushDot(q: Float64Array, highlight = false): void {
     const n = this.bodies.length;
     if (n === 0) return;
     if (this.dotCount === DOT_CAP) {
@@ -150,6 +179,7 @@ export class OrbitView {
       const drop = DOT_CAP / 4;
       this.dotPositions.copyWithin(0, 3 * n * drop, 3 * n * DOT_CAP);
       this.dotSerial.copyWithin(0, drop, DOT_CAP);
+      this.dotHighlight.copyWithin(0, drop, DOT_CAP);
       this.dotCount -= drop;
     }
     const row = this.dotCount;
@@ -159,6 +189,7 @@ export class OrbitView {
       this.dotPositions[3 * (row * n + i) + 2] = 0.5;
     }
     this.dotSerial[row] = this.pushes;
+    this.dotHighlight[row] = highlight ? 1 : 0;
     this.dotCount += 1;
     this.dotsDirty = true;
   }
@@ -181,6 +212,7 @@ export class OrbitView {
   }
 
   render(): void {
+    if (this.link.visible) this.updateLink();
     if (this.flashes.length > 0) this.fadeFlashes();
     if (this.dirty && this.filled >= 2) this.updateTrails();
     this.dirty = false;
@@ -190,6 +222,7 @@ export class OrbitView {
 
   applyTheme(theme: Theme): void {
     this.theme = theme;
+    this.linkMaterial.color.set(theme.text);
     this.renderer.setClearColor(theme.surface);
     (this.axes.material as THREE.LineBasicMaterial).color.set(theme.grid);
     for (const b of this.bodies) (b.disc.material as THREE.MeshBasicMaterial).color.set(this.bodyColor(b.slot));
@@ -256,16 +289,18 @@ export class OrbitView {
     if (drop > 0) {
       this.dotPositions.copyWithin(0, 3 * n * drop, 3 * n * this.dotCount);
       this.dotSerial.copyWithin(0, drop, this.dotCount);
+      this.dotHighlight.copyWithin(0, drop, this.dotCount);
       this.dotCount -= drop;
     }
-    // Each body's color, fading toward the background with age, like the trails.
+    // Each body's color (or the text color, if highlighted), fading toward the
+    // background with age, like the trails.
     const colors = this.dots.geometry.getAttribute("color") as THREE.BufferAttribute;
-    const surface = new THREE.Color(this.theme.surface), c = new THREE.Color();
+    const surface = new THREE.Color(this.theme.surface), c = new THREE.Color(), text = new THREE.Color(this.theme.text);
     const bodyColors = this.bodies.map((b) => new THREE.Color(this.bodyColor(b.slot)));
     for (let row = 0; row < this.dotCount; row++) {
-      const f = 0.15 + (0.85 * (row + 1)) / this.dotCount;
+      const f = 0.15 + (0.85 * (row + 1)) / this.dotCount, highlight = this.dotHighlight[row] === 1;
       for (let i = 0; i < n; i++) {
-        c.copy(surface).lerp(bodyColors[i]!, f);
+        c.copy(surface).lerp(highlight ? text : bodyColors[i]!, f);
         colors.setXYZ(row * n + i, c.r, c.g, c.b);
       }
     }
@@ -307,6 +342,14 @@ export class OrbitView {
     });
   }
 
+  private updateLink(): void {
+    const [i, j] = this.linkPair!, a = this.bodies[i]!.disc.position, b = this.bodies[j]!.disc.position;
+    // LineGeometry reallocates on every call; once per frame is fine.
+    this.link.geometry.dispose();
+    this.link.geometry = new LineGeometry();
+    this.link.geometry.setPositions([a.x, a.y, 0.8, b.x, b.y, 0.8]);
+  }
+
   private bodyColor(slot: number): string {
     return this.theme.bodies[slot % this.theme.bodies.length]!;
   }
@@ -324,6 +367,7 @@ export class OrbitView {
     this.renderer.domElement.style.height = "100%";
     for (const b of this.bodies) b.material.resolution.set(w, h);
     for (const f of this.flashes) f.material.resolution.set(w, h);
+    this.linkMaterial.resolution.set(w, h);
 
     const { xmin, xmax, ymin, ymax } = this.bounds;
     const cx = (xmin + xmax) / 2, cy = (ymin + ymax) / 2;

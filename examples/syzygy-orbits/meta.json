@@ -1,0 +1,5 @@
+{
+  "title": "Syzygy words: click a start",
+  "description": "The syzygy census as a map: each free-fall start colored by the first n letters of its syzygy word (whole triangle, or the finely sampled swirl window). Click a start to integrate its orbit live, and watch its syzygy word spelled out, letter by letter, under the census's word for the same start. Needs the census tiles (node slop/census-tiles.ts survey swirl).",
+  "order": 5
+}

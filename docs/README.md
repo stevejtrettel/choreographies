@@ -16,7 +16,11 @@
 | [symmetry.md](plans/symmetry.md) | Symmetry groups on loop space; the figure-eight's D6 | draft (the data format is provisional) |
 | [newton-poincare.md](plans/newton-poincare.md) | Explainer: refining periodic orbits by Newton on a Poincaré (syzygy) return map; symmetries, reduction, sources | draft, no code yet |
 | [data-sources.md](plans/data-sources.md) | Published three-body periodic orbits and choreographies: where the initial conditions are, their formats, and our closure checks | reference |
+| [pullback-regularization.md](plans/pullback-regularization.md) | Explainer: regularization as pulling the ODE back to a space where it is smooth; radial Kepler, Levi-Civita, Lemaître / Moeckel–Montgomery | in progress (§1–7 written; §6–7 implemented in `src/regularize/lemaitre.ts`) |
 | [regularization.md](plans/regularization.md) | Collision regularization (Moeckel–Montgomery, from the Mathematica notebook) and escape-map measurements | deferred |
+| [deep-syzygy-census.md](plans/deep-syzygy-census.md) | Plan for a 40-letter syzygy census at fine resolution: two-formulation trust protocol, staged sampling, resumable batches, zoomable viewer | refinement built (`slop/refine-census.ts`); trust protocol v2 not yet |
+| [syzygy-trust.md](plans/syzygy-trust.md) | When a syzygy letter can be trusted: replacing the position-error rule by the error of the deciding gap at matching syzygies (fixes the near-collision bands); a near-miss rule for whether a syzygy happens at all | gap rule implemented (`--trust=gap`), tested; near-miss rule proposed |
+| [census-viewer.md](plans/census-viewer.md) | A deep-zoom map of all census data: map tiles whose pixels are word codes, coloured in the page by any number of letters. The viewer (slop/census-viewer) and the click-to-integrate page (examples/syzygy-orbits) share viz/census-map.ts | built |
 
 ## Decisions
 

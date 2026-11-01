@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Syzygy words: click a start</title>
+    <style>
+      html, body { height: 100%; }
+      body { display: flex; }
+      .pane { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+      .pane + .pane { border-left: 1px solid var(--border); }
+      .pane header { padding: 14px 18px 10px; border-bottom: 1px solid var(--border); min-height: 96px; }
+      .pane header h1 { font-size: 16px; font-weight: 600; }
+      .pane header .sub { margin: 2px 0 10px; font-size: 12.5px; }
+      .stage { position: relative; flex: 1; overflow: hidden; }
+      #orbit { position: absolute; inset: 0; }
+      #hover { left: 14px; bottom: 14px; max-width: calc(100% - 28px); padding: 7px 10px; }
+      #hover .census-word { font-size: 13px; }
+      #words { left: 14px; right: 14px; bottom: 14px; }
+      #words .row { display: grid; grid-template-columns: 92px 1fr; align-items: baseline; gap: 8px; }
+      #words .row + .row { margin-top: 4px; }
+      #words .census-label { white-space: nowrap; }
+      .letter.differs { outline: 1.5px solid var(--text); outline-offset: -1px; border-radius: 3px; }
+      .letter.extra { opacity: 0.45; }
+      .speed button { padding: 2px 8px; }
+    </style>
+  </head>
+  <body>
+    <section class="pane">
+      <header>
+        <h1>Syzygy words of free fall</h1>
+        <p class="sub">Each start (x, y) colored by the beginning of its syzygy word. Click a start to integrate its orbit.</p>
+        <div id="controls"></div>
+      </header>
+      <div class="stage" id="map">
+        <div class="census-card empty" id="hover">Hover to read a start's word; click to watch its orbit.</div>
+      </div>
+    </section>
+    <section class="pane">
+      <header>
+        <h1 id="title">Click a start on the map</h1>
+        <p class="sub" id="detail">Equal masses at rest, scaled to energy −1, integrated live with regularization of close pairs.</p>
+        <div class="census-controls"><div class="census-group"><span class="census-label">Speed</span>
+          <div class="census-seg speed" id="speed"><button data-v="0.5">½×</button><button data-v="1" class="on">1×</button><button data-v="2">2×</button><button data-v="4">4×</button></div></div></div>
+      </header>
+      <div class="stage">
+        <div id="orbit"></div>
+        <div id="overlay" class="overlay" hidden></div>
+        <div class="census-card" id="words" hidden>
+          <div class="row"><span class="census-label">Census</span><span class="census-word" id="censusWord"></span></div>
+          <div class="row"><span class="census-label">This orbit</span><span class="census-word" id="liveWord"></span></div>
+          <div class="census-meta" id="status"></div>
+        </div>
+      </div>
+    </section>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

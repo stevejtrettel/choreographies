@@ -48,6 +48,18 @@ export function middleBody(q: Float64Array): 0 | 1 | 2 {
   return d02 >= d12 ? 1 : 0;
 }
 
+/**
+ * The direction of the syzygy line, as a point of RP¹: the angle in [0, π) of the
+ * line through the bodies of a collinear configuration q, measured from the x-axis.
+ * Taken along the two outer bodies (the farthest-apart pair), which is
+ * well-defined even when the middle body is nearly on top of one of them.
+ */
+export function syzygyLineAngle(q: Float64Array): number {
+  const [i, j] = ([[1, 2], [0, 2], [0, 1]] as const)[middleBody(q)];
+  const a = Math.atan2(q[2 * j + 1]! - q[2 * i + 1]!, q[2 * j]! - q[2 * i]!);
+  return a < 0 ? a + Math.PI : a >= Math.PI ? a - Math.PI : a;
+}
+
 function describe(t: number, y: Float64Array, direction: 1 | -1): Syzygy {
   const d = [
     Math.hypot(y[2]! - y[0]!, y[3]! - y[1]!),

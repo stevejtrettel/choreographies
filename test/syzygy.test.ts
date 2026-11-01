@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { middleBody, signedArea, signedAreaRate, SyzygyDetector, syzygyWord, type Syzygy } from "../src/coords/syzygy.ts";
+import { middleBody, signedArea, signedAreaRate, SyzygyDetector, syzygyLineAngle, syzygyWord, type Syzygy } from "../src/coords/syzygy.ts";
 import { initialState, runLength, type InitialConditionSet } from "../src/ics/initial-conditions.ts";
 import { Dop853 } from "../src/integrate/dop853.ts";
 import { NBodySystem } from "../src/model/nbody.ts";
@@ -34,6 +34,15 @@ test("signed area, its rate (against a finite difference), and the middle body",
   assert.equal(middleBody(Float64Array.of(0, 0, 1, 0, 3, 0)), 1);
   assert.equal(middleBody(Float64Array.of(-1, 0, 2, 0, 0.5, 0)), 2);
   assert.equal(middleBody(Float64Array.of(0, 0, -1, 0, 3, 0)), 0);
+});
+
+test("the syzygy line's angle in [0, π), whichever way the bodies are ordered", () => {
+  const close = (a: number, b: number) => Math.abs(a - b) < 1e-15;
+  assert.ok(close(syzygyLineAngle(Float64Array.of(-1, 0, 0, 0, 2, 0)), 0));
+  assert.ok(close(syzygyLineAngle(Float64Array.of(2, 0, 0, 0, -1, 0)), 0), "reversed: still 0, not π");
+  assert.ok(close(syzygyLineAngle(Float64Array.of(0, 1, 0, -2, 0, 0.5)), Math.PI / 2));
+  assert.ok(close(syzygyLineAngle(Float64Array.of(1, 1, -1, -1, 3, 3)), Math.PI / 4));
+  assert.ok(close(syzygyLineAngle(Float64Array.of(1, -1, -2, 2, 0, 0)), (3 * Math.PI) / 4));
 });
 
 test("figure-eight: six syzygies per period, T/6 apart, sequence (abc)(abc), alternating sides", () => {

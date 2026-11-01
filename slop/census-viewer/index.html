@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Syzygy words of free fall</title>
+    <style>
+      html, body { height: 100%; }
+      body { display: flex; flex-direction: column; }
+      header { padding: 14px 20px 10px; border-bottom: 1px solid var(--border); }
+      header h1 { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+      header .sub { margin: 2px 0 10px; font-size: 13px; }
+      main { position: relative; flex: 1; overflow: hidden; }
+      #hover { left: 16px; bottom: 16px; min-width: 300px; max-width: min(520px, calc(100% - 32px)); }
+      #legend { right: 16px; top: 16px; width: 290px; max-height: calc(100% - 90px); overflow: auto; }
+      #legend h2 { font-size: 11px; font-weight: 600; margin: 0 0 6px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+      #legend .row { display: flex; align-items: center; gap: 6px; padding: 2px 4px; margin: 0 -4px; border-radius: 5px; cursor: pointer; font-size: 12.5px; }
+      #legend .row:hover, #legend .row.pinned { background: var(--surface-2); }
+      #legend .name { font-family: ui-monospace, "SF Mono", Menlo, monospace; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      #legend .share { color: var(--text-2); font-variant-numeric: tabular-nums; }
+      #pin { display: none; margin-top: 8px; font-size: 12.5px; color: var(--text-2); }
+      #pin button { margin-left: 6px; padding: 1px 8px; }
+      #scale { right: 16px; bottom: 16px; padding: 6px 10px; font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+      #bar { height: 4px; border: 1.5px solid var(--text-2); border-top: 0; margin-bottom: 3px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Syzygy words of free fall</h1>
+      <p class="sub" id="sub">Loading the census…</p>
+      <div id="controls"></div>
+    </header>
+    <main id="stage">
+      <div class="census-card" id="legend"><h2 id="legendTitle">In view</h2><div id="rows"></div>
+        <div id="pin">Highlighting <b id="pinName"></b><button id="unpin">clear</button></div></div>
+      <div class="census-card empty" id="hover">Hover over the map to read a start's word. Click to highlight a beginning; scroll to zoom, drag to pan.</div>
+      <div class="census-card" id="scale"><div id="bar"></div><span id="barText"></span></div>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

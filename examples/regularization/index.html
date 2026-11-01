@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Regularization</title>
+    <style>
+      body { height: 100vh; display: flex; flex-direction: column; }
+      header { display: flex; gap: 24px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+      header label, .hint { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--text-2); }
+      [hidden] { display: none !important; }
+      #ell { width: 220px; }
+      #ell-value { font-family: ui-monospace, monospace; min-width: 9em; }
+      main { flex: 1; display: flex; min-height: 0; }
+      .half { flex: 1; position: relative; min-width: 0; }
+      .half + .half { border-left: 1px solid var(--border); }
+      .view { position: absolute; inset: 0; }
+      .mode-3 #q, .mode-lemaitre #q, .mode-switch #q-live, .cmp { cursor: crosshair; }
+      .sphere-top, .sphere-bottom { position: absolute; left: 0; right: 0; height: 50%; }
+      .sphere-top { top: 0; }
+      .sphere-bottom { bottom: 0; border-top: 1px solid var(--border); }
+      .sphere-bottom .caption { top: 8px; }
+      .stats { position: absolute; top: 34px; left: 12px; z-index: 1; font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; pointer-events: none; }
+      .stats .failed { color: #e34948; }
+      .tags { position: absolute; top: 34px; left: 12px; display: flex; gap: 10px; align-items: center; z-index: 1; font-size: 12px; color: var(--text-2); }
+      .tags label { display: flex; gap: 4px; align-items: center; }
+      .badge { font: 12px ui-monospace, monospace; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); }
+      .badge.lc { background: var(--text); color: var(--surface); border-color: var(--text); }
+      .switch-log { position: absolute; right: 12px; bottom: 12px; margin: 0; padding: 0; list-style: none; font: 11px ui-monospace, monospace; color: var(--text-2); text-align: right; pointer-events: none; }
+      .caption { position: absolute; top: 12px; left: 12px; font-size: 12px; color: var(--text-2); pointer-events: none; }
+      #chart, #rho-chart, #diff-chart, #tau-chart, #diff3-chart { height: 160px; border-top: 1px solid var(--border); }
+      footer { padding: 8px 16px; border-top: 1px solid var(--border); font: 12px ui-monospace, monospace; color: var(--text-2); }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1>Regularization</h1>
+        <p class="sub">q = z², dt = |q| ds. Kepler becomes the oscillator z″ = (h/2) z.</p>
+      </div>
+      <label>bodies
+        <select id="mode">
+          <option value="2">2: Kepler</option>
+          <option value="3">3: pair 1–2 regularized</option>
+          <option value="switch">3: switching (any close pair)</option>
+          <option value="compare">3: regularized vs plain</option>
+          <option value="lemaitre">3: global (Lemaître, all pairs)</option>
+          <option value="compare3">3: plain vs binary vs global</option>
+        </select>
+      </label>
+      <label id="two-controls">angular momentum <input id="ell" type="range" min="0" max="1" step="0.001" /> <span id="ell-value"></span></label>
+      <span id="three-controls" class="hint">Click the left plane to place body 3 (at rest; bodies 1, 2 at rest at (∓½, 0)).</span>
+      <label id="clock-control">clock
+        <select id="clock">
+          <option value="t">physical time t</option>
+          <option value="s">fictitious time s</option>
+        </select>
+      </label>
+    </header>
+    <main>
+      <section class="half">
+        <div id="q" class="view"></div>
+        <div id="q-live" class="view" hidden></div>
+        <div id="cmp-plain" class="view cmp" hidden></div>
+        <div id="cmp3-a" class="view cmp" hidden></div>
+        <div id="q-caption" class="caption">physical plane</div>
+        <div id="cmp-plain-label" class="stats" hidden></div>
+        <div id="cmp3-a-label" class="stats" hidden></div>
+        <div id="switch-controls" class="tags" hidden>
+          <span id="chart-badge" class="badge"></span>
+          <label><input id="steps" type="checkbox" checked /> steps (dark: taken in Levi-Civita coordinates)</label>
+        </div>
+        <ol id="switch-log" class="switch-log" hidden></ol>
+        <div id="live-overlay" class="overlay" hidden></div>
+      </section>
+      <section class="half">
+        <div id="z" class="view"></div>
+        <div id="cmp-reg" class="view cmp" hidden></div>
+        <div id="cmp3-b" class="view cmp" hidden></div>
+        <div id="covers" class="view" hidden>
+          <div id="cover-sphere" class="sphere-top"></div>
+          <div id="shape-sphere" class="sphere-bottom"><div class="caption">downstairs: the shape sphere, with the three binary-collision points</div></div>
+        </div>
+        <div id="z-caption" class="caption"></div>
+        <div id="cmp-reg-label" class="stats" hidden></div>
+        <div id="cmp3-b-label" class="stats" hidden></div>
+      </section>
+      <section id="third" class="half" hidden>
+        <div id="cmp3-c" class="view cmp"></div>
+        <div id="third-caption" class="caption"></div>
+        <div id="cmp3-c-label" class="stats"></div>
+      </section>
+    </main>
+    <div id="chart"></div>
+    <div id="rho-chart"></div>
+    <div id="diff-chart"></div>
+    <div id="tau-chart"></div>
+    <div id="diff3-chart"></div>
+    <footer id="readout"></footer>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

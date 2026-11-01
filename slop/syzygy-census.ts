@@ -12,6 +12,14 @@
 //   --validate   also integrate at TOL_C (1e-14) and count trusted words it contradicts
 //   --exclude=R  leave out starts within R of the vertex (1/2, 0), where body 3 starts
 //                on top of body 2 and nearly every run fails (e.g. R = 0.2)
+//   --window=x0,y0,x1,y1  only the rectangle x0 ≤ x ≤ x1, y0 ≤ y ≤ y1 (grid from (x0, y0));
+//                outputs …-win<x0>_<y0>_<x1>_<y1>-h<spacing>.* (pick one with the window tool in
+//                the word maps of slop/syzygy-words-map.ts)
+//   --trust=gap  the doubtful rule compares the gap with its own error at matching
+//                syzygies (docs/plans/syzygy-trust.md); outputs …-gap.*
+//   --regularize integrate with RegularizedStepper (Levi-Civita for a close pair),
+//                so near-collisions no longer end a run; the collision rule is
+//                dropped (doubtful still guards each letter); outputs …-reg.*
 //
 // Writes output/syzygy-census.{json,html} (+ two PNGs). Worker threads.
 //
@@ -23,9 +31,9 @@
 //   disagree    the two runs' syzygy words differ
 //   doubtful    a syzygy whose middle body is decided by a distance gap
 //               (longest − second-longest pair distance) under MARGIN × error
-//   collision   closest approach under COLLIDE · size
+//   collision   closest approach under COLLIDE · size (not with --regularize)
 //   escape      a body escapes for good (then the word is a binary's ijij… forever)
-//   failed      the integrator gave up
+//   failed      the integrator gave up, or took more than MAX_STEPS steps
 //   time limit  t = T_MAX
 // and keep the tighter run's syzygies before the stopping time.
 
@@ -34,153 +42,26 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 
-import { SyzygyDetector, type Syzygy } from "../src/coords/syzygy.ts";
-import { Dop853 } from "../src/integrate/dop853.ts";
-import { NBodySystem } from "../src/model/nbody.ts";
+import { CHECK_DT, COLLIDE, censusStart, DIVERGE, inRegion, MARGIN, REASONS, TOL_A, TOL_B, TOL_C, type Reason, type Result } from "./census-core.ts";
 
-// --- settings ---------------------------------------------------------------------------------
+// --- settings (the trust rules themselves are in census-core.ts) ------------------------------------
 
-const TOL_A = 1e-10, TOL_B = 1e-13;
-const CHECK_DT = 0.05;   // compare the two runs this often
-// The word is what we trust, not the trajectory: errors may grow as long as no
-// syzygy decision is in doubt. |q_A − q_B| bounds the error of the kept (tighter)
-// run. DIVERGE caps it where the linear picture of error growth stops being
-// believable; COLLIDE is where double precision itself gives out. (A first try
-// with DIVERGE = 1e-6, MARGIN = 100, COLLIDE = 1e-4 stopped almost every start
-// within t ≈ 4, at the first few close encounters.)
-const DIVERGE = 1e-3;    // relative difference that ends trust
-const MARGIN = 10;       // middle-body gap must exceed MARGIN × error estimate
-const COLLIDE = 1e-7;    // relative closest approach that ends trust
 let ENERGY = -1;         // every start is scaled to this energy (--energy=…)
 let FIRST = Infinity;    // stop once this many syzygies are trusted (--first=…)
 let VALIDATE = false;    // third run at TOL_C, used only to check (--validate)
-const TOL_C = 1e-14;
 let EXCLUDE = 0;         // radius left out around (1/2, 0) (--exclude=…)
+let REGULARIZE = false;  // RegularizedStepper instead of plain DOP853 (--regularize)
+let TRUST: "position" | "gap" = "position"; // the doubtful rule (--trust=gap; census-core.ts)
+let WINDOW: [number, number, number, number] | null = null; // x0, y0, x1, y1 (--window=…)
 
-const MASSES = [1, 1, 1];
-const system = new NBodySystem({ masses: MASSES });
-
-const REASONS = ["complete", "time limit", "escape", "diverged", "disagree", "doubtful", "collision", "failed"] as const;
-type Reason = (typeof REASONS)[number];
-
-// --- one run: a stepper with its syzygies and closest approach -------------------------------------
-
-class Track {
-  readonly stepper: Dop853;
-  readonly detector = new SyzygyDetector();
-  readonly syzygies: Syzygy[] = [];
-  rMin = Infinity;
-  failed = false;
-  private readonly out = new Float64Array(12);
-
-  constructor(y0: Float64Array, tol: number) {
-    this.stepper = new Dop853(system, { rtol: tol, atol: tol });
-    this.stepper.reset(0, y0);
-    this.detector.begin(0, y0); // a brake start is never collinear (y > 0)
-  }
-
-  /** Step until the last step contains t; return the state at t (shared buffer). */
-  advance(t: number): Float64Array {
-    while (!this.failed && this.stepper.t < t) {
-      if (this.stepper.step() !== "ok") { this.failed = true; break; }
-      this.syzygies.push(...this.detector.scan(this.stepper));
-      const q = this.stepper.y;
-      this.rMin = Math.min(this.rMin, dist(q, 0, 1), dist(q, 0, 2), dist(q, 1, 2));
-    }
-    if (this.failed) this.out.set(this.stepper.y); else this.stepper.interpolate(t, this.out);
-    return this.out;
-  }
-}
-
-const dist = (q: Float64Array, i: number, j: number) => Math.hypot(q[2 * i]! - q[2 * j]!, q[2 * i + 1]! - q[2 * j + 1]!);
-const size = (q: Float64Array) => Math.max(dist(q, 0, 1), dist(q, 0, 2), dist(q, 1, 2));
-
-/** Gap between the longest and second-longest pair distance: how clearly the middle body is decided. */
-function middleGap(q: Float64Array): number {
-  const d = [dist(q, 0, 1), dist(q, 0, 2), dist(q, 1, 2)].sort((a, b) => b - a);
-  return d[0]! - d[1]!;
-}
-
-/**
- * Body that has escaped for good (hyperbolic relative to a bound pair, far and
- * leaving), or −1. "Far" is relative to the starting size L0.
- */
-function escapedBody(y: Float64Array, L0: number): number {
-  for (let k = 0; k < 3; k++) {
-    const i = (k + 1) % 3, j = (k + 2) % 3;
-    const cx = (y[2 * i]! + y[2 * j]!) / 2, cy = (y[2 * i + 1]! + y[2 * j + 1]!) / 2;
-    const ux = (y[6 + 2 * i]! + y[6 + 2 * j]!) / 2, uy = (y[6 + 2 * i + 1]! + y[6 + 2 * j + 1]!) / 2;
-    const Rx = y[2 * k]! - cx, Ry = y[2 * k + 1]! - cy, Vx = y[6 + 2 * k]! - ux, Vy = y[6 + 2 * k + 1]! - uy;
-    const R = Math.hypot(Rx, Ry), rij = dist(y, i, j);
-    if (R < 5 * L0 || R < 10 * rij || Rx * Vx + Ry * Vy <= 0) continue;
-    const mu = 2 / 3, Eout = 0.5 * mu * (Vx * Vx + Vy * Vy) - 2 / R; // equal masses: μ = m·2m/3m, m_k·M_ij = 2
-    const vx = y[6 + 2 * i]! - y[6 + 2 * j]!, vy = y[6 + 2 * i + 1]! - y[6 + 2 * j + 1]!;
-    const Epair = 0.25 * (vx * vx + vy * vy) - 1 / rij;
-    if (Eout > 0 && Epair < 0) return k;
-  }
-  return -1;
-}
-
-interface Result {
-  word: string; tTrust: number; reason: Reason; rMin: number;
-  /** With --validate: letters of the word the TOL_C run reached, and whether they all agree. */
-  check?: { letters: number; agree: boolean };
-}
-
-function census(x: number, y: number, tMax: number): Result {
-  const y0 = Float64Array.of(-0.5, 0, 0.5, 0, x, y, 0, 0, 0, 0, 0, 0);
-  system.toCenterOfMassFrame(y0, y0);
-  system.scaleToEnergy(y0, ENERGY, y0);
-  const L0 = size(y0);
-  const A = new Track(y0, TOL_A), B = new Track(y0, TOL_B), C = VALIDATE ? new Track(y0, TOL_C) : null;
-  let tTrust = tMax, reason: Reason = "time limit";
-  let errPrev = 0, tPrev = 0, checked = 0; // B's syzygies before index `checked` have been vetted
-
-  for (let t = CHECK_DT; ; t = Math.min(tMax, t + CHECK_DT)) {
-    const a = A.advance(t), b = B.advance(t);
-    C?.advance(t); // only checks; its failure stops nothing
-    if (A.failed || B.failed) { tTrust = Math.min(A.stepper.t, B.stepper.t); reason = "failed"; break; }
-    let err = 0;
-    for (let k = 0; k < 6; k++) err = Math.max(err, Math.abs(a[k]! - b[k]!));
-    const L = size(b);
-    // Vet the syzygies up to t (each run's last step may reach past t, and may
-    // already hold later ones: those wait for the next check), using the larger
-    // error estimate of the two ends of (tPrev, t].
-    let stop: { t: number; reason: Reason } | null = null;
-    const nA = A.syzygies.filter((z) => z.t <= t).length, nB = B.syzygies.filter((z) => z.t <= t).length;
-    for (; checked < Math.max(nA, nB) && stop === null; checked++) {
-      const z = B.syzygies[checked], twin = A.syzygies[checked], e = Math.max(err, errPrev);
-      // The letters must agree in order (crossing times may drift as errors grow; that doesn't change the word).
-      if (z === undefined || twin === undefined || checked >= nA || checked >= nB || twin.middle !== z.middle) {
-        stop = { t: Math.min(z?.t ?? Infinity, twin?.t ?? Infinity), reason: "disagree" };
-      } else if (middleGap(z.y) < MARGIN * e) stop = { t: z.t, reason: "doubtful" };
-    }
-    if (stop !== null) { tTrust = stop.t; reason = stop.reason; break; }
-    if (checked >= FIRST) { tTrust = B.syzygies[FIRST - 1]!.t; reason = "complete"; break; }
-    if (err > DIVERGE * L) { tTrust = tPrev; reason = "diverged"; break; }
-    if (B.rMin < COLLIDE * L) { tTrust = tPrev; reason = "collision"; break; }
-    if (escapedBody(b, L0) >= 0) { tTrust = t; reason = "escape"; break; }
-    if (t >= tMax) break;
-    errPrev = err; tPrev = t;
-  }
-  // Keep the tighter run's syzygies strictly before the stopping time (all FIRST if complete).
-  const kept = reason === "complete" ? B.syzygies.slice(0, FIRST) : B.syzygies.filter((z) => z.t < tTrust);
-  const word = kept.map((z) => String(z.middle + 1)).join("");
-  const result: Result = { word, tTrust: Math.round(tTrust * 1000) / 1000, reason, rMin: B.rMin };
-  if (C !== null) {
-    const cw = C.syzygies.map((z) => String(z.middle + 1)).join(""), n = Math.min(word.length, cw.length);
-    result.check = { letters: n, agree: word.slice(0, n) === cw.slice(0, n) };
-  }
-  return result;
-}
-
-const inRegion = (x: number, y: number) => x >= 0 && y >= 0 && (x + 0.5) ** 2 + y * y <= 1;
+const census = (x: number, y: number, tMax: number): Result =>
+  censusStart(x, y, { energy: ENERGY, first: FIRST, tMax, regularize: REGULARIZE, validate: VALIDATE, trust: TRUST });
 
 // --- worker -----------------------------------------------------------------------------------
 
 if (!isMainThread) {
-  const { points, tMax, energy, first, validate } = workerData as { points: [number, number, number][]; tMax: number; energy: number; first: number | null; validate: boolean };
-  ENERGY = energy; FIRST = first ?? Infinity; VALIDATE = validate;
+  const { points, tMax, energy, first, validate, regularize, trust } = workerData as { points: [number, number, number][]; tMax: number; energy: number; first: number | null; validate: boolean; regularize: boolean; trust: "position" | "gap" };
+  ENERGY = energy; FIRST = first ?? Infinity; VALIDATE = validate; REGULARIZE = regularize; TRUST = trust;
   const out: [number, Result][] = [];
   for (const [index, x, y] of points) {
     out.push([index, census(x, y, tMax)]);
@@ -193,7 +74,9 @@ if (!isMainThread) {
 
 interface CensusData {
   spacing: number; cols: number; rows: number; tMax: number; seconds: number;
-  settings: { TOL_A: number; TOL_B: number; CHECK_DT: number; DIVERGE: number; MARGIN: number; COLLIDE: number; ENERGY: number; FIRST?: number | null; EXCLUDE?: number };
+  /** Grid origin: start (row r, column c) is (x0 + c·spacing, y0 + r·spacing). Absent: (0, 0). */
+  x0?: number; y0?: number;
+  settings: { TOL_A: number; TOL_B: number; CHECK_DT: number; DIVERGE: number; MARGIN: number; COLLIDE: number; ENERGY: number; FIRST?: number | null; EXCLUDE?: number; REGULARIZE?: boolean; TRUST?: string };
   /** Row-major, row 0 = y = 0; null outside the region. */
   results: (Result | null)[];
 }
@@ -202,10 +85,11 @@ const OUT = new URL("../output/", import.meta.url);
 let NAME = "syzygy-census";
 
 async function compute(spacing: number, tMax: number): Promise<CensusData> {
-  const cols = Math.floor(0.5 / spacing) + 1, rows = Math.floor((Math.sqrt(3) / 2) / spacing) + 1;
+  const [x0, y0, x1, y1] = WINDOW ?? [0, 0, 0.5, Math.sqrt(3) / 2];
+  const cols = Math.floor((x1 - x0) / spacing + 1e-9) + 1, rows = Math.floor((y1 - y0) / spacing + 1e-9) + 1;
   const points: [number, number, number][] = [];
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-    const x = c * spacing, y = r * spacing;
+    const x = x0 + c * spacing, y = y0 + r * spacing;
     // y = 0 starts collinear: skip. Also the excluded disk around (1/2, 0).
     if (inRegion(x, y) && y > 0 && Math.hypot(x - 0.5, y) >= EXCLUDE) points.push([r * cols + c, x, y]);
   }
@@ -216,7 +100,7 @@ async function compute(spacing: number, tMax: number): Promise<CensusData> {
   let done = 0, lastReport = start;
   const chunks = Array.from({ length: workers }, (_, w) => points.filter((_, k) => k % workers === w));
   await Promise.all(chunks.map((chunk) => new Promise<void>((resolve, reject) => {
-    const worker = new Worker(new URL(import.meta.url), { workerData: { points: chunk, tMax, energy: ENERGY, first: Number.isFinite(FIRST) ? FIRST : null, validate: VALIDATE } });
+    const worker = new Worker(new URL(import.meta.url), { workerData: { points: chunk, tMax, energy: ENERGY, first: Number.isFinite(FIRST) ? FIRST : null, validate: VALIDATE, regularize: REGULARIZE, trust: TRUST } });
     worker.on("message", (m: { progress: number; results?: [number, Result][] }) => {
       done += m.progress;
       const now = performance.now();
@@ -227,7 +111,7 @@ async function compute(spacing: number, tMax: number): Promise<CensusData> {
   })));
   const seconds = (performance.now() - start) / 1000;
   console.log(`done in ${seconds.toFixed(1)} s`);
-  return { spacing, cols, rows, tMax, seconds, settings: { TOL_A, TOL_B, CHECK_DT, DIVERGE, MARGIN, COLLIDE, ENERGY, FIRST: Number.isFinite(FIRST) ? FIRST : null, EXCLUDE }, results };
+  return { spacing, cols, rows, x0, y0, tMax, seconds, settings: { TOL_A, TOL_B, CHECK_DT, DIVERGE, MARGIN, COLLIDE, ENERGY, FIRST: Number.isFinite(FIRST) ? FIRST : null, EXCLUDE, REGULARIZE, TRUST }, results };
 }
 
 // --- rendering --------------------------------------------------------------------------------
@@ -243,7 +127,7 @@ const OUTSIDE = "#ffffff";
 const rgb = (h: string) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
 
 function render(data: CensusData): void {
-  const { cols, rows, results, spacing } = data;
+  const { cols, rows, results, spacing } = data, x0 = data.x0 ?? 0, y0 = data.y0 ?? 0;
   const inside = results.filter((r): r is Result => r !== null);
   const maxCount = Math.max(1, ...inside.map((r) => r.word.length));
   const countColor = (n: number) => {
@@ -318,19 +202,19 @@ function render(data: CensusData): void {
   #readout { font: 13px/1.5 ui-monospace, monospace; margin-top: 14px; white-space: pre-wrap; word-break: break-all; max-width: 60em; min-height: 6em; }
 </style>
 <h1>Syzygy census: free fall, equal masses</h1>
-<p>Bodies at rest at (−½, 0), (½, 0), (x, y), scaled to energy E = ${data.settings.ENERGY ?? "(unscaled)"}; each pixel is one start (x, y), spacing ${spacing}, t ≤ ${data.tMax}${data.settings.EXCLUDE ? `; starts within ${data.settings.EXCLUDE} of (½, 0) left out (white)` : ""}${data.settings.FIRST ? `; each run stops once ${data.settings.FIRST} syzygies are trusted` : ""}. The word is the sequence of middle bodies at syzygies, kept only while two integrations (tolerances ${TOL_A}, ${TOL_B}) agree to ${DIVERGE} relative, agree on the word, and each middle body is decided by more than ${MARGIN}× the error estimate; runs also stop at near-collisions (closest approach &lt; ${COLLIDE} × size) and escapes. Hover for the word.</p>
+<p>Bodies at rest at (−½, 0), (½, 0), (x, y), scaled to energy E = ${data.settings.ENERGY ?? "(unscaled)"}; each pixel is one start (x, y), spacing ${spacing}, t ≤ ${data.tMax}${data.settings.EXCLUDE ? `; starts within ${data.settings.EXCLUDE} of (½, 0) left out (white)` : ""}${data.settings.FIRST ? `; each run stops once ${data.settings.FIRST} syzygies are trusted` : ""}. The word is the sequence of middle bodies at syzygies, kept only while two integrations (tolerances ${TOL_A}, ${TOL_B}) agree to ${DIVERGE} relative, agree on the word, and each middle body is decided by more than ${MARGIN}× the error estimate; ${data.settings.REGULARIZE ? "integrated with Levi-Civita regularization of close pairs (no collision rule); runs also stop at escapes" : `runs also stop at near-collisions (closest approach &lt; ${COLLIDE} × size) and escapes`}. Hover for the word.</p>
 <div class="maps">
   <figure><img id="m1" src="${NAME}-count.png" width="${W}" height="${H}"><figcaption>Trusted syzygies (log scale): ${legendCount}</figcaption></figure>
   <figure><img id="m2" src="${NAME}-reason.png" width="${W}" height="${H}"><figcaption>Why the trusted part ends:</figcaption><ul>${legendReason}</ul></figure>
 </div>
 <div id="readout">Hover over a map.</div>
 <script>
-const D = ${JSON.stringify({ cols, rows, spacing, SCALE, reasons: REASONS })}, R = ${JSON.stringify(compact)};
+const D = ${JSON.stringify({ cols, rows, spacing, x0, y0, SCALE, reasons: REASONS })}, R = ${JSON.stringify(compact)};
 const out = document.getElementById("readout");
 for (const img of [document.getElementById("m1"), document.getElementById("m2")]) img.addEventListener("mousemove", (e) => {
   const b = img.getBoundingClientRect(), c = Math.floor((e.clientX - b.left) / D.SCALE), row = D.rows - 1 - Math.floor((e.clientY - b.top) / D.SCALE);
   const r = R[row * D.cols + c];
-  const x = (c * D.spacing).toFixed(3), y = (row * D.spacing).toFixed(3);
+  const x = (D.x0 + c * D.spacing).toFixed(5), y = (D.y0 + row * D.spacing).toFixed(5);
   out.textContent = r ? "(x, y) = (" + x + ", " + y + ")   trusted to t = " + r[1] + "   stopped: " + D.reasons[r[2]] + "   closest approach " + r[3] + "\\n" + r[0].length + " syzygies: " + (r[0] || "(none)") : "(x, y) = (" + x + ", " + y + "): outside";
 });
 </script>`;
@@ -362,6 +246,16 @@ async function main(): Promise<void> {
   VALIDATE = args.includes("--validate");
   EXCLUDE = Number(args.find((a) => a.startsWith("--exclude="))?.slice(10) ?? 0);
   if (EXCLUDE > 0) NAME += `-excl${EXCLUDE}`;
+  REGULARIZE = args.includes("--regularize");
+  if (REGULARIZE) NAME += "-reg";
+  if (args.includes("--trust=gap")) { TRUST = "gap"; NAME += "-gap"; }
+  const win = args.find((a) => a.startsWith("--window="));
+  if (win !== undefined) {
+    const w = win.slice(9).split(",").map(Number);
+    if (w.length !== 4 || w.some((v) => !Number.isFinite(v)) || !(w[2]! > w[0]! && w[3]! > w[1]!)) throw new Error(`--window=x0,y0,x1,y1 with x0 < x1, y0 < y1; got ${win}`);
+    WINDOW = w as [number, number, number, number];
+    NAME += `-win${w.join("_")}-h${args.find((x) => !x.startsWith("--")) ?? 0.02}`; // the spacing too: one window, several resolutions
+  }
   const point = args.find((a) => a.startsWith("--point="));
   if (point !== undefined) {
     const [x, y] = point.slice(8).split(",").map(Number) as [number, number];

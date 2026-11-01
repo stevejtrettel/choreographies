@@ -20,7 +20,7 @@ import {
   Dop853, freeFallStart, initialState, NBodySystem, Rk4, TraceState, traceTo,
   type InitialConditionSet, type SampleStatus, type Stepper,
 } from "../../src/index.ts";
-import { LogChart } from "../../viz/log-chart.ts";
+import { LineChart } from "../../viz/line-chart.ts";
 import { stopMessage } from "../../viz/live-orbit.ts";
 import { OrbitView } from "../../viz/orbit-view.ts";
 import { RegionPicker } from "../../viz/region-picker.ts";
@@ -47,7 +47,7 @@ const views = { dop: new OrbitView($("dop"), theme, { trailLength: 1500 }), rk: 
 views.dop.setDotsVisible(true);
 views.rk.setDotsVisible(true);
 onThemeChange((t) => { views.dop.applyTheme(t); views.rk.applyTheme(t); });
-const chart = new LogChart($("chart"), { xLabel: "t", yLabel: "|q_RK4 − q_DOP853|", minXSpan: 50 });
+const chart = new LineChart($("chart"), { scale: "log", xLabel: "t", yLabel: "|q_RK4 − q_DOP853|", minXSpan: 50 });
 
 // --- the two runs -------------------------------------------------------------------------------
 
