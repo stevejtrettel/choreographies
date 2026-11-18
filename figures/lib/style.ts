@@ -76,3 +76,14 @@ export function shade(name: number, t: number): [number, number, number] {
 
 /** The wash under line drawings: a light version of body `name`'s color. */
 export const wash = (name: number): [number, number, number] => rgb(tint(colorOfName(name), 0.52));
+
+/**
+ * The color of body `name` at a brightness from 0 (deep) to 1 (pale), for
+ * fills in which brightness carries a number. Pale still has the hue, and deep
+ * still carries black labels.
+ */
+export function glow(name: number, brightness: number): [number, number, number] {
+  const [, a, b] = toOklab(colorOfName(name)), hue = Math.atan2(b, a);
+  const L = 0.6 + 0.35 * brightness, C = 0.135 - 0.1 * brightness;
+  return fromOklab(L, C * Math.cos(hue), C * Math.sin(hue));
+}

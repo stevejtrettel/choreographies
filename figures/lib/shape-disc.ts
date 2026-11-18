@@ -12,7 +12,7 @@ import { Census } from "./census.ts";
 import { coarsen, connectedParts, dataUrl, roomiestSpots } from "./raster.ts";
 import { colorOfName, FONT, INK, INK_SOFT, PAPER, PAPER_NAME, rgb } from "./style.ts";
 import { attrs, label } from "./svg.ts";
-import { RENAMINGS, wordMap, type Sample, type Sampler } from "./word-map.ts";
+import { RENAMINGS, wordMap, type Sample, type Sampler, type WordMapOptions } from "./word-map.ts";
 
 const shape = new ThreeBodyShape([1, 1, 1]);
 const DOT = 72 / 600; //  one dot of the 600 dpi raster, in points
@@ -73,13 +73,15 @@ export interface DiscOptions {
   readonly diameter: number;
   /** Draw borders where words first differ at letters 1 … depth. */
   readonly depth: number;
-  /** The fill for a start with this word (in the paper's body names); null: gray. */
-  fill(word: string): readonly [number, number, number] | null;
+  /** The fill for a start with this word (in the paper's body names); null: gray. See WordMapOptions.fill. */
+  readonly fill: WordMapOptions["fill"];
   /** Write each set's word of this many letters where it has room (0: no words). */
   readonly labelLetters?: number;
   readonly labelSize?: number;
   /** A white edge around the words, for when lines run behind them. */
   readonly halo?: boolean;
+  /** No border is drawn thinner than this (points). Default 0.07, a hairline. */
+  readonly thinnest?: number;
 }
 
 /** A disc of triangle shapes with its cylinder sets, as SVG. */
@@ -88,7 +90,7 @@ export function drawDisc(census: Census, options: DiscOptions): string[] {
   const dots = Math.round(diameter / DOT), out: string[] = [];
   const map = wordMap(census, {
     sampler: discSampler, width: dots, height: dots, supersample: 2, zoom: 5, depth,
-    lineRadius: (j) => discLineWidth(j) / 2 / DOT, lineInk: discLineInk,
+    lineRadius: (j) => Math.max(options.thinnest ?? 0, discLineWidth(j)) / 2 / DOT, lineInk: discLineInk,
     fill: options.fill, ink: rgb(INK), blank: BLANK,
     omit: (x, y) => Math.hypot(x - 0.5, y) < HOLE,
   });
@@ -106,7 +108,7 @@ export function drawDisc(census: Census, options: DiscOptions): string[] {
     }
     const { parts } = connectedParts(coarsen({ width: dots, height: dots, id: idOf, inside }, 2));
     const perSample = diameter / parts.width;
-    const need = 0.8 * Math.hypot(0.26 * size * letters, 0.36 * size) + 0.6; // most of the word's half-diagonal
+    const need = 0.85 * Math.hypot(0.27 * size * letters, 0.36 * size) + 0.6; // most of the word's half-diagonal
     for (const spot of roomiestSpots(parts).values()) {
       if (spot.room * perSample < need) continue;
       const text = map.wordAt(spot.x * 2, spot.y * 2).slice(0, letters);

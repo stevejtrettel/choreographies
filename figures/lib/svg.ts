@@ -45,7 +45,7 @@ export interface TextOptions {
 /**
  * Text in the paper's fonts, from a little TeX-like markup:
  *   letters are math italic, digits and punctuation upright;
- *   `_x` or `_{…}` is a subscript, `'` a prime;
+ *   `_x` or `_{…}` is a subscript, `^x` or `^{…}` a superscript, `'` a prime;
  *   `\text{…}` is upright text (words).
  * Example: label(10, 20, "m_1"), label(0, 0, "F_{12}"), label(0, 0, "\\text{period }T").
  * (x, y) is the baseline at the anchor.
@@ -53,31 +53,34 @@ export interface TextOptions {
 export function label(x: number, y: number, tex: string, options: TextOptions = {}): string {
   const size = options.size ?? FONT.label;
   const spans: string[] = [];
-  const run = (s: string, upright: boolean, sub: boolean) => {
+  // `raise`: how far above the baseline to set the run, in font sizes (subscripts negative).
+  const run = (s: string, upright: boolean, raise: number) => {
+    const small = raise !== 0;
+    const shift = small ? ` dy="${n(-raise * size)}" font-size="${n(0.72 * size)}"` : "";
+    const back = `<tspan dy="${n(raise * size)}" font-size="${n(size)}">\u200b</tspan>`; // back to the baseline
     // Split into letters (italic) and everything else (upright).
     for (const part of upright ? [s] : s.match(/[A-Za-zα-ωΑ-Ω]+|[^A-Za-zα-ωΑ-Ω]+/g) ?? []) {
       const italic = !upright && /[A-Za-zα-ωΑ-Ω]/.test(part);
-      const shift = sub ? ` dy="${n(0.22 * size)}" font-size="${n(0.72 * size)}"` : "";
       // A prime is the glyph ′ raised and shrunk, as TeX sets it.
       for (const piece of part.split(/(')/)) {
         if (piece === "") continue;
         if (piece === "'") {
           spans.push(`<tspan font-family="CM" dy="${n(-0.36 * size)}" font-size="${n(0.7 * size)}">′</tspan>`);
-          spans.push(`<tspan dy="${n(0.36 * size)}" font-size="${n(size)}">​</tspan>`);
+          spans.push(`<tspan dy="${n(0.36 * size)}" font-size="${n(size)}">\u200b</tspan>`);
         } else {
           spans.push(`<tspan font-family="${italic ? "CM Math" : "CM"}"${shift}>${escape(piece)}</tspan>`);
-          if (sub) spans.push(`<tspan dy="${n(-0.22 * size)}" font-size="${n(size)}">​</tspan>`); // back to the baseline
+          if (small) spans.push(back);
         }
       }
     }
   };
-  // Tokens: \text{…}, _{…}, _x, or a run of anything else.
-  const tokens = tex.match(/\\text\{[^}]*\}|_\{[^}]*\}|_.|[^_\\]+/g) ?? [];
+  // Tokens: \text{…}, _{…}, _x, ^{…}, ^x, or a run of anything else.
+  const tokens = tex.match(/\\text\{[^}]*\}|[_^]\{[^}]*\}|[_^].|[^_^\\]+/g) ?? [];
   for (const tok of tokens) {
-    if (tok.startsWith("\\text{")) run(tok.slice(6, -1), true, false);
-    else if (tok.startsWith("_{")) run(tok.slice(2, -1), false, true);
-    else if (tok.startsWith("_")) run(tok.slice(1), false, true);
-    else run(tok, false, false);
+    const raise = tok[0] === "_" ? -0.22 : tok[0] === "^" ? 0.38 : 0;
+    if (tok.startsWith("\\text{")) run(tok.slice(6, -1), true, 0);
+    else if (raise !== 0) run(tok[1] === "{" ? tok.slice(2, -1) : tok.slice(1), false, raise);
+    else run(tok, false, 0);
   }
   const a = attrs({
     x, y, "font-size": size, "text-anchor": options.anchor ?? "start", fill: options.fill ?? INK,

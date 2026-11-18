@@ -52,8 +52,12 @@ export interface WordMapOptions {
   lineRadius(j: number): number;
   /** Its darkness, 0 to 1. */
   lineInk(j: number): number;
-  /** The fill [r, g, b] under the lines for a start with this (renamed) word; null: blank. */
-  fill(word: string): readonly [number, number, number] | null;
+  /**
+   * The fill [r, g, b] under the lines for a start with this (renamed) word;
+   * null: blank. If the function takes the second argument, the start itself,
+   * it is asked sample by sample, so the fill can vary within a set.
+   */
+  fill(word: string, sample?: Sample): readonly [number, number, number] | null;
   readonly ink: readonly [number, number, number];
   /** The color where the census has no trusted word. */
   readonly blank: readonly [number, number, number];
@@ -79,12 +83,16 @@ export function wordMap(census: Census, options: WordMapOptions): WordMap {
   // What each sample shows, as one number: OUTSIDE, NONE (no word), or
   // 6 × (census word index) + renaming.
   const code = new Int32Array(W * H);
+  // A fill function with two parameters wants each sample's start: keep them.
+  const bySample = options.fill.length >= 2;
+  const startX = bySample ? new Float32Array(W * H) : null, startY = bySample ? new Float32Array(W * H) : null;
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const s = options.sampler((i + 0.5) / W, (j + 0.5) / H);
     let c = OUTSIDE;
     if (s !== null) {
       const index = options.omit?.(s.x, s.y) ? -1 : census.wordIndex(s.x, s.y, zoom);
       c = index < 0 ? NONE : 6 * index + s.renaming;
+      if (startX && startY) { startX[j * W + i] = s.x; startY[j * W + i] = s.y; }
     }
     code[j * W + i] = c;
   }
@@ -169,8 +177,15 @@ export function wordMap(census: Census, options: WordMapOptions): WordMap {
     for (let sy = 0; sy < ss; sy++) for (let sx = 0; sx < ss; sx++) {
       const at = (y * ss + sy) * W + x * ss + sx, c = code[at]!;
       if (c === OUTSIDE) continue;
-      let color = c === NONE ? options.blank : fills.get(c);
-      if (color === undefined) { color = options.fill(wordOf(c)) ?? options.blank; fills.set(c, color); }
+      let color: readonly [number, number, number] | undefined;
+      if (c === NONE) color = options.blank;
+      else if (startX && startY) {
+        // (A healed sample has a neighbor's word, so the renaming is the word's, c % 6.)
+        color = options.fill(wordOf(c), { x: startX[at]!, y: startY[at]!, renaming: c % 6 }) ?? options.blank;
+      } else {
+        color = fills.get(c);
+        if (color === undefined) { color = options.fill(wordOf(c)) ?? options.blank; fills.set(c, color); }
+      }
       const m = ink[at]!;
       r += color[0] * (1 - m) + options.ink[0] * m; g += color[1] * (1 - m) + options.ink[1] * m; b += color[2] * (1 - m) + options.ink[2] * m;
       covered++;
