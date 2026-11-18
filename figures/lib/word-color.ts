@@ -7,22 +7,19 @@ import type { Sample } from "./word-map.ts";
 type RGB = readonly [number, number, number];
 
 /**
- * - "syzygy": the k-th syzygy itself, as a point of the equator of the shape
- *             sphere. The hue is the body in the middle (the word's k-th
- *             letter), and the brightness where it is between the other two:
- *             pale at the midpoint (the Euler configuration), deep when it is
- *             close to one of them (a near-collision). See syzygyFill.
- * - "pair":   the last two letters, flat: the hue is the body in the middle at
- *             syzygy k, and it is pale or deep by which of the other two
- *             bodies was in the middle at syzygy k − 1 (pale: the next body in
- *             the cyclic order 1 → 2 → 3 → 1; deep: the previous one; in
- *             between: the same body twice). Six colors, one per ordered pair.
+ * - "checker": the hue is the body in the middle at syzygy k (the word's k-th
+ *             letter), in a pale or a deep shade that changes across every
+ *             border, like the squares of a checkerboard. See `parity`.
+ * - "syzygy": the same hue, with a brightness that varies within a set: where
+ *             the middle body is between the other two at syzygy k, pale at
+ *             the midpoint (the Euler configuration), deep when it is close to
+ *             one of them (a near-collision). See syzygyFill.
  * - "last":   the hue alone: the body in the middle at syzygy k.
  * - "family": the hue is the first letter, for all k, so a set keeps the hue
  *             of the set it came from; the shade tells the sets of one hue apart.
  * - "none":   white.
  */
-export type Coloring = "syzygy" | "pair" | "last" | "family" | "none";
+export type Coloring = "checker" | "syzygy" | "last" | "family" | "none";
 
 /**
  * Where a word sits among the words that begin with its first letter, from 0
@@ -65,16 +62,36 @@ export function syzygyFill(map: SyzygyMap, k: number): (word: string, sample?: S
   };
 }
 
+/**
+ * The parity (0 or 1) of the first k letters of a word: whether the number of
+ * pairs of letters that are out of order is even or odd. "Out of order" is
+ * meant cyclically, 1 → 2 → 3 → 1: a pair of letters a … b (a earlier in the
+ * word) is out of order when b comes just before a in that cycle (so 1 … 3,
+ * 2 … 1 and 3 … 2).
+ *
+ * Why this colors the map like a checkerboard: crossing a border between two
+ * cylinder sets swaps two neighboring letters of the word (the border is a
+ * binary collision; see figures/README.md). The swap reverses that one pair,
+ * and of two different letters exactly one order is "out of order", so the
+ * count changes by one. Counting cyclically makes the coloring keep the
+ * picture's threefold symmetry: renaming the bodies 1 → 2 → 3 → 1 changes no
+ * pair's status.
+ */
+export function parity(word: string, k: number): 0 | 1 {
+  let count = 0;
+  for (let i = 0; i < k; i++) for (let j = i + 1; j < k; j++) {
+    if ((Number(word[i]) - Number(word[j]) + 3) % 3 === 1) count++; // the later letter is the one before the earlier
+  }
+  return (count % 2) as 0 | 1;
+}
+
 /** The fill of a word's k-cylinder set under a flat coloring; null (gray) if the word is shorter than k. */
 export function wordFill(coloring: Exclude<Coloring, "syzygy">, k: number): (word: string) => RGB | null {
   if (coloring === "none") return () => [255, 255, 255];
   if (coloring === "last") return (word) => (word.length < k ? null : wash(Number(word[k - 1])));
-  if (coloring === "pair") return (word) => {
+  if (coloring === "checker") return (word) => {
     if (word.length < k) return null;
-    const name = Number(word[k - 1]);
-    if (k === 1) return glow(name, 0.55);
-    const step = (name - Number(word[k - 2]) + 3) % 3; // 1: the previous letter is the body before this one in 1 → 2 → 3 → 1
-    return glow(name, step === 1 ? 0.85 : step === 2 ? 0.3 : 0.55);
+    return glow(Number(word[k - 1]), parity(word, k) === 0 ? 0.86 : 0.46);
   };
   return (word) => (word.length < k ? null : shade(Number(word[0]), k === 1 ? 0.5 : 0.12 + 0.76 * address(word, k)));
 }

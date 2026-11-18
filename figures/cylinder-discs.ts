@@ -2,15 +2,14 @@
 // one disc for each k, with their words written in (the pictures of the
 // paper's §6, continued).
 //
-//   node figures/cylinder-discs.ts [syzygy | pair | last | family | none] [--k=1,2,3,4] [--columns=2]
+//   node figures/cylinder-discs.ts [checker | syzygy | last | family | none] [--k=1,2,3,4] [--columns=2]
 //
 // The coloring (see lib/word-color.ts):
-//   syzygy   the k-th syzygy's shape: the hue is the body in the middle, and
-//            the fill is pale where that body is midway between the other two,
-//            deep where it is close to one of them, on a logarithmic scale
-//            (default; needs data/syzygy-map/)
-//   pair     flat: the hue is the body in the middle at syzygy k, pale or deep
-//            by which body was in the middle at syzygy k − 1
+//   checker  the hue is the body in the middle at syzygy k, in a pale or a deep
+//            shade that changes across every border, so neighboring sets always
+//            look different (default)
+//   syzygy   the same hue, with a brightness that varies within a set: where the
+//            middle body is between the other two (needs data/syzygy-map/)
 //   last     the hue alone
 //   family   the hue of the first letter throughout, shaded by the later ones
 //   none     lines and words only
@@ -25,7 +24,7 @@ import { RATIO_DEEP, syzygyFill, wordFill, type Coloring } from "./lib/word-colo
 
 const args = process.argv.slice(2);
 const option = (name: string, fallback: string): string => args.find((s) => s.startsWith(`--${name}=`))?.split("=")[1] ?? fallback;
-const COLORING: Coloring = (["pair", "last", "family", "none"] as const).find((c) => args.includes(c)) ?? "syzygy";
+const COLORING: Coloring = (["syzygy", "last", "family", "none"] as const).find((c) => args.includes(c)) ?? "checker";
 const KS = option("k", "1,2,3,4").split(",").map(Number);
 const COLUMNS = Number(option("columns", "2"));
 

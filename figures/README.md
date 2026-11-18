@@ -14,7 +14,7 @@ node figures/brake-orbit.ts          # one of them
 | `brake-orbit.ts` | A periodic brake orbit in the plane, between its two brake triangles, and as a curve on the shape sphere (paper Fig. 1) | `["F1 (1, 1, 1)" [longitude latitude]]`: any orbit of `data/ics/li-liao-2018-free-fall.json`, and where the sphere is seen from |
 | `brake-gallery.ts` | The 30 equal-mass periodic brake orbits of Li & Liao (2018), half a period each | `[columns]` |
 | `cylinder-map.ts` | The cylinder sets of the Anosova domain as one map, with two windows enlarged (paper Figs. 5, 6, 8) | `ink` or `color`, `--depth=14`, `--fill=8` |
-| `cylinder-discs.ts` | The cylinder sets of the first k syzygies on the disc of triangle shapes, one disc for each k, with their words written in up to k = 5 (the pictures of the paper's §6, continued). Written as `cylinder-discs-<first k>-<last k>-<coloring>` | the coloring (see `lib/word-color.ts`): `syzygy` (hue: the middle body at syzygy k; brightness: where it is between the other two), `pair` (flat: the last two letters), `last`, `family` or `none`; `--k=1,2,3,4`; `--columns=2` |
+| `cylinder-discs.ts` | The cylinder sets of the first k syzygies on the disc of triangle shapes, one disc for each k, with their words written in up to k = 5 (the pictures of the paper's §6, continued). Written as `cylinder-discs-<first k>-<last k>-<coloring>` | the coloring (see `lib/word-color.ts`): `checker` (default: the hue is the middle body at syzygy k, in a pale or deep shade that changes across every border), `syzygy` (the hue, with a brightness that varies: where the middle body is between the other two), `last` (the hue alone), `family` or `none`; `--k=1,2,3,4`; `--columns=2` |
 | `cylinder-disc.ts` | The same on the whole disc of triangle shapes: first letter, first two, and every border to a depth (the pictures of the paper's §6) | `ink` or `color`, `--depth=12`, `--fill=6` |
 
 ## In LaTeX
@@ -44,7 +44,16 @@ with 7–8.5 pt labels in Computer Modern. Include them unscaled:
   where the words of neighboring starts differ, heavier the earlier the letter
   at which they first differ. Gray: starts with no trusted word (the disc the
   census left out around the binary collision B, and thin strips beside it).
-- **The brightness of `cylinder-discs`** comes from `data/syzygy-map/`, which
+- **Borders are binary collisions, and crossing one swaps two neighboring
+  letters** of the word (…13… becomes …31…): the two bodies pass each other on
+  the other side. This is an observation from the census (about 82% of border
+  samples to depth 14 are clean swaps; most of the rest look like several
+  borders closer together than the sampling). The `checker` coloring rests on
+  it: a swap changes the parity of the word, so a shade chosen by parity
+  changes across every border (`parity` in `lib/word-color.ts`). Measured in
+  the Anosova domain for k = 1 … 8, at most 3% of border samples have the same
+  color on both sides, against a third with the hue alone.
+- **The `syzygy` coloring** of `cylinder-discs` reads `data/syzygy-map/`, which
   `node figures/compute-syzygy-map.ts` writes (see the README there).
 - **The PDF** is printed by Chromium through Playwright (`lib/render.ts`),
   which is not a dependency of the repository. Without it the scripts write
