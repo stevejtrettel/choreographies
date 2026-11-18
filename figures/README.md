@@ -14,6 +14,7 @@ node figures/brake-orbit.ts          # one of them
 | `brake-orbit.ts` | A periodic brake orbit in the plane, between its two brake triangles, and as a curve on the shape sphere (paper Fig. 1) | `["F1 (1, 1, 1)" [longitude latitude]]`: any orbit of `data/ics/li-liao-2018-free-fall.json`, and where the sphere is seen from |
 | `brake-gallery.ts` | The 30 equal-mass periodic brake orbits of Li & Liao (2018), half a period each | `[columns]` |
 | `cylinder-map.ts` | The cylinder sets of the Anosova domain as one map, with two windows enlarged (paper Figs. 5, 6, 8) | `ink` or `color`, `--depth=14`, `--fill=8` |
+| `cylinder-discs.ts` | The cylinder sets of the first 1, 2, 3, 4 syzygies on the disc of triangle shapes, one disc each, with their words written in (the pictures of the paper's §6, continued) | `last` or `family` or `none` (the coloring, see `lib/word-color.ts`), `--k=1,2,3,4`, `--columns=2` |
 | `cylinder-disc.ts` | The same on the whole disc of triangle shapes: first letter, first two, and every border to a depth (the pictures of the paper's §6) | `ink` or `color`, `--depth=12`, `--fill=6` |
 
 ## In LaTeX

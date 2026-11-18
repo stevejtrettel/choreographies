@@ -9,7 +9,7 @@
     "dev": "vite",
     "build": "vite build",
     "slop": "vite --mode slop",
-    "figures": "node figures/brake-orbit.ts && node figures/brake-gallery.ts && node figures/cylinder-map.ts color && node figures/cylinder-map.ts ink && node figures/cylinder-disc.ts color && node figures/cylinder-disc.ts ink"
+    "figures": "node figures/brake-orbit.ts && node figures/brake-gallery.ts && node figures/cylinder-map.ts color && node figures/cylinder-map.ts ink && node figures/cylinder-disc.ts color && node figures/cylinder-disc.ts ink && node figures/cylinder-discs.ts last && node figures/cylinder-discs.ts family"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
