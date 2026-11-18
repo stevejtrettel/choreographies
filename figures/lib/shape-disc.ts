@@ -32,6 +32,14 @@ const toDisc = (s: readonly number[]): [number, number] => [
 ];
 
 /**
+ * A shape s of the code (src/coords/shape.ts) as a point of the shape sphere
+ * as the paper draws it: the sphere whose view from above the north pole is
+ * the disc here. Draw spheres through this, and a sphere seen from outside
+ * agrees with the discs and with the Anosova plane (E1, then B13 to its right).
+ */
+export const paperSphere = (s: readonly number[]): [number, number, number] => [...toDisc(s), s[2]!];
+
+/**
  * Fold a triangle onto the Anosova domain. There the longest side joins the
  * two bodies on the axis, and the third body is nearer the right-hand one. So:
  * find the longest side; its end farther from the third body goes to (−1/2, 0)

@@ -14,13 +14,14 @@
 import { ThreeBodyShape } from "../src/index.ts";
 import { bodyPathData, extent, integrate, loadSet, positions, polygonPoints } from "./lib/orbit.ts";
 import { done, writeFigure } from "./lib/render.ts";
+import { paperSphere } from "./lib/shape-disc.ts";
 import { sphereView, type Vec3 } from "./lib/sphere.ts";
 import { bodyColor, FAINT, FONT, INK, INK_SOFT, PAPER, PAPER_NAME, RULE, STROKE, TEXT_WIDTH } from "./lib/style.ts";
 import { attrs, fitFrame, label, svgDocument } from "./lib/svg.ts";
 
 const name = process.argv[2] ?? "F1 (1, 1, 1)";
 /** Viewing directions of the shape sphere [longitude, latitude], chosen by eye. */
-const VIEWS: Record<string, [number, number]> = { "F1 (1, 1, 1)": [345, 32] };
+const VIEWS: Record<string, [number, number]> = { "F1 (1, 1, 1)": [45, 32] };
 const set = loadSet("li-liao-2018-free-fall.json");
 const ic = set.orbits.find((o) => o.name === name);
 if (!ic) throw new Error(`no orbit named ${name} in ${set.id}`);
@@ -66,8 +67,14 @@ const out: string[] = [];
 // ---------------------------------------------------------------- the shape sphere
 {
   const shape = new ThreeBodyShape(orbit.masses);
-  const special = shape.specialPoints();
-  const s: Vec3[] = orbit.samples.map((sample) => { const v: [number, number, number] = [0, 0, 0]; shape.shape(sample.y, v); return v; });
+  // Everything on the sphere goes through paperSphere: the sphere as the paper draws it (lib/shape-disc.ts).
+  const raw = shape.specialPoints();
+  const special = {
+    collisions: raw.collisions.map((c) => ({ ...c, s: paperSphere(c.s) as Vec3 })),
+    euler: raw.euler.map((e) => ({ ...e, s: paperSphere(e.s) as Vec3 })),
+    lagrange: raw.lagrange.map((l) => ({ ...l, s: paperSphere(l.s) as Vec3 })),
+  };
+  const s: Vec3[] = orbit.samples.map((sample) => { const v: [number, number, number] = [0, 0, 0]; shape.shape(sample.y, v); return paperSphere(v); });
 
   // Where the sphere is seen from: chosen by eye for the orbits in VIEWS; otherwise
   // the longitude that puts the most of the curve on the near side.

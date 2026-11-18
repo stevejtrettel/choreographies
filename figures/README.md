@@ -11,9 +11,11 @@ node figures/brake-orbit.ts          # one of them
 
 | Script | Figure | Options |
 |---|---|---|
+| `shape-space.ts` | The space of triangles twice: the Anosova plane with its six tiles and the Anosova domain shaded, and the shape sphere with the same tile (paper Figs. 2, 7) | |
 | `brake-orbit.ts` | A periodic brake orbit in the plane, between its two brake triangles, and as a curve on the shape sphere (paper Fig. 1) | `["F1 (1, 1, 1)" [longitude latitude]]`: any orbit of `data/ics/li-liao-2018-free-fall.json`, and where the sphere is seen from |
 | `brake-gallery.ts` | The 30 equal-mass periodic brake orbits of Li & Liao (2018), half a period each | `[columns]` |
 | `cylinder-map.ts` | The cylinder sets of the Anosova domain as one map, with two windows enlarged (paper Figs. 5, 6, 8) | `ink` or `color`, `--depth=14`, `--fill=8` |
+| `collision-swap.ts` | Why borders are binary collisions: two triangles on either side of an isosceles one, dropped; bodies 1 and 3 swing past each other opposite ways round, giving 13… and 31…; the same on the shape sphere near B13 | `--angle=45`, `--offset=0.18`: where the two starts are |
 | `cylinder-discs.ts` | The cylinder sets of the first k syzygies on the disc of triangle shapes, one disc for each k, with their words written in up to k = 5 (the pictures of the paper's §6, continued). Written as `cylinder-discs-<first k>-<last k>-<coloring>` | the coloring (see `lib/word-color.ts`): `checker` (default: the hue is the middle body at syzygy k, in a pale or deep shade that changes across every border), `syzygy` (the hue, with a brightness that varies: where the middle body is between the other two), `last` (the hue alone), `family` or `none`; `--k=1,2,3,4`; `--columns=2` |
 | `cylinder-disc.ts` | The same on the whole disc of triangle shapes: first letter, first two, and every border to a depth (the pictures of the paper's §6) | `ink` or `color`, `--depth=12`, `--fill=6` |
 
@@ -34,6 +36,10 @@ with 7–8.5 pt labels in Computer Modern. Include them unscaled:
   `PAPER_NAME` in `lib/style.ts` is the one place that says which name each
   body gets in the figures. Colors go with the paper's names: body 1 blue,
   2 orange, 3 green, as on the website.
+- **Spheres are drawn as the paper's discs see them.** The code's shape vector
+  goes through `paperSphere` (`lib/shape-disc.ts`) before it is drawn, so a
+  sphere seen from the side, a disc (the sphere from above) and the Anosova
+  plane all agree: E1, then B13 to its right.
 - **Orbits are Bézier curves, not polylines.** A solution comes with its
   velocity, and two points with their velocities determine a cubic
   (`bodyPath` in `lib/orbit.ts`), so a path is a few dozen smooth pieces.

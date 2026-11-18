@@ -33,8 +33,10 @@ export function loadSet(file: string): InitialConditionSet {
  * Integrate an entry of data/ics/ from its initial condition for `duration`
  * (default: its period). For a periodic brake orbit pass half the period: the
  * second half retraces the first, so the first is the whole picture.
+ * Samples are at most `ds` apart in position: make it smaller than the
+ * smallest feature to be drawn (a close encounter that will be enlarged).
  */
-export function integrate(set: InitialConditionSet, ic: InitialCondition, duration?: number, tol = 1e-13): DrawnOrbit {
+export function integrate(set: InitialConditionSet, ic: InitialCondition, duration?: number, tol = 1e-13, ds = 0.001): DrawnOrbit {
   const { masses, y0 } = initialState(set, ic);
   const T = duration ?? runLength(ic).period;
   if (T === undefined) throw new RangeError(`${ic.name}: no period, give a duration`);
@@ -56,7 +58,7 @@ export function integrate(set: InitialConditionSet, ic: InitialCondition, durati
   const trace = new TraceState(system.dimension);
   trace.begin(0, y0);
   const status = traceTo(stepper, T, trace, (t, y) => { samples.push({ t, y: Float64Array.from(y) }); }, {
-    ds: 0.001, dtMax: T / 300, positions: 2 * N,
+    ds, dtMax: T / 300, positions: 2 * N,
     onStep: (s) => {
       if (detector) syzygies.push(...detector.scan(s));
       topSpeed = Math.max(topSpeed, speed(s.y));
@@ -147,3 +149,9 @@ export const positions = (s: Sample): [number, number][] =>
 /** A polygon's SVG points attribute in the page coordinates of `frame`. */
 export const polygonPoints = (pts: readonly (readonly [number, number])[], frame: Frame): string =>
   pts.map(([x, y]) => frame.p(x, y)).join(" ");
+
+/** The free-fall start with the bodies at rest at (−1/2, 0), (1/2, 0), (x, y), as an entry to integrate. */
+export function freeFall(x: number, y: number): { set: InitialConditionSet; ic: InitialCondition } {
+  const ic: InitialCondition = { name: `free fall from (${x}, ${y})`, kind: "free-fall", x, y };
+  return { set: { id: "free-fall", title: "", source: "", masses: [1, 1, 1], orbits: [ic] }, ic };
+}
