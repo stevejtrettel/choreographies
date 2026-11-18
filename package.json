@@ -8,11 +8,13 @@
     "test": "node --test test/*.test.ts",
     "dev": "vite",
     "build": "vite build",
-    "slop": "vite --mode slop"
+    "slop": "vite --mode slop",
+    "figures": "node figures/brake-orbit.ts && node figures/brake-gallery.ts && node figures/cylinder-map.ts color && node figures/cylinder-map.ts ink && node figures/cylinder-disc.ts color && node figures/cylinder-disc.ts ink"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
     "@types/three": "^0.187.0",
+    "katex": "^0.19.1",
     "typescript": "^7.0.2",
     "vite": "^8.3.5"
   },

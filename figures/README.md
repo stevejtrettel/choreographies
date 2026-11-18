@@ -1,0 +1,48 @@
+# Figures for the paper
+
+Each script here writes one figure of *Surveying three-body brake orbits* to
+`figures/out/`, as a vector `.pdf` for LaTeX and a `.png` preview (and an
+`.svg`, not committed).
+
+```bash
+npm run figures                      # all of them
+node figures/brake-orbit.ts          # one of them
+```
+
+| Script | Figure | Options |
+|---|---|---|
+| `brake-orbit.ts` | A periodic brake orbit in the plane, between its two brake triangles, and as a curve on the shape sphere (paper Fig. 1) | `["F1 (1, 1, 1)" [longitude latitude]]`: any orbit of `data/ics/li-liao-2018-free-fall.json`, and where the sphere is seen from |
+| `brake-gallery.ts` | The 30 equal-mass periodic brake orbits of Li & Liao (2018), half a period each | `[columns]` |
+| `cylinder-map.ts` | The cylinder sets of the Anosova domain as one map, with two windows enlarged (paper Figs. 5, 6, 8) | `ink` or `color`, `--depth=14`, `--fill=8` |
+| `cylinder-disc.ts` | The same on the whole disc of triangle shapes: first letter, first two, and every border to a depth (the pictures of the paper's §6) | `ink` or `color`, `--depth=12`, `--fill=6` |
+
+## In LaTeX
+
+Figures are drawn at their final size: 360 pt wide, the text width of amsart,
+with 7–8.5 pt labels in Computer Modern. Include them unscaled:
+
+```latex
+\includegraphics{figures/out/cylinder-map-color.pdf}
+```
+
+## How they are made
+
+- **Sizes are in points**, and all of the look (colors, stroke widths, font
+  sizes) is in `lib/style.ts`.
+- **Body names.** The code calls the free body 3; the paper calls it 1.
+  `PAPER_NAME` in `lib/style.ts` is the one place that says which name each
+  body gets in the figures. Colors go with the paper's names: body 1 blue,
+  2 orange, 3 green, as on the website.
+- **Orbits are Bézier curves, not polylines.** A solution comes with its
+  velocity, and two points with their velocities determine a cubic
+  (`bodyPath` in `lib/orbit.ts`), so a path is a few dozen smooth pieces.
+  Orbits are integrated with Levi-Civita regularization of close pairs: these
+  orbits have close approaches (F1 comes within 4e-4 of a collision).
+- **Cylinder maps are rasters** (600 dpi) inside vector frames and labels,
+  drawn from the census in `data/census/` by `lib/word-map.ts`. A line is drawn
+  where the words of neighboring starts differ, heavier the earlier the letter
+  at which they first differ. Gray: starts with no trusted word (the disc the
+  census left out around the binary collision B, and thin strips beside it).
+- **The PDF** is printed by Chromium through Playwright (`lib/render.ts`),
+  which is not a dependency of the repository. Without it the scripts write
+  the `.svg` only. The fonts come from the `katex` package.
