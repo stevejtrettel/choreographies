@@ -21,6 +21,9 @@
 | [deep-syzygy-census.md](plans/deep-syzygy-census.md) | Plan for a 40-letter syzygy census at fine resolution: two-formulation trust protocol, staged sampling, resumable batches, zoomable viewer | refinement built (`slop/refine-census.ts`); trust protocol v2 not yet |
 | [syzygy-trust.md](plans/syzygy-trust.md) | When a syzygy letter can be trusted: replacing the position-error rule by the error of the deciding gap at matching syzygies (fixes the near-collision bands); a near-miss rule for whether a syzygy happens at all | gap rule implemented (`--trust=gap`), tested; near-miss rule proposed |
 | [census-viewer.md](plans/census-viewer.md) | A deep-zoom map of all census data: map tiles whose pixels are word codes, coloured in the page by any number of letters. The viewer (slop/census-viewer) and the click-to-integrate page (examples/syzygy-orbits) share viz/census-map.ts | built |
+| [escape-census.md](plans/escape-census.md) | Escape census: a certificate that a body escapes for good (forward-invariant region, with margins), trusted by two formulations; what limits how long a run can be trusted, and the integrator setup for long ejections | proposal |
+| [escape-maps.md](plans/escape-maps.md) | Escape maps for several mass ratios on the shape-sphere hemisphere: double screening, double-double for grey starts, validation, and the overnight budget | stopped 2026-11-18; data kept |
+| [escape-wedge.md](plans/escape-wedge.md) | Equal-mass escape map of one fundamental domain at 1024: grid, exit rules, validation, benchmark of integrators, gated steps | draft for review |
 | [two-formulation-trust.md](plans/two-formulation-trust.md) | How far a live orbit's word can be trusted: compare switching Levi-Civita and Lemaître at 1e-13 letter by letter with the census rules (the 1e-10/1e-13 check stops at the cheap run's horizon, 40–60 letters); a reusable TrustedWord in src/ and a worker for the orbit page | proposal |
 
 ## Decisions
