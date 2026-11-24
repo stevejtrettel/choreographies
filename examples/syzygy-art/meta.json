@@ -1,0 +1,5 @@
+{
+  "title": "Syzygy curves",
+  "description": "The curves that divide free-fall starts by their syzygy words, drawn as vector strokes over the whole plane: with n letters, the curves where words split by letter n, the early splits thick and the later ones thin, over the colors or on plain paper. Zoom anywhere; export the view as SVG. Loads data/art/ and data/census/.",
+  "order": 7
+}
