@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Escape-Time Relief</title>
+<meta name="description" content="Equal-mass three-body free fall: which body escapes, and how fast, from every starting triangle.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  /* Full-bleed 3D canvas; a compact instrument panel top-left, the key bottom-left, a hover readout by the pointer. */
+  :root {
+    --bg: #101214; --panel: rgba(22, 25, 28, 0.88); --line: #2c3136; --fg: #e8e6e1; --muted: #9a9890; --accent: #c9c7c1;
+    --b1: #2a78d6; --b2: #eb6834; --b3: #1baf7a;
+    --sans: "IBM Plex Sans", system-ui, sans-serif; --mono: "IBM Plex Mono", ui-monospace, monospace;
+    color-scheme: dark;
+  }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--fg); font: 14px var(--sans); overflow: hidden; }
+  #view { position: fixed; inset: 0; }
+  #view canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  .panel {
+    position: fixed; z-index: 2; background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+    backdrop-filter: blur(6px); padding: 12px 14px; display: grid; gap: 10px; max-width: min(310px, calc(100vw - 32px)); box-sizing: border-box;
+  }
+  #controls { top: calc(env(safe-area-inset-top, 0px) + 16px); left: max(16px, env(safe-area-inset-left, 0px)); }
+  #key { bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); left: max(16px, env(safe-area-inset-left, 0px)); }
+  h1 { font-size: 15px; font-weight: 600; margin: 0; letter-spacing: 0.01em; }
+  .sub { font-size: 12px; color: var(--muted); margin: 0; line-height: 1.45; }
+  .body { display: grid; gap: 10px; }
+  .row { display: grid; grid-template-columns: 78px 1fr; align-items: center; gap: 8px; font-size: 12px; }
+  .row > span:first-child { color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-size: 10.5px; }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+  .seg button { flex: 1; background: transparent; color: var(--muted); border: 0; padding: 4px 0; font: 500 12px var(--mono); cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--line); color: var(--fg); }
+  .seg button:disabled { opacity: 0.35; cursor: not-allowed; }
+  .seg button:focus-visible, input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  label.check { display: flex; gap: 6px; align-items: center; font-size: 12px; cursor: pointer; }
+  .bodies { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; }
+  .bodies span { display: inline-flex; align-items: center; gap: 5px; }
+  .sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  .scale { display: grid; gap: 6px; }
+  .cap { font-size: 12px; color: var(--fg); }
+  .sect { color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-size: 10.5px; }
+  .note { font: 10.5px var(--mono); color: var(--muted); }
+  #hist { display: block; width: 100%; height: 58px; overflow: visible; }
+  #hist rect { fill: var(--muted); }
+  #hist .axis { stroke: var(--line); stroke-width: 1; }
+  #hist text { fill: var(--muted); font: 11px var(--mono); }
+  #ramp { display: block; width: 100%; height: 58px; overflow: visible; }
+  #ramp .fill { fill: var(--accent); opacity: 0.85; }
+  #ramp .tick { stroke: var(--muted); stroke-width: 1; }
+  #ramp text { fill: var(--muted); font: 11px var(--mono); }
+  #ramp text.end { fill: var(--fg); }
+  .stamp { font: 10.5px var(--mono); color: var(--muted); }
+  .head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .toggle { flex: none; background: transparent; border: 1px solid var(--line); color: var(--fg); border-radius: 4px; font: 11px var(--sans); padding: 2px 8px; cursor: pointer; }
+  .toggle:hover { border-color: var(--muted); }
+  .panel[data-collapsed="true"] .body { display: none; }
+  #hint { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); font-size: 11px; color: var(--muted); z-index: 2; }
+  #tip {
+    position: fixed; z-index: 3; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 4px;
+    padding: 6px 8px; font: 11.5px var(--mono); line-height: 1.5; white-space: nowrap; font-variant-numeric: tabular-nums;
+  }
+  #status { position: fixed; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 13px; z-index: 1; }
+  @media (max-width: 560px) {
+    #hint { display: none; }
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="view"></div>
+<div id="status">Loading the map…</div>
+
+<div class="panel" id="controls" data-collapsed="false">
+  <div class="head"><h1>Escape-time relief</h1><button class="toggle" type="button" aria-controls="controls-body" aria-expanded="true">Hide</button></div>
+  <div class="body" id="controls-body">
+    <p class="sub">Three equal masses released from rest. Each bar is a starting triangle on the shape-sphere disk: its colour is the body that escapes, its height is how fast it goes.</p>
+    <div class="row"><span>View</span>
+      <div class="seg" id="view-mode" role="group" aria-label="View">
+        <button type="button" data-v="wedge" aria-pressed="true">wedge</button>
+        <button type="button" data-v="disk" aria-pressed="false">full disk</button>
+      </div>
+    </div>
+    <div class="row"><span>Grid</span>
+      <div class="seg" id="res" role="group" aria-label="Grid resolution">
+        <button type="button" data-step="4" aria-pressed="false">256</button>
+        <button type="button" data-step="2" aria-pressed="true">512</button>
+        <button type="button" data-step="1" aria-pressed="false">1024</button>
+      </div>
+    </div>
+    <div class="row"><span>Flat at t ≥</span>
+      <div class="seg" id="cut" role="group" aria-label="Escape time that gets zero height">
+        <button type="button" data-t="300" aria-pressed="false">300</button>
+        <button type="button" data-t="1000" aria-pressed="true">1k</button>
+        <button type="button" data-t="3000" aria-pressed="false">3k</button>
+        <button type="button" data-t="10000" aria-pressed="false">10k</button>
+      </div>
+    </div>
+    <div class="row"><span>Height</span><input id="hscale" type="range" min="0.05" max="1.5" step="0.05" value="0.3" aria-label="Height scale"></div>
+    <div class="row"><span>Colour</span><label class="check"><input id="fade" type="checkbox"> fade slow escapes to grey</label></div>
+  </div>
+</div>
+
+<div class="panel" id="key" data-collapsed="false">
+  <div class="head">
+    <div class="bodies">
+      <span><i class="sw" style="background:var(--b1)"></i>body 1</span>
+      <span><i class="sw" style="background:var(--b2)"></i>body 2</span>
+      <span><i class="sw" style="background:var(--b3)"></i>body 3</span>
+      <span><i class="sw" style="background:#141414;outline:1px solid var(--line)"></i>undecided</span>
+    </div>
+    <button class="toggle" type="button" aria-controls="key-body" aria-expanded="true">Hide</button>
+  </div>
+  <div class="body" id="key-body">
+  <div class="scale">
+    <div class="sect">Height scale</div>
+    <div class="cap">Bar height shows escape time t (log scale): taller = escapes sooner.</div>
+    <svg id="ramp" role="img" aria-label="Height scale: full height at t = 10, flat at the chosen cutoff"></svg>
+  </div>
+  <div class="scale">
+    <div class="sect">Histogram</div>
+    <div class="cap">How many wedge starts escape at each time (same t axis).</div>
+    <svg id="hist" role="img" aria-label="Histogram of escape times in the wedge"></svg>
+    <div class="note" id="histnote"></div>
+  </div>
+  <div class="stamp" id="stamp"></div>
+  </div>
+</div>
+<div id="hint">Drag to orbit · right-drag to pan · scroll to zoom · hover a bar</div>
+<div id="tip" hidden></div>
+
+<script type="module" src="./main.js"></script>
+</body>
+</html>

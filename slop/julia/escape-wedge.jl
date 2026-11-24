@@ -19,6 +19,7 @@ using Serialization, Random
 const VERSION_TAG = "wedge-1 (2026-11-20)"
 const DD_CAP = parse(Float64, get(ENV, "WEDGE_DD_CAP", "120"))
 const QD_CAP = parse(Float64, get(ENV, "WEDGE_QD_CAP", "300"))
+const LONG_CAP = parse(Float64, get(ENV, "WEDGE_LONG_CAP", "300"))   # phase C: long double-double runs
 const M3 = [1.0, 1.0, 1.0]
 const WROOT = get(ENV, "WEDGE_ROOT", normpath(joinpath(@__DIR__, "..", "..", "output", "escape-wedge")))   # override only for tests
 
@@ -169,7 +170,11 @@ end
 # Phase B: the fill, on what phase A leaves (and old 512 nodes the old double-double run left): the
 #          methods listed in fill.txt (default "I3qd"; e.g. "I3td I3qd" = 48 digits, then 64 on what is
 #          left), each with cap QD_CAP; a capped run of the last method saves its state. 512-grid nodes
-#          first, then 1024 nodes.
+#          first, then 1024 nodes. Skips "stalled" nodes: double-double hit its cap (or the old run its
+#          t = 2000 end) without diverging, so it was still accurate; more digits from t = 0 cannot
+#          reach as far in the same time (48 digits costs ~5× more per unit time).
+# Phase C: stalled nodes rerun in double-double with cap LONG_CAP; a capped run saves its state
+#          (state/dd-k-l.jls). A node that diverges in phase C joins phase B on the next resume.
 # Validation inside the run: V1, 1/10 of the cheap stage's validation sample (1% of its trusted nodes) → I3dd; V2, 1% of I3dd-trusted nodes → I2qd
 # (64 digits, Cartesian). Any contradiction writes paused.txt and the run stops.
 # Pause: create output/escape-wedge/paused.txt; running starts finish (≤ 5 min), then the process exits.
@@ -232,12 +237,19 @@ function run()
     # Phase B.
     ff = joinpath(WROOT, "fill.txt")
     fill = isfile(ff) ? split(strip(read(ff, String))) : ["I3qd"]
-    needs(x) = haskey(old, x) ? old[x]["code"] >= 3 : (r = get(rec, ("main", "I3dd", x...), nothing); r !== nothing && r["code"] >= 3)
-    settled(x) = any(m -> (r = get(rec, ("main", m, x...), nothing); r !== nothing && (r["code"] < 3 || m == fill[end])), fill) ||
+    # The node's latest double-double record: this run's (phase A or C) if any, else the old run's.
+    ddrec(x) = (r = get(rec, ("main", "I3dd", x...), nothing); r !== nothing ? r : get(old, x, nothing))
+    needs(x) = (r = ddrec(x); r !== nothing && r["code"] >= 3)
+    stalled(x) = (r = ddrec(x); r !== nothing && (r["code"] == 7 && get(r, "tDiv", nothing) === nothing ||
+                                                   !haskey(r, "method") && r["code"] == 6))   # old run: code 6 = reached t = 2000
+    # A capped run still accurate (code 7, no divergence) needs time, not digits: no higher method for it.
+    capok(r) = r["code"] == 7 && get(r, "tDiv", nothing) === nothing
+    settled(x) = any(m -> (r = get(rec, ("main", m, x...), nothing); r !== nothing && (r["code"] < 3 || capok(r) || m == fill[end])), fill) ||
                  (r = get(rec, ("main", "I3qd", x...), nothing); r !== nothing)    # pilot's 64-digit result counts
-    jobsB = [x for x in und if needs(x) && !settled(x)]
+    jobsB = [x for x in und if needs(x) && !settled(x) && !stalled(x)]
     sort!(jobsB, by = x -> (level(x...) == 1024, spread(x...)))
-    log("phase B: fill $(join(fill, " → ")), cap $(QD_CAP) s each; $(length(jobsB)) nodes to do")
+    nstall = count(x -> needs(x) && !settled(x) && stalled(x), und)
+    log("phase B: fill $(join(fill, " → ")), cap $(QD_CAP) s each; $(length(jobsB)) nodes to do ($nstall stalled nodes left to phase C)")
     cnt[] = 0; t0 = time()
     Threads.@threads :dynamic for x in jobsB
         paused() && continue
@@ -245,7 +257,7 @@ function run()
         try
             for (n, m) in enumerate(fill)
                 r0 = lock(() -> get(rec, ("main", m, k, l), nothing), lk)
-                r0 !== nothing && (r0["code"] < 3 ? break : continue)
+                r0 !== nothing && (r0["code"] < 3 || capok(r0) ? break : continue)
                 r, st = runstage(y0, m, QD_CAP)
                 n == length(fill) && r["code"] == 7 && serialize(joinpath(WROOT, "state", "$k-$l.jls"), st)
                 write_rec(r, "main", "B", k, l)
@@ -259,6 +271,27 @@ function run()
     end
     paused() && (log("stopped (paused) in phase B"); return)
     log("phase B done in $(round(Int, time() - t0)) s")
+
+    # Phase C.
+    jobsC = [x for x in und if needs(x) && !settled(x) && stalled(x) && get(ddrec(x), "phase", "") != "C"]
+    sort!(jobsC, by = x -> (level(x...) == 1024, spread(x...)))
+    log("phase C: long double-double, cap $(LONG_CAP) s; $(length(jobsC)) stalled nodes to do")
+    cnt[] = 0; t0 = time()
+    Threads.@threads :dynamic for x in jobsC
+        paused() && continue
+        k, l = x; y0 = Float64.(s1[x]["y0"])
+        try
+            r, st = runstage(y0, "I3dd", LONG_CAP)
+            r["code"] == 7 && serialize(joinpath(WROOT, "state", "dd-$k-$l.jls"), st)
+            write_rec(r, "main", "C", k, l)
+        catch err
+            write_rec(Dict{String,Any}("method" => "I3dd", "code" => 5, "stop" => "error", "error" => sprint(showerror, err)), "main", "C", k, l)
+        end
+        c = Threads.atomic_add!(cnt, 1) + 1
+        c % 100 == 0 && log("phase C: $c/$(length(jobsC)) done, $(round(Int, time() - t0)) s")
+    end
+    paused() && (log("stopped (paused) in phase C"); return)
+    log("phase C done in $(round(Int, time() - t0)) s")
 end
 
 if abspath(PROGRAM_FILE) == (@__FILE__)

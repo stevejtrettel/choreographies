@@ -1,7 +1,7 @@
 # Escape map of the equal-mass fundamental domain at 1024: plan
 
-Status: **draft for review with Steve (2026-11-18)**. Nothing launches until the
-decisions in §2 are made and the gates in §7 are passed.
+Status (2026-11-23): **run paused**, 88.8% of the 1024 wedge trusted. §8 has the run log, the current state
+and how to resume. (Planned 2026-11-18; launched 2026-11-20.)
 
 Replaces the all-ratio overnight run of `escape-maps.md` (stopped 2026-11-18,
 its data kept in `output/escape-maps/`). Builds on the design in
@@ -179,3 +179,50 @@ Before each step: replay or measure, report briefly, then decide
   15 capped and 2 at t = 10,000 still agreeing, 2 diverged. Decided by 10 / 15 / 20 min of a fresh run: 12 / 20 / 24.
   616 CPU-minutes, ~26 CPU-minutes per rescued start. Cost per time unit 100–550 ms (tight pairs). Only one of the 24
   had an earlier trusted verdict (agrees); the rest need an independent check.
+
+## 8. Run log and current state (2026-11-23)
+
+Code: `slop/julia/escape-wedge.jl --run` (phases A, B, C as in its header). Data: `output/escape-wedge/`
+(`run.jsonl` one record per node per stage, `run.log` progress, `chain.log` decisions and restarts,
+`state/*.jls` saved states of capped runs, `fill.txt` the phase-B methods, `paused.txt` when paused).
+No contradiction in any validation rerun.
+
+| when (Pacific) | what |
+|---|---|
+| Nov 20, 17:19 | launched on 18 threads |
+| Nov 21, 00:21 | restarted with phase C added (stalled double-double nodes rerun long instead of sent to phase B) |
+| Nov 21, 06:00 | phase A (double-double) done |
+| Nov 22, 21:58 | phase B (48 digits, I3td, cap 300 s) done on 38,985 nodes: 24,557 trusted, 12,833 diverged, 1,595 capped still agreeing |
+| Nov 22, 21:58 – Nov 23, 00:41 | phase C (double-double, cap 300 s) on 1,655 stalled nodes: 600 done, about 15% decided; paused (low yield) |
+| Nov 23, 00:53 | phase B again with `fill.txt` = "I3td I3qd": 64 digits on the 48-digit divergers (12,875 nodes). 48-digit runs that were capped while still agreeing are skipped: they need time, not digits |
+| Nov 23, 02:07 | cap raised to 600 s (`WEDGE_QD_CAP=600`): decided 64-digit runs piled up near 300 s (median 225 s, 90% < 279 s) |
+| Nov 23, 09:57 | paused at 1,200 of 12,569 nodes to free the machine for the escape strips (`escape-strips.md`) |
+
+**64-digit yield at the 600 s cap** (1,007 runs): 52% decided, 22% capped still agreeing, 26% diverged; about
+84 decided per hour on 18 threads (mean 388 s per run). Projection for the rest: about 70 hours, about +4.8% of the
+wedge (to roughly 93% trusted).
+
+**Maps now:** 1024 88.8% trusted, 512 88.7% (`node --experimental-strip-types slop/escape-wedge-map.ts` →
+`maps/status-*.png`).
+
+**Resume** (phase B continues where it stopped, then the rest of phase C, 1,497 nodes):
+1. `rm output/escape-wedge/paused.txt`
+2. check `output/escape-wedge/fill.txt` is "I3td I3qd". Write it from bash (`printf 'I3td I3qd
+' > …`); a
+   PowerShell `Set-Content` with positional arguments once wrote to a file named `I3td I3qd` instead.
+3. from the repository root, with `WEDGE_QD_CAP=600` in the environment:
+   `julia -t 18 --project=slop/julia slop/julia/escape-wedge.jl --run`
+   (pause again by creating `paused.txt`: running starts finish, then the process exits).
+
+**Not done yet:**
+- **No phase continues from the saved states.** Capped runs (`state/*.jls`) restart from t = 0 if rerun,
+  and phase B counts nodes whose last method was capped as settled. An extension pass that continues
+  from the saved states is the natural next step for those nodes.
+- **The 600 s cap applies to both fill methods**, 48 and 64 digits.
+
+**Pictures from this data:**
+- `slop/escape-wedge-timemap.ts`: maps coloured by body and faded by escape time.
+- `slop/escape-wedge-3d.ts` with `slop/escape-wedge-3d.html`: a single-file 3D relief.
+- `slop/escape-relief/` (`index.html`, `main.js`) with `slop/escape-relief-build.ts` → `output/escape-relief-site/`:
+  the standalone relief site, uploaded as is and served over http(s); three.js comes via an import map.
+
