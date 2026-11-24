@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Syzygy words on the whole plane</title>
+    <style>
+      html, body { height: 100%; }
+      body { display: flex; flex-direction: column; }
+      header { padding: 14px 20px 10px; border-bottom: 1px solid var(--border); }
+      header h1 { font-size: 17px; font-weight: 600; }
+      header .sub { margin: 2px 0 10px; font-size: 13px; max-width: 980px; }
+      main { position: relative; flex: 1; overflow: hidden; }
+      #hover { left: 16px; bottom: 16px; min-width: 300px; max-width: min(560px, calc(100% - 32px)); }
+      #scale { right: 16px; bottom: 16px; padding: 6px 10px; font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+      #bar { height: 4px; border: 1.5px solid var(--text-2); border-top: 0; margin-bottom: 3px; }
+      label.check { color: var(--text-2); font-size: 13px; display: flex; gap: 5px; align-items: center; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Syzygy words on the whole plane</h1>
+      <p class="sub">Each point (x, y) is a start: equal masses at rest at (−1/2, 0), (1/2, 0) and (x, y). Relabeling the bodies and mirroring cut the plane into 12 curved copies of the census triangle; each point is colored by the beginning of its own syzygy word, read from the census in its copy and relabeled.</p>
+      <div class="census-controls">
+        <div class="census-group"><span class="census-label">Letters</span><input type="range" id="L" min="1" max="17" value="13"><span class="census-letters" id="Lval">13</span></div>
+        <div class="census-group"><span class="census-label">Color by</span><div class="census-seg" id="coloring">
+          <button data-v="true" class="on">True words</button><button data-v="census">Up to relabeling</button></div></div>
+        <label class="check"><input type="checkbox" id="outlines"> outline the 12 copies</label>
+        <button id="reset">Reset view</button>
+      </div>
+    </header>
+    <main id="stage">
+      <div class="census-card empty" id="hover">Hover to read a point's word; click to keep it. Scroll to zoom, drag to pan.</div>
+      <div class="census-card" id="scale"><div id="bar"></div><span id="barText"></span></div>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

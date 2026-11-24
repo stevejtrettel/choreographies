@@ -1,0 +1,5 @@
+{
+  "title": "Syzygy words on the whole plane",
+  "description": "Every start (x, y) in the plane, colored by the beginning of its syzygy word. Relabeling the bodies and mirroring cut the plane into 12 curved (Möbius) copies of the census triangle; each point is folded into the triangle, read from the census there, and relabeled. Color by the true word or up to relabeling, outline the copies, hover for words, and open any point in the orbit page. Loads the census data in data/census/.",
+  "order": 6
+}

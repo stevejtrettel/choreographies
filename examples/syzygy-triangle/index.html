@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Syzygy words: the first letters</title>
+    <style>
+      html, body { height: 100%; }
+      body { display: flex; }
+      .pane { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+      .pane + .pane { border-left: 1px solid var(--border); }
+      .pane header { padding: 14px 18px 10px; border-bottom: 1px solid var(--border); min-height: 96px; }
+      .pane header h1 { font-size: 16px; font-weight: 600; }
+      .pane header .sub { margin: 2px 0 10px; font-size: 12.5px; }
+      .stage { position: relative; flex: 1; overflow: hidden; }
+      #orbit { position: absolute; inset: 0; }
+      #hover { left: 14px; bottom: 14px; max-width: calc(100% - 28px); padding: 7px 10px; }
+      #words { left: 14px; right: 14px; bottom: 14px; padding: 10px 14px; }
+      #word { font: 700 44px/1.1 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: 0.12em; min-height: 1.1em; }
+      #status { margin-top: 4px; }
+      .key b { font-family: ui-monospace, monospace; }
+    </style>
+  </head>
+  <body>
+    <section class="pane">
+      <header>
+        <h1>The free-fall triangle, by the first syzygies</h1>
+        <p class="sub">Each start is colored by how its first syzygies go. Click a start to watch.</p>
+        <div class="census-group"><span class="census-label">Syzygies</span>
+          <div class="census-seg" id="letters"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button></div></div>
+      </header>
+      <div class="stage" id="map">
+        <div class="census-card empty" id="hover">Hover to read a start's first letters; click to watch its orbit.</div>
+      </div>
+    </section>
+    <section class="pane">
+      <header>
+        <h1 id="title">Click a start on the map</h1>
+        <p class="sub key">At each syzygy a line is drawn through the three bodies, and its letter says which body is in the middle:
+          <b id="k1">1</b> <b id="k2">2</b> <b id="k3">3</b>.</p>
+      </header>
+      <div class="stage">
+        <div id="orbit"></div>
+        <div id="overlay" class="overlay" hidden></div>
+        <div class="census-card" id="words" hidden>
+          <div id="word"></div>
+          <div class="census-meta" id="status"></div>
+        </div>
+      </div>
+    </section>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

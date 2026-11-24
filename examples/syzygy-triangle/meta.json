@@ -1,0 +1,5 @@
+{
+  "title": "Syzygy words: the first letters (talk)",
+  "description": "The free-fall triangle colored by the first 1 to 5 letters of each start's syzygy word. Click a start to launch its orbit slowly: it runs through that many syzygies, drawing a line at each, spells their middle bodies as colored letters, and stops a little after the last. Loads the census data in data/census/.",
+  "order": 6
+}

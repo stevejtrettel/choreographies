@@ -9,6 +9,8 @@
 // double-click to zoom in. It reports hovers and clicks as CensusPoints; the page
 // around it supplies the controls (slop/census-viewer, examples/syzygy-orbits).
 
+import { CensusTiles, type Tile } from "./census-tiles.ts";
+import { attachPanZoom } from "./pan-zoom.ts";
 import { currentTheme, onThemeChange, type Theme } from "./theme.ts";
 
 /** A rectangle of the census plane: x0, y0, x1, y1. */
@@ -81,7 +83,55 @@ export interface CensusPoint {
 }
 
 export type ColorMode = "words" | "level" | "source";
-type RGB = readonly [number, number, number];
+export type RGB = readonly [number, number, number];
+
+/** How many letters of word i the census trusts: all of them for reason 0, "complete". */
+export function trustedLength(census: Census, i: number): number {
+  const [w, r] = census.words[i]!;
+  return r === 0 ? census.letters : w.length;
+}
+
+const beginningsCache = new WeakMap<Census, Map<number, Beginnings>>();
+/** The census words' beginnings of length L, ranked by how many starts share them (cached). */
+export function beginningsOf(census: Census, L: number): Beginnings {
+  let cache = beginningsCache.get(census);
+  if (!cache) { cache = new Map(); beginningsCache.set(census, cache); }
+  const cached = cache.get(L);
+  if (cached) return cached;
+  const index = new Map<string, number>(), weight: number[] = [], of = new Int32Array(census.words.length);
+  census.words.forEach(([w, , n], i) => {
+    if (trustedLength(census, i) < L) { of[i] = -1; return; }
+    const key = w.slice(0, L);
+    let g = index.get(key);
+    if (g === undefined) { g = index.size; index.set(key, g); weight.push(0); }
+    weight[g]! += n; of[i] = g;
+  });
+  const order = weight.map((_, g) => g).sort((a, b) => weight[b]! - weight[a]!);
+  const rank = new Int32Array(weight.length);
+  order.forEach((g, r) => { rank[g] = r; });
+  const names: string[] = new Array<string>(weight.length);
+  for (const [key, g] of index) names[rank[g]!] = key;
+  for (let i = 0; i < of.length; i++) if (of[i]! >= 0) of[i] = rank[of[i]!]!;
+  const B: Beginnings = { of, names, colors: names.map((_, r) => wordColor(r)) };
+  cache.set(L, B);
+  return B;
+}
+
+/**
+ * The census point (x, y) read from tile code v (0: none) at the pixel centered at
+ * (cx, cy); B gives its beginning's rank. The start is the level's lattice point whose
+ * square holds the pixel's center: the tiles give a pixel the start whose square holds
+ * its center, and when squares are smaller than pixels, rounding (x, y) itself could
+ * land on a neighbor.
+ */
+export function censusPoint(census: Census, B: Beginnings, v: number, cx: number, cy: number, x: number, y: number): CensusPoint | null {
+  if (v === 0) return null;
+  const wi = (v & 0x3ffff) - 1, level = (v >>> 18) & 7, d = census.datasets[v >>> 21]!;
+  const [word, r] = census.words[wi]!;
+  const step = d.finest * 2 ** (d.levels - level);
+  const start = { x: d.window[0] + Math.round((cx - d.window[0]) / step) * step, y: d.window[1] + Math.round((cy - d.window[1]) / step) * step };
+  return { x, y, start, word, reason: census.reasons[r] ?? String(r), trusted: trustedLength(census, wi), level, dataset: d, beginning: B.of[wi]! };
+}
 
 export interface CensusMapOptions {
   readonly letters?: number;
@@ -99,22 +149,10 @@ function oklch(l: number, c: number, hDeg: number): RGB {
   const [r, g, bl] = lin.map((x) => { x = Math.min(1, Math.max(0, x)); return Math.round(255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055)); }) as [number, number, number];
   return [r, g, bl];
 }
-const wordColor = (k: number): RGB => oklch([0.62, 0.74, 0.5][k % 3]!, 0.15, (250 + k * 137.508) % 360);
+export const wordColor = (k: number): RGB => oklch([0.62, 0.74, 0.5][k % 3]!, 0.15, (250 + k * 137.508) % 360);
 const SOURCE: RGB[] = [oklch(0.72, 0.03, 250), oklch(0.68, 0.16, 50), oklch(0.62, 0.15, 150), oklch(0.6, 0.15, 300)];
 const hex = (s: string): RGB => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)) as unknown as RGB;
 export const css = (c: RGB): string => `rgb(${c.join(",")})`;
-
-interface Tile {
-  readonly key: string;
-  readonly z: number;
-  readonly x: number;
-  readonly y: number;
-  state: "new" | "queued" | "ready" | "failed";
-  used: number;
-  ver: number;
-  codes?: Uint32Array;
-  canvas?: OffscreenCanvas;
-}
 
 export class CensusMap {
   readonly census: Census;
@@ -125,16 +163,12 @@ export class CensusMap {
   private colorMode: ColorMode = "words";
   private pin = -1;
   private B: Beginnings;
-  private readonly beginningsCache = new Map<number, Beginnings>();
   private readonly maxLevel: number;
   private surface: RGB = [0, 0, 0];
   private untrusted: RGB = [0, 0, 0];
   private styleVer = 0;
   private colorMemo = new Map<number, number>();
-  private readonly tiles = new Map<string, Tile>();
-  private queue: Tile[] = [];
-  private inflight = 0;
-  private frameNo = 0;
+  private readonly store: CensusTiles;
   private readonly view = { cx: 0.25, cy: 0.43, s: 1 };
   private W = 0;
   private H = 0;
@@ -151,6 +185,7 @@ export class CensusMap {
     this.options = options;
     this.L = Math.max(1, Math.min(census.letters, options.letters ?? 13));
     this.maxLevel = Math.max(...census.datasets.map((d) => d.levels));
+    this.store = new CensusTiles(census, () => { this.requestDraw(); this.changed(); });
     this.canvas = document.createElement("canvas");
     this.canvas.className = "census-map";
     Object.assign(this.canvas.style, { position: "absolute", inset: "0", width: "100%", height: "100%", cursor: "grab", touchAction: "none" });
@@ -194,33 +229,8 @@ export class CensusMap {
   sourceColor(d: number): RGB { return SOURCE[d % SOURCE.length]!; }
   get levels(): number { return this.maxLevel; }
 
-  /** Words trusted to all the census's letters have reason 0, "complete". */
-  trusted(i: number): number {
-    const [w, r] = this.census.words[i]!;
-    return r === 0 ? this.census.letters : w.length;
-  }
-
-  beginnings(L: number): Beginnings {
-    const cached = this.beginningsCache.get(L);
-    if (cached) return cached;
-    const index = new Map<string, number>(), weight: number[] = [], of = new Int32Array(this.census.words.length);
-    this.census.words.forEach(([w, , n], i) => {
-      if (this.trusted(i) < L) { of[i] = -1; return; }
-      const key = w.slice(0, L);
-      let g = index.get(key);
-      if (g === undefined) { g = index.size; index.set(key, g); weight.push(0); }
-      weight[g]! += n; of[i] = g;
-    });
-    const order = weight.map((_, g) => g).sort((a, b) => weight[b]! - weight[a]!);
-    const rank = new Int32Array(weight.length);
-    order.forEach((g, r) => { rank[g] = r; });
-    const names: string[] = new Array<string>(weight.length);
-    for (const [key, g] of index) names[rank[g]!] = key;
-    for (let i = 0; i < of.length; i++) if (of[i]! >= 0) of[i] = rank[of[i]!]!;
-    const B: Beginnings = { of, names, colors: names.map((_, r) => wordColor(r)) };
-    this.beginningsCache.set(L, B);
-    return B;
-  }
+  trusted(i: number): number { return trustedLength(this.census, i); }
+  beginnings(L: number): Beginnings { return beginningsOf(this.census, L); }
 
   private applyTheme(t: Theme): void {
     this.surface = hex(t.surface);
@@ -251,49 +261,19 @@ export class CensusMap {
   }
   private restyle(): void { this.styleVer++; this.colorMemo = new Map(); this.requestDraw(); this.changed(); }
 
-  // --- Tiles: fetched when in view, decoded to codes, painted per coloring; the least recently used dropped.
+  // --- Tiles (viz/census-tiles.ts), painted per coloring.
 
-  private pixel(z: number): number { return this.census.S / this.census.tile / 2 ** z; }
-  private exists(z: number, x: number, y: number): boolean { return this.census.tiles.get(z)?.has(`${x}_${y}`) ?? false; }
-  private want(z: number, x: number, y: number): Tile {
-    const key = `${z}/${x}_${y}`;
-    let t = this.tiles.get(key);
-    if (!t) { t = { key, z, x, y, state: "new", used: 0, ver: -1 }; this.tiles.set(key, t); }
-    t.used = this.frameNo;
-    if (t.state === "new") { t.state = "queued"; this.queue.push(t); }
-    return t;
-  }
-  private pump(): void {
-    this.queue.sort((a, b) => a.used - b.used); // the most recently wanted last
-    while (this.inflight < 8 && this.queue.length > 0) {
-      const t = this.queue.pop()!;
-      if (t.used < this.frameNo - 2) { t.state = "new"; continue; } // scrolled away before its turn
-      this.inflight++;
-      this.load(t).catch(() => { t.state = "failed"; }).finally(() => { this.inflight--; this.requestDraw(); this.changed(); this.pump(); });
-    }
-    if (this.tiles.size > 900) {
-      const old = [...this.tiles.values()].filter((t) => t.state === "ready" || t.state === "failed").sort((a, b) => a.used - b.used);
-      for (const t of old.slice(0, this.tiles.size - 700)) this.tiles.delete(t.key);
-    }
-  }
-  private async load(t: Tile): Promise<void> {
-    const T = this.census.tile;
-    const blob = await (await fetch(`${this.census.url}tiles/${t.key}.png`)).blob();
-    const bmp = await createImageBitmap(blob, { colorSpaceConversion: "none", premultiplyAlpha: "none" });
-    const oc = new OffscreenCanvas(T, T), g = oc.getContext("2d", { willReadFrequently: true })!;
-    g.drawImage(bmp, 0, 0);
-    const d = g.getImageData(0, 0, T, T).data, codes = new Uint32Array(T * T);
-    for (let i = 0; i < codes.length; i++) codes[i] = (d[4 * i]! << 16) | (d[4 * i + 1]! << 8) | d[4 * i + 2]!;
-    t.codes = codes; t.canvas = oc; t.state = "ready";
-  }
+  private pixel(z: number): number { return this.store.pixel(z); }
+  private exists(z: number, x: number, y: number): boolean { return this.store.exists(z, x, y); }
   private painted(t: Tile): OffscreenCanvas {
-    const canvas = t.canvas!;
-    if (t.ver === this.styleVer) return canvas;
+    t.painted ??= { canvas: new OffscreenCanvas(this.census.tile, this.census.tile), ver: -1 };
+    const { canvas } = t.painted;
+    if (t.painted.ver === this.styleVer) return canvas;
     const T = this.census.tile, img = new ImageData(T, T), out = new Uint32Array(img.data.buffer), codes = t.codes!;
     let last = -1, col = 0;
     for (let i = 0; i < codes.length; i++) { const v = codes[i]!; if (v !== last) { last = v; col = this.colorOf(v); } out[i] = col; }
     canvas.getContext("2d")!.putImageData(img, 0, 0);
-    t.ver = this.styleVer;
+    t.painted.ver = this.styleVer;
     return canvas;
   }
 
@@ -353,7 +333,7 @@ export class CensusMap {
   private draw(now: number): void {
     this.drawPending = false;
     if (this.flight) { this.flight(now); this.requestDraw(); }
-    this.frameNo++;
+    this.store.frame++;
     this.measure();
     const { ctx, W, H, dpr } = this;
     if (this.canvas.width !== Math.round(W * dpr) || this.canvas.height !== Math.round(H * dpr)) { this.canvas.width = Math.round(W * dpr); this.canvas.height = Math.round(H * dpr); }
@@ -370,7 +350,7 @@ export class CensusMap {
       ctx.strokeStyle = this.markerColor; ctx.beginPath(); ctx.arc(mx, my, 7, 0, 2 * Math.PI); ctx.stroke();
       ctx.strokeStyle = css(this.surface); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(mx, my, 9.5, 0, 2 * Math.PI); ctx.stroke();
     }
-    this.pump();
+    this.store.pump();
   }
   /** Draw the screen square of tile (z, tx, ty) from the deepest loaded tile that covers it. */
   private drawTile(z: number, tx: number, ty: number): void {
@@ -380,9 +360,9 @@ export class CensusMap {
     for (let zz = deepest; zz >= 0; zz--) {
       const sh = z - zz, ax = tx >> sh, ay = ty >> sh;
       if (!this.exists(zz, ax, ay)) continue;
-      const t = zz === deepest ? this.want(zz, ax, ay) : this.tiles.get(`${zz}/${ax}_${ay}`);
+      const t = zz === deepest ? this.store.want(zz, ax, ay) : this.store.get(zz, ax, ay);
       if (!t || t.state !== "ready") continue;
-      t.used = this.frameNo;
+      t.used = this.store.frame;
       const sub = T / 2 ** sh, sx = (tx - (ax << sh)) * sub, sy = (ty - (ay << sh)) * sub;
       const side = T * this.pixel(z), [px, py] = this.toScreen(tx * side, this.census.S - ty * side), size = side * this.view.s;
       // Edges snapped to device pixels, so neighboring tiles meet exactly (no faint seams).
@@ -396,23 +376,9 @@ export class CensusMap {
 
   // --- Reading the map.
 
-  /** The tile code at (x, y), from the deepest loaded tile, and the center of its pixel
-   *  (code 0: nothing there, or no tile loaded). */
-  private codeAt(x: number, y: number): { v: number; cx: number; cy: number } {
-    const T = this.census.tile, S = this.census.S;
-    for (let zz = this.zoom; zz >= 0; zz--) {
-      const p = this.pixel(zz), tx = Math.floor(x / (T * p)), ty = Math.floor((S - y) / (T * p));
-      const t = this.tiles.get(`${zz}/${tx}_${ty}`);
-      if (!t || t.state !== "ready") continue;
-      const c = Math.floor(x / p) - tx * T, r = Math.floor((S - y) / p) - ty * T;
-      if (c < 0 || r < 0 || c >= T || r >= T) break;
-      return { v: t.codes![r * T + c]!, cx: (tx * T + c + 0.5) * p, cy: S - (ty * T + r + 0.5) * p };
-    }
-    return { v: 0, cx: x, cy: y };
-  }
   /** What is at (x, y), or null if no start covers it (or its tile isn't loaded). */
   pointAt(x: number, y: number): CensusPoint | null {
-    const { v, cx, cy } = this.codeAt(x, y);
+    const { v, cx, cy } = this.store.codeAt(x, y, this.zoom);
     return this.decode(v, cx, cy, x, y);
   }
   /**
@@ -425,11 +391,8 @@ export class CensusMap {
     for (let z = this.census.maxZoom; z >= 0; z--) {
       const p = this.pixel(z), tx = Math.floor(x / (T * p)), ty = Math.floor((S - y) / (T * p));
       if (!this.exists(z, tx, ty)) continue;
-      const t = this.want(z, tx, ty);
-      if (t.state !== "ready") {
-        this.queue = this.queue.filter((u) => u !== t);
-        try { await this.load(t); } catch { t.state = "failed"; return null; }
-      }
+      const t = await this.store.ensure(z, tx, ty);
+      if (t.state !== "ready") return null;
       const c = Math.floor(x / p) - tx * T, r = Math.floor((S - y) / p) - ty * T;
       const point = this.decode(t.codes![r * T + c]!, (tx * T + c + 0.5) * p, S - (ty * T + r + 0.5) * p, x, y);
       return point !== null && Math.hypot(point.start.x - x, point.start.y - y) < 1e-12 ? point : null;
@@ -438,22 +401,14 @@ export class CensusMap {
   }
   /** The point (x, y) read from tile code v at the pixel centered at (cx, cy). */
   private decode(v: number, cx: number, cy: number, x: number, y: number): CensusPoint | null {
-    if (v === 0) return null;
-    const wi = (v & 0x3ffff) - 1, level = (v >>> 18) & 7, d = this.census.datasets[v >>> 21]!;
-    const [word, r] = this.census.words[wi]!;
-    // The start: the level's lattice point whose square holds the pixel's center. (The
-    // tiles give a pixel the start whose square holds its center; when squares are
-    // smaller than pixels, rounding (x, y) itself could land on a neighbor.)
-    const step = d.finest * 2 ** (d.levels - level);
-    const start = { x: d.window[0] + Math.round((cx - d.window[0]) / step) * step, y: d.window[1] + Math.round((cy - d.window[1]) / step) * step };
-    return { x, y, start, word, reason: this.census.reasons[r] ?? String(r), trusted: this.trusted(wi), level, dataset: d, beginning: this.B.of[wi]! };
+    return censusPoint(this.census, this.B, v, cx, cy, x, y);
   }
   /** Pixels per beginning rank (−1: not trusted that far) in view, from the tiles drawn, every other pixel. */
   countInView(): { counts: Map<number, number>; total: number } {
     const counts = new Map<number, number>(), T = this.census.tile, S = this.census.S, z = this.zoom, p = this.pixel(z);
     const [x0, y1] = this.toWorld(0, 0), [x1, y0] = this.toWorld(this.W, this.H);
     let total = 0;
-    for (const t of this.tiles.values()) {
+    for (const t of this.store.values()) {
       if (t.state !== "ready" || t.z !== z) continue;
       for (let r = 0; r < T; r += 2) {
         const y = S - (t.y * T + r + 0.5) * p;
@@ -471,54 +426,14 @@ export class CensusMap {
     return { counts, total };
   }
 
-  // --- Pan, zoom, pinch, hover, click.
+  // --- Pan, zoom, pinch, hover, click (viz/pan-zoom.ts).
 
   private listen(): void {
-    const c = this.canvas, pointers = new Map<number, [number, number]>();
-    let moved = 0, pinch = 0;
-    c.addEventListener("wheel", (e) => {
-      e.preventDefault();
-      const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-      this.zoomAt(e.offsetX, e.offsetY, Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0018)));
-    }, { passive: false });
-    c.addEventListener("pointerdown", (e) => {
-      c.setPointerCapture(e.pointerId);
-      pointers.set(e.pointerId, [e.offsetX, e.offsetY]); moved = 0;
-      if (pointers.size === 2) { const [a, b] = [...pointers.values()] as [[number, number], [number, number]]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); }
-      c.style.cursor = "grabbing";
+    attachPanZoom(this.canvas, {
+      pan: (dx, dy) => { this.view.cx -= dx / this.view.s; this.view.cy += dy / this.view.s; this.flight = null; this.requestDraw(); this.changed(); },
+      zoomAt: (px, py, f) => this.zoomAt(px, py, f),
+      hover: (px, py) => { const [x, y] = this.toWorld(px, py); this.options.onHover?.(this.pointAt(x, y), x, y); },
+      click: (px, py) => { const [x, y] = this.toWorld(px, py); this.options.onClick?.(this.pointAt(x, y), x, y); },
     });
-    c.addEventListener("pointermove", (e) => {
-      const prev = pointers.get(e.pointerId);
-      if (!prev) {
-        const [x, y] = this.toWorld(e.offsetX, e.offsetY);
-        this.options.onHover?.(this.pointAt(x, y), x, y);
-        return;
-      }
-      const cur: [number, number] = [e.offsetX, e.offsetY];
-      pointers.set(e.pointerId, cur);
-      if (pointers.size === 1) {
-        const dx = cur[0] - prev[0], dy = cur[1] - prev[1];
-        moved += Math.abs(dx) + Math.abs(dy);
-        this.view.cx -= dx / this.view.s; this.view.cy += dy / this.view.s; this.flight = null;
-        this.requestDraw(); this.changed();
-      } else if (pointers.size === 2) {
-        const [a, b] = [...pointers.values()] as [[number, number], [number, number]], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-        moved += 10;
-        if (pinch > 0) this.zoomAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, d / pinch);
-        pinch = d;
-      }
-    });
-    const release = (e: PointerEvent): void => {
-      if (pointers.size === 1 && moved < 4 && e.type === "pointerup") {
-        const [x, y] = this.toWorld(e.offsetX, e.offsetY);
-        this.options.onClick?.(this.pointAt(x, y), x, y);
-      }
-      pointers.delete(e.pointerId);
-      if (pointers.size < 2) pinch = 0;
-      if (pointers.size === 0) c.style.cursor = "grab";
-    };
-    c.addEventListener("pointerup", release);
-    c.addEventListener("pointercancel", release);
-    c.addEventListener("dblclick", (e) => this.zoomAt(e.offsetX, e.offsetY, 2));
   }
 }

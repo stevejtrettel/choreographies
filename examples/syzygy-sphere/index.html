@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Syzygy words on the shape sphere</title>
+    <style>
+      html, body { height: 100%; overflow: hidden; }
+      #stage { position: fixed; inset: 0; }
+      #panel { left: 14px; top: 14px; display: flex; flex-direction: column; gap: 9px; z-index: 2; max-width: 360px; }
+      #panel h1 { font-size: 15px; font-weight: 600; margin: 0; }
+      #panel .sub { margin: -4px 0 0; font-size: 12px; }
+      #panel .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      #panel input[type=range] { width: 140px; accent-color: var(--text); }
+      #panel.hidden > :not(#toggle) { display: none; }
+      #toggle { position: absolute; right: 8px; top: 6px; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 16px; padding: 0 4px; }
+      #panel:not(.blending) .row.blend { display: none; }
+      label.check { color: var(--text-2); font-size: 13px; display: flex; gap: 5px; align-items: center; cursor: pointer; }
+      label.swatch { display: flex; align-items: center; gap: 3px; font: 12px ui-monospace, monospace; color: var(--text-2); }
+      label.swatch input { width: 30px; height: 22px; padding: 0; border: 1px solid var(--border); border-radius: 5px; background: none; cursor: pointer; }
+      #hover { left: 14px; bottom: 14px; max-width: min(520px, calc(100% - 28px)); z-index: 2; }
+      #hover .census-word { font-size: 14px; }
+      #loading { position: fixed; right: 16px; top: 14px; color: var(--muted); font-size: 12px; z-index: 2; }
+      .sphere-marker-label { font: 600 11px ui-sans-serif, system-ui, sans-serif; color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; transform: translate(0, -10px); }
+    </style>
+  </head>
+  <body>
+    <main id="stage">
+      <div class="census-card" id="panel">
+        <button id="toggle" title="Hide the controls">–</button>
+        <h1>Syzygy words on the shape sphere</h1>
+        <p class="sub">Every shape of three equal masses at rest, colored by its syzygy word: the 12 copies of the census triangle are congruent here. Drag to turn, scroll to zoom.</p>
+        <div class="row"><span class="census-label">Letters</span><input type="range" id="L" min="1" max="17" value="13"><span class="census-letters" id="Lval">13</span></div>
+        <div class="row"><div class="census-seg" id="coloring"><button data-v="true" class="on">True words</button><button data-v="census">Up to relabeling</button><button data-v="blend">Blend</button></div></div>
+        <div class="row blend"><span class="census-label">Bodies</span><label class="swatch">1 <input type="color" id="b1"></label><label class="swatch">2 <input type="color" id="b2"></label><label class="swatch">3 <input type="color" id="b3"></label></div>
+        <div class="row blend"><span class="census-label">Next letter ×</span><input type="range" id="decay" min="0.2" max="0.95" step="0.01" value="0.5"><span class="census-letters" id="decayVal">0.50</span></div>
+        <div class="row"><span class="census-label">Curves to</span><input type="range" id="curves" min="0" max="12" value="8"><span class="census-letters" id="curvesVal">8</span></div>
+        <div class="row"><label class="check"><input type="checkbox" id="brake" checked> periodic brake orbits</label><label class="check"><input type="checkbox" id="names" checked> names</label></div>
+      </div>
+      <div class="census-card empty" id="hover">Hover over the sphere to read a shape's word; click to keep it.</div>
+      <div id="loading">Loading…</div>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
