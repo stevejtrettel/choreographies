@@ -11,13 +11,15 @@
 // lists the switches, and in "steps" mode the steps taken in Levi-Civita
 // coordinates are drawn in the text color. Orbits through near-collisions that
 // stop without it carry on with it.
-// At each syzygy the line through the bodies flashes, and its direction (a line
-// through the center of mass, so a point of RP¹) is left as a mark on the circle
+// At each syzygy the line through the bodies (flashed if "syzygy lines" is on) has a direction (a line
+// through the center of mass, so a point of RP¹), which is left as a mark on the circle
 // in the corner of the triangle: a dot in the color of the middle body, or, for
 // a near-collision, a ✕ in the colors of the colliding pair. A near-collision is
 // a syzygy whose closest pair is under COLLISION_DISTANCE apart; it gives a quick
 // run of syzygies (the pair swings past the line), merged into one ✕.
-// Optional URL parameters: ?x=…&y=…&speed=<multiplier>&tol=<tolerance>&steps=1&reg=0
+// "syzygy lines" (off by default, ?lines=1) also flashes the line through the bodies at
+// each syzygy in the orbit view; the marks on the circle are made either way.
+// Optional URL parameters: ?x=…&y=…&speed=<multiplier>&tol=<tolerance>&steps=1&reg=0&lines=1
 
 import "../../viz/viz.css";
 import "../page.css";
@@ -75,6 +77,10 @@ function showChart(chart: Pair | null, t: number): void {
 
 // "steps": draw the trails as dots at the integrator's accepted steps instead of
 // curves (which are drawn from dense output between steps). Also ?steps=1.
+const linesBox = document.getElementById("lines") as HTMLInputElement;
+linesBox.checked = params.get("lines") === "1";
+live.setSyzygyLines(linesBox.checked);
+linesBox.addEventListener("change", () => live.setSyzygyLines(linesBox.checked));
 const stepsBox = document.getElementById("steps") as HTMLInputElement;
 stepsBox.checked = params.get("steps") === "1";
 stepsBox.addEventListener("change", () => live.setShowSteps(stepsBox.checked));

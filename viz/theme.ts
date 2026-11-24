@@ -34,11 +34,23 @@ export const darkTheme: Theme = {
 
 const query = (): MediaQueryList => window.matchMedia("(prefers-color-scheme: dark)");
 
+// A page may override the system choice (e.g. a light/dark toggle): setThemeOverride(theme), or null
+// to follow the system again. Listeners hear both kinds of change.
+let override: Theme | null = null;
+const listeners: ((theme: Theme) => void)[] = [];
+
 export function currentTheme(): Theme {
-  return query().matches ? darkTheme : lightTheme;
+  return override ?? (query().matches ? darkTheme : lightTheme);
 }
 
-/** Calls `listener` with the new theme whenever the system color scheme changes. */
+/** Calls `listener` with the new theme whenever the system color scheme or the page's override changes. */
 export function onThemeChange(listener: (theme: Theme) => void): void {
-  query().addEventListener("change", () => listener(currentTheme()));
+  listeners.push(listener);
+  query().addEventListener("change", () => { if (override === null) listener(currentTheme()); });
+}
+
+/** Use `theme` instead of the system's choice (null: follow the system again). */
+export function setThemeOverride(theme: Theme | null): void {
+  override = theme;
+  for (const l of listeners) l(currentTheme());
 }

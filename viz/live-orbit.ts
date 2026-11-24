@@ -26,14 +26,16 @@
 // the animation reaches it.
 
 import {
-  Dop853, NBodySystem, RegularizedStepper, samePair, SyzygyDetector, TraceState, traceTo,
-  type Pair, type SampleStatus, type Stepper, type Syzygy,
+  Dop853, EventLocator, NBodySystem, RegularizedStepper, samePair, SyzygyDetector, TraceState, traceTo,
+  type Crossing, type EventFunction, type Pair, type SampleStatus, type Stepper, type Syzygy,
 } from "../src/index.ts";
-import { OrbitView, type Bounds } from "./orbit-view.ts";
+import { OrbitView, type Bounds, type OrbitViewStyle } from "./orbit-view.ts";
 import { currentTheme, onThemeChange } from "./theme.ts";
 
 /** A syzygy line extends past each outer body by this times their separation (total 1 + 2·this). */
 const SYZYGY_LINE_EXTEND = 0.5;
+/** Coded syzygy lines (setCodedSyzygies) fade over this long, so a few are on screen at once. */
+const CODED_FLASH_MS = 3500;
 
 /**
  * Why an integration stopped, in words. A collapsed step (or overflow) almost
@@ -58,6 +60,22 @@ export interface LiveOrbitOptions {
   readonly onSample?: (y: Float64Array, t: number) => void;
   /** Three bodies: detect syzygies, flash the line through the bodies, and report each one when it is drawn. */
   readonly onSyzygy?: (s: Syzygy) => void;
+  /** Optional: the style of each syzygy's line (color, fade time in ms), or null for no line. Default: the view's neutral flash. */
+  /**
+   * Any Poincaré section: crossings of event.g = 0 (in `direction` only, if given) are reported
+   * through onCrossing when the animation reaches them (like syzygies). A crossing at the start is
+   * not reported. Use this for sections other than syzygies (e.g. İ = 0).
+   */
+  readonly section?: {
+    readonly event: EventFunction;
+    readonly direction?: 1 | -1;
+    readonly onCrossing: (c: Crossing) => void;
+    /** Optional: segments [x0, y0, x1, y1] to flash at the crossing (drawn frame), with their color and fade time; null for none. Asked just before onCrossing. */
+    readonly flash?: (c: Crossing) => { readonly segments: readonly (readonly [number, number, number, number])[]; readonly color?: string; readonly ms?: number } | null;
+  };
+  /** Optional look of the orbit view (trail fade, body size, halo, axes); see OrbitViewStyle. */
+  readonly viewStyle?: OrbitViewStyle;
+  readonly syzygyStyle?: (s: Syzygy) => { readonly color?: string; readonly ms?: number } | null;
   /** Three Newtonian bodies: regularize close pairs (RegularizedStepper). Default false. */
   readonly regularize?: boolean;
   /** With regularize: the chart (a pair in Levi-Civita coordinates, or null for Cartesian) from time t on, when drawn. */
@@ -79,6 +97,8 @@ export class LiveOrbit {
   private readonly view: OrbitView;
   private readonly overlay: HTMLElement;
   private readonly options: LiveOrbitOptions;
+  private codedSyzygies = false;
+  private syzygyLines = true;
   private system: NBodySystem | null = null;
   private stepper: Stepper | null = null;
   private regularize: boolean;
@@ -97,6 +117,9 @@ export class LiveOrbit {
   // Syzygies found but not yet reached by the animation (null: not detecting).
   private syzygies: SyzygyDetector | null = null;
   private pendingSyzygies: Syzygy[] = [];
+  // The optional general section (options.section): its locator, and crossings not yet drawn.
+  private sectionEvents: EventLocator | null = null;
+  private pendingCrossings: Crossing[] = [];
   private skipSyzygiesBefore = -Infinity; // just after a start syzygy, the same crossing found again
   private bounds: Bounds = { xmin: -1, xmax: 1, ymin: -1, ymax: 1 };
   private simT = 0;
@@ -110,7 +133,7 @@ export class LiveOrbit {
     this.options = options;
     this.speed = options.speed;
     this.regularize = options.regularize ?? false;
-    this.view = new OrbitView(container, currentTheme(), options.trailLength !== undefined ? { trailLength: options.trailLength } : {});
+    this.view = new OrbitView(container, currentTheme(), { ...(options.trailLength !== undefined ? { trailLength: options.trailLength } : {}), ...(options.viewStyle ? { style: options.viewStyle } : {}) });
     onThemeChange((t) => this.view.applyTheme(t));
     this.view.setDotsVisible(options.showSteps ?? false);
     requestAnimationFrame((now) => this.frame(now));
@@ -144,6 +167,7 @@ export class LiveOrbit {
     this.options.onSample?.(this.y, 0);
     this.syzygies = this.options.onSyzygy !== undefined && this.system.bodies === 3 ? new SyzygyDetector() : null;
     this.beginSyzygies(this.start0);
+    this.beginSection(this.start0);
     this.beginCharts(0);
   }
 
@@ -182,6 +206,21 @@ export class LiveOrbit {
   }
 
   /** Start watching for syzygies from the start of a period (or run); report a start on one. */
+  /** A section crossing reached by the animation: its flash (if any), then report it. */
+  private showCrossing(c: Crossing): void {
+    const sec = this.options.section!, f = sec.flash?.(c);
+    if (f) for (const [x0, y0, x1, y1] of f.segments) this.view.flashLine(x0, y0, x1, y1, { ...(f.color ? { color: f.color } : {}), ...(f.ms ? { ms: f.ms } : {}) });
+    sec.onCrossing(c);
+  }
+
+  /** Start watching for crossings of the general section (options.section), if any. */
+  private beginSection(y: Float64Array): void {
+    this.pendingCrossings = [];
+    const sec = this.options.section;
+    this.sectionEvents = sec ? new EventLocator(sec.event, y.length) : null;
+    this.sectionEvents?.begin(0, y);
+  }
+
   private beginSyzygies(y: Float64Array): void {
     this.pendingSyzygies = [];
     this.skipSyzygiesBefore = -Infinity;
@@ -193,16 +232,28 @@ export class LiveOrbit {
     }
   }
 
-  /** Flash the line through the bodies at syzygy s (in the drawn frame) and report it. */
+  /** Flash the line through the bodies at syzygy s (in the drawn frame, unless lines are off) and report it. */
   private showSyzygy(s: Syzygy): void {
+    if (!this.syzygyLines) { this.options.onSyzygy?.(s); return; }
     const q = new Float64Array(s.y.length), a = this.drawAngle(s.t);
     if (a === 0) q.set(s.y); else this.system!.rotateAboutCenterOfMass(s.y, a, q);
     // Through the two outer bodies (the pair other than the middle body), extended
     // past each by SYZYGY_LINE_EXTEND times their separation.
     const [i, j] = ([[1, 2], [0, 2], [0, 1]] as const)[s.middle], e = SYZYGY_LINE_EXTEND;
     const dx = q[2 * j]! - q[2 * i]!, dy = q[2 * j + 1]! - q[2 * i + 1]!;
-    this.view.flashLine(q[2 * i]! - e * dx, q[2 * i + 1]! - e * dy, q[2 * j]! + e * dx, q[2 * j + 1]! + e * dy);
+    const style = this.options.syzygyStyle ? this.options.syzygyStyle(s) : this.codedSyzygies ? { color: "#ffffff", ms: CODED_FLASH_MS } : {};
+    if (style !== null) this.view.flashLine(q[2 * i]! - e * dx, q[2 * i + 1]! - e * dy, q[2 * j]! + e * dx, q[2 * j + 1]! + e * dy, style);
     this.options.onSyzygy?.(s);
+  }
+
+  /** Flash a line through the bodies at each syzygy (true, the default) or not: syzygies are still detected and reported. */
+  setSyzygyLines(on: boolean): void {
+    this.syzygyLines = on;
+  }
+
+  /** Draw each syzygy line white, wide and fading slowly (true: the word's letters carry the colors), or neutral and quick (false). */
+  setCodedSyzygies(coded: boolean): void {
+    this.codedSyzygies = coded;
   }
 
   /** Draw the trails as dots at the accepted integrator steps (true) or as curves (false). */
@@ -236,6 +287,7 @@ export class LiveOrbit {
       const dot = new Float64Array(this.y.length);
       const emit = (t: number, s: Float64Array) => {
         while (this.pendingSyzygies.length > 0 && this.pendingSyzygies[0]!.t <= t) this.showSyzygy(this.pendingSyzygies.shift()!);
+        while (this.pendingCrossings.length > 0 && this.pendingCrossings[0]!.t <= t) this.showCrossing(this.pendingCrossings.shift()!);
         while (this.pendingCharts.length > 0 && this.pendingCharts[0]!.t <= t) {
           const c = this.pendingCharts.shift()!;
           this.showChart(c.chart, c.t);
@@ -261,6 +313,10 @@ export class LiveOrbit {
             this.stepChart = chart;
           }
           this.pendingSteps.push({ t: stepper.t, y: stepper.y.slice(), regularized: chart !== null });
+          if (this.sectionEvents !== null) {
+            const dir = this.options.section!.direction;
+            for (const c of this.sectionEvents.scan(stepper)) if (c.t > 1e-9 && (dir === undefined || c.direction === dir)) this.pendingCrossings.push(c);
+          }
           if (this.syzygies === null) return;
           // Keep this period's syzygies: after a start syzygy's echo, before T − δ.
           const end = this.loop !== null ? this.loop.period * (1 - 1e-7) : Infinity;
@@ -286,6 +342,7 @@ export class LiveOrbit {
         trace.begin(0, this.start0);
         this.pendingSteps = []; // steps past T belong to the discarded continuation
         this.beginSyzygies(this.start0);
+        this.beginSection(this.start0);
         this.beginCharts(0);
         target -= loop.period;
         this.periods += 1;

@@ -4,7 +4,11 @@
 // Behind a button in the corner, the shape sphere with the orbit's shape curve.
 // At each syzygy a line flashes through the bodies, and the syzygy word (middle
 // bodies, 1-based; "|" between periods) builds up at the bottom.
-// Optional URL parameters: ?set=<id>&k=<index>&rotating=1&info=1&sphere=1&speed=<time units per second>&tol=<tolerance>&steps=1
+// With "color syzygies" (?coded=1), each letter of the word takes the color of the middle
+// body and the word is drawn big; the syzygy lines are white and fade slowly, so a few
+// are on screen together.
+// ?syzygies=0 leaves them out: no lines, no word, no color checkbox.
+// Optional URL parameters: ?set=<id>&k=<index>&rotating=1&info=1&sphere=1&speed=<time units per second>&tol=<tolerance>&steps=1&coded=1&syzygies=0
 
 import "../../viz/viz.css";
 import "../page.css";
@@ -45,20 +49,38 @@ requestAnimationFrame(renderSphere);
 const wordEl = document.getElementById("word")!;
 let word = "";
 const showWord = () => {
-  const MAX = 90;
-  wordEl.textContent = word.length > MAX ? "…" + word.slice(word.length - MAX) : word;
+  const MAX = codedBox.checked ? 40 : 90; // letters shown (fewer when big)
+  const shown = word.length > MAX ? "…" + word.slice(word.length - MAX) : word;
+  const { bodies } = currentTheme();
+  // Coded: each letter 1, 2, 3 in its body's color.
+  wordEl.replaceChildren(...[...shown].map((c) => {
+    if (!codedBox.checked || !"123".includes(c)) return c;
+    const b = document.createElement("b");
+    b.textContent = c;
+    b.style.color = bodies[Number(c) - 1]!;
+    return b;
+  }));
+  wordEl.classList.toggle("big", codedBox.checked);
   wordEl.hidden = word.length === 0;
 };
 
+const showSyzygies = params.get("syzygies") !== "0";
 const live = new LiveOrbit(document.getElementById("orbit")!, document.getElementById("overlay")!, {
   onSample: (y) => { if (shape !== null) { shape.shape(y, s); sphere.push(s); } },
-  onSyzygy: (z) => { word += String(z.middle + 1); showWord(); },
+  ...(showSyzygies ? { onSyzygy: (z: { middle: number }) => { word += String(z.middle + 1); showWord(); } } : {}),
   speed: 1,
   // Long periods (up to T ≈ 200) need a tight tolerance to close: see test/initial-conditions.test.ts.
   tolerance: Number(params.get("tol") ?? 1e-14),
   trailLength: 2000,
   showSteps: params.get("steps") === "1",
 });
+
+// "color syzygies": the letters of the word in the middle body's color, big, and the lines white and slow to fade. Also ?coded=1.
+const codedBox = document.getElementById("coded") as HTMLInputElement;
+codedBox.checked = params.get("coded") === "1";
+codedBox.parentElement!.hidden = !showSyzygies;
+live.setCodedSyzygies(codedBox.checked);
+codedBox.addEventListener("change", () => { live.setCodedSyzygies(codedBox.checked); showWord(); });
 
 // "steps": draw the trails as dots at the integrator's accepted steps instead of
 // curves (which are drawn from dense output between steps). Also ?steps=1.
@@ -191,7 +213,7 @@ function start(e: Entry): void {
   head.append(title, toggle);
   info.replaceChildren(head, body);
 
-  const onPeriod = (c: number) => { closure.textContent = c.toExponential(1); word += " | "; showWord(); };
+  const onPeriod = (c: number) => { closure.textContent = c.toExponential(1); if (showSyzygies) { word += " | "; showWord(); } };
   word = "";
   showWord();
   live.start(masses, y0, framing(sys, y0, T, theta, frame), period !== undefined

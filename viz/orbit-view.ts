@@ -12,6 +12,18 @@ import type { Theme } from "./theme.ts";
 
 export interface Bounds { xmin: number; xmax: number; ymin: number; ymax: number }
 
+/** Optional look (all default to the original behaviour). */
+export interface OrbitViewStyle {
+  /** Trail fade exponent: color at age fraction a is lerp(surface, body, a^fade). 1 = linear (default); > 1 keeps old trail faint longer. */
+  readonly fade?: number;
+  /** Disc radius as a multiple of the default. Default 1. */
+  readonly bodyScale?: number;
+  /** A soft disc of the body color behind each body: [radius multiple, opacity]. Default none. */
+  readonly halo?: readonly [number, number];
+  /** Draw the x and y axes through the origin. Default true. */
+  readonly axes?: boolean;
+}
+
 const DEFAULT_TRAIL = 900; // samples kept per body
 const TRAIL_WIDTH = 2;    // px, for the heaviest body
 const MIN_TRAIL_WIDTH = 0.75; // px
@@ -33,7 +45,7 @@ export class OrbitView {
   private bounds: Bounds = { xmin: -1.5, xmax: 1.5, ymin: -1, ymax: 1 };
   // size: √(m / m_max), so disc areas are proportional to the masses.
   // slot: index into theme.bodies for this body's color.
-  private bodies: { disc: THREE.Mesh; line: Line2; material: LineMaterial; geometry: LineGeometry; trail: Float32Array; size: number; slot: number }[] = [];
+  private bodies: { disc: THREE.Mesh; halo: THREE.Mesh | null; line: Line2; material: LineMaterial; geometry: LineGeometry; trail: Float32Array; size: number; slot: number }[] = [];
   private readonly trailLength: number; // samples kept per body
   private filled = 0; // samples in the trails (≤ trailLength)
   private dirty = false; // trails changed since the last render
@@ -51,14 +63,17 @@ export class OrbitView {
   private dotsVisible = false;
   private readonly dotTexture = OrbitView.circleTexture();
   // Briefly shown lines (e.g. through the bodies at a syzygy), fading out.
-  private flashes: { line: Line2; material: LineMaterial; born: number }[] = [];
+  private flashes: { line: Line2; material: LineMaterial; born: number; ms: number }[] = [];
   // A line joining two bodies (e.g. a regularized pair), kept up to date at each render.
   private readonly link: Line2;
   private readonly linkMaterial: LineMaterial;
   private linkPair: readonly [number, number] | null = null;
 
-  constructor(container: HTMLElement, theme: Theme, options: { trailLength?: number } = {}) {
+  private readonly style: OrbitViewStyle;
+
+  constructor(container: HTMLElement, theme: Theme, options: { trailLength?: number; style?: OrbitViewStyle } = {}) {
     this.container = container;
+    this.style = options.style ?? {};
     this.trailLength = options.trailLength ?? DEFAULT_TRAIL;
     this.theme = theme;
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -68,6 +83,7 @@ export class OrbitView {
     const axesGeometry = new THREE.BufferGeometry();
     axesGeometry.setAttribute("position", new THREE.Float32BufferAttribute([-1e3, 0, 0, 1e3, 0, 0, 0, -1e3, 0, 0, 1e3, 0], 3));
     this.axes = new THREE.LineSegments(axesGeometry, new THREE.LineBasicMaterial({ color: theme.grid }));
+    this.axes.visible = this.style.axes ?? true;
     this.scene.add(this.axes);
 
     this.linkMaterial = new LineMaterial({ color: theme.text, linewidth: LINK_WIDTH, worldUnits: false, transparent: true, opacity: LINK_OPACITY });
@@ -89,6 +105,7 @@ export class OrbitView {
   setBodyCount(n: number, masses?: readonly number[], slots?: readonly number[]): void {
     for (const b of this.bodies) {
       this.scene.remove(b.disc, b.line);
+      if (b.halo) { this.scene.remove(b.halo); b.halo.geometry.dispose(); (b.halo.material as THREE.Material).dispose(); }
       b.disc.geometry.dispose();
       (b.disc.material as THREE.Material).dispose();
       b.geometry.dispose();
@@ -101,13 +118,19 @@ export class OrbitView {
       const slot = slots?.[i] ?? i, color = this.bodyColor(slot);
       const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 32), new THREE.MeshBasicMaterial({ color }));
       disc.position.z = 1;
+      let halo: THREE.Mesh | null = null;
+      if (this.style.halo) {
+        halo = new THREE.Mesh(new THREE.CircleGeometry(1, 32), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: this.style.halo[1], depthWrite: false }));
+        halo.position.z = 0.9;
+        this.scene.add(halo);
+      }
       const geometry = new LineGeometry();
       const material = new LineMaterial({ linewidth: Math.max(MIN_TRAIL_WIDTH, TRAIL_WIDTH * size), vertexColors: true, worldUnits: false });
       material.resolution.set(this.container.clientWidth, this.container.clientHeight);
       const line = new Line2(geometry, material);
       line.visible = false;
       this.scene.add(line, disc);
-      this.bodies.push({ disc, line, material, geometry, trail: new Float32Array(this.trailLength * 3), size, slot });
+      this.bodies.push({ disc, halo, line, material, geometry, trail: new Float32Array(this.trailLength * 3), size, slot });
     }
     this.filled = 0;
     this.setupDots(n);
@@ -116,15 +139,22 @@ export class OrbitView {
     this.updateDiscScale();
   }
 
-  /** Show the segment (x0, y0)–(x1, y1) briefly; it fades out over FLASH_MS. */
-  flashLine(x0: number, y0: number, x1: number, y1: number): void {
+  /**
+   * Show the segment (x0, y0)–(x1, y1) briefly; it fades out over `ms` (default FLASH_MS).
+   * With `body`, it is drawn in that body's color, or with `color` in that CSS color,
+   * twice as wide; otherwise in the text color.
+   */
+  flashLine(x0: number, y0: number, x1: number, y1: number, style: { readonly body?: number; readonly color?: string; readonly ms?: number } = {}): void {
     const geometry = new LineGeometry();
     geometry.setPositions([x0, y0, 0.5, x1, y1, 0.5]);
-    const material = new LineMaterial({ color: this.theme.text, linewidth: FLASH_WIDTH, worldUnits: false, transparent: true, opacity: 1 });
+    const material = new LineMaterial({
+      color: style.color ?? (style.body !== undefined ? this.bodyColor(style.body) : this.theme.text),
+      linewidth: style.body !== undefined || style.color !== undefined ? 2 * FLASH_WIDTH : FLASH_WIDTH, worldUnits: false, transparent: true, opacity: 1,
+    });
     material.resolution.set(this.container.clientWidth, this.container.clientHeight);
     const line = new Line2(geometry, material);
     this.scene.add(line);
-    this.flashes.push({ line, material, born: performance.now() });
+    this.flashes.push({ line, material, born: performance.now(), ms: style.ms ?? FLASH_MS });
   }
 
   setBounds(bounds: Bounds): void {
@@ -200,6 +230,7 @@ export class OrbitView {
     for (let i = 0; i < this.bodies.length; i++) {
       const b = this.bodies[i]!, x = q[2 * i]!, y = q[2 * i + 1]!;
       b.disc.position.set(x, y, 1);
+      b.halo?.position.set(x, y, 0.9);
       if (full) b.trail.copyWithin(0, 3); // drop the oldest sample
       const k = full ? this.trailLength - 1 : this.filled;
       b.trail[3 * k] = x;
@@ -225,7 +256,10 @@ export class OrbitView {
     this.linkMaterial.color.set(theme.text);
     this.renderer.setClearColor(theme.surface);
     (this.axes.material as THREE.LineBasicMaterial).color.set(theme.grid);
-    for (const b of this.bodies) (b.disc.material as THREE.MeshBasicMaterial).color.set(this.bodyColor(b.slot));
+    for (const b of this.bodies) {
+      (b.disc.material as THREE.MeshBasicMaterial).color.set(this.bodyColor(b.slot));
+      if (b.halo) (b.halo.material as THREE.MeshBasicMaterial).color.set(this.bodyColor(b.slot));
+    }
     if (this.filled >= 2) this.updateTrails();
     this.dotsDirty = true;
   }
@@ -242,7 +276,7 @@ export class OrbitView {
   private fadeFlashes(): void {
     const now = performance.now();
     this.flashes = this.flashes.filter((f) => {
-      const age = (now - f.born) / FLASH_MS;
+      const age = (now - f.born) / f.ms;
       if (age < 1) { f.material.opacity = 1 - age; return true; }
       this.scene.remove(f.line);
       f.line.geometry.dispose();
@@ -328,7 +362,7 @@ export class OrbitView {
       const body = new THREE.Color(this.bodyColor(b.slot));
       const colors = new Float32Array(n * 3);
       for (let k = 0; k < n; k++) {
-        c.copy(surface).lerp(body, (k + 1) / n);
+        c.copy(surface).lerp(body, ((k + 1) / n) ** (this.style.fade ?? 1));
         colors[3 * k] = c.r; colors[3 * k + 1] = c.g; colors[3 * k + 2] = c.b;
       }
       // LineGeometry reallocates on every call; fine for a few bodies × trailLength points.
@@ -356,7 +390,11 @@ export class OrbitView {
 
   private updateDiscScale(): void {
     const span = Math.max(this.bounds.xmax - this.bounds.xmin, this.bounds.ymax - this.bounds.ymin);
-    for (const b of this.bodies) b.disc.scale.setScalar(BODY_RADIUS * span * b.size);
+    for (const b of this.bodies) {
+      const r = BODY_RADIUS * span * b.size * (this.style.bodyScale ?? 1);
+      b.disc.scale.setScalar(r);
+      if (b.halo) b.halo.scale.setScalar(r * this.style.halo![0]);
+    }
   }
 
   /** Fit the bounds into the container, preserving aspect ratio. */
