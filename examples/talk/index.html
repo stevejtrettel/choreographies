@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Choreographies: talk</title>
+  </head>
+  <body>
+    <main id="deck">
+      <!-- Slide 0: a familiar three-body system, integrated live: Sun, Earth, Moon (exaggerated proportions), with the Moon magnified in the corner. -->
+      <section class="slide live" data-src="../planets/"></section>
+      <!-- Slide 1: the periodic-orbit catalog, live. `data-src` is loaded only while the slide is showing. -->
+      <section class="slide live" data-src="../initial-conditions/?syzygies=0"></section>
+      <!-- Slide 2: brake (free-fall) orbits: the same catalog, on Li & Liao's free-fall set. -->
+      <section class="slide live" data-src="../initial-conditions/?set=li-liao-2018-free-fall&k=0&syzygies=0"></section>
+      <!-- Slide 3: the space of free-fall starts: bodies 1 and 2 pinned, body 3 follows the mouse over the shaded triangle; click to drop it. -->
+      <section class="slide live" data-src="../drop/"></section>
+      <!-- Slide 4: syzygies. Each line is drawn through the bodies and colored by the middle body; the word spells the colors. -->
+      <section class="slide live" data-src="../initial-conditions/?set=suvakov-li-liao&k=1&coded=1"></section>
+      <!-- Slide 5: accuracy. RK4 (fixed step) and adaptive DOP853 on one clock: they agree, then pull apart. -->
+      <section class="slide live" data-src="../integrator-comparison/?x=0.05&y=0.3&speed=0.5&h=0.003"></section>
+      <!-- Slide 6: the 8th-order integrator alone, on a start near the bottom-right corner of the triangle (near the collision of 2 and 3): DOP853 stops at a near-collision about 5 seconds in. Click the triangle to try others. Tick "regularize" to carry on past it. -->
+      <section class="slide live" data-src="../free-fall/?x=0.38&y=0.16&reg=0"></section>
+      <!-- Slide 7: Kepler regularization: z = sqrt(q) turns a collision into a smooth passage through 0. Slide the angular momentum to 0. -->
+      <section class="slide live" data-src="../regularization/?mode=2"></section>
+      <!-- Slide 8: the spaces that regularize one orbit: the shape sphere and a Levi-Civita double cover for each pair (left), Lemaitre's single cover (right), the Cartesian orbit in the middle. -->
+      <section class="slide live" data-src="../covers/"></section>
+      <!-- Slide 9: two regularizations of one orbit; the chart is the distance between them, and the orbit is cut off where they part ways. -->
+      <section class="slide live" data-src="../two-regularizations/"></section>
+      <!-- Slide 10: the triangle colored by the first 1 to 5 syzygies; click a start to run its orbit through that many and stop. -->
+      <section class="slide live" data-src="../syzygy-triangle/"></section>
+      <!-- Slide 11: the census map with the letters slider (starting at 5 letters), zoom and pan; click a start to watch its orbit and word. -->
+      <section class="slide live" data-src="../syzygy-orbits/?L=5"></section>
+      <!-- Slide 12: the art, part 1: every start in the whole plane, colored by its syzygy word (12 curved copies of the triangle). Scroll to zoom; [ and ] change the letters. -->
+      <section class="slide live" data-src="../syzygy-plane/"></section>
+      <!-- Slide 13: the art, part 2: the curves that divide the words, as strokes weighted by the letter at which they split; colors off to start (white curves on black), with a checkbox to turn them on. -->
+      <section class="slide live" data-src="../syzygy-art/#f=0"></section>
+    </main>
+    <nav id="nav" aria-label="Slides">
+      <button id="prev" aria-label="Previous slide">‹</button>
+      <span id="count"></span>
+      <button id="next" aria-label="Next slide">›</button>
+    </nav>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

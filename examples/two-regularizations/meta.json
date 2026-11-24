@@ -1,0 +1,5 @@
+{
+  "title": "Two regularizations: when they part ways (talk)",
+  "description": "One free-fall start integrated by two independent regularizations at once: switching Levi-Civita (drawn) and Lemaître's global one (shadowing it). The chart shows the distance between them as a fraction of the size, which creeps up with the chaos. Where it passes 1e-3 (or they disagree about a syzygy), the orbit is cut off: past that point we don't know which, if either, is right. Click the triangle to choose another start.",
+  "order": 5
+}

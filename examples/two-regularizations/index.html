@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Two regularizations</title>
+    <style>
+      html, body { height: 100%; }
+      body { display: flex; }
+      #left { flex: 1.35; min-width: 0; position: relative; }
+      #orbit { position: absolute; inset: 0; cursor: crosshair; }
+      #right { flex: 1; min-width: 0; display: flex; flex-direction: column; border-left: 1px solid var(--border); }
+      #right header { padding: 14px 18px 8px; }
+      #right h1 { font-size: 16px; font-weight: 600; }
+      #right .sub { margin: 4px 0 0; font-size: 12.5px; }
+      .sub b { color: var(--text); font-weight: 600; }
+      #chart-pane { flex: 1; min-height: 0; border-top: 1px solid var(--border); padding: 4px 8px 0; position: relative; }
+      #chart { position: absolute; inset: 4px 8px 0 8px; }
+      #trust { position: absolute; top: 12px; left: 14px; right: 14px; pointer-events: none; font-size: 14px; }
+      #trust.ok { color: var(--text-2); }
+      #trust.ended { color: var(--text); font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <section id="left">
+      <div id="orbit"></div>
+      <div id="overlay" class="overlay" hidden></div>
+      <div id="trust" class="census-meta"></div>
+    </section>
+    <section id="right">
+      <header>
+        <h1 id="title">Two regularizations, one orbit</h1>
+        <p class="sub">Drawn: <b>switching Levi-Civita</b>. Shadowing it, invisibly: <b>Lemaître's global regularization</b>. Same start, same tolerance. The chart is how far apart they are. Click in the picture to drop body 3 somewhere else.</p>
+      </header>
+      <div id="chart-pane"><div id="chart"></div></div>
+    </section>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

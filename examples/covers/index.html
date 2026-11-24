@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Covers</title>
+    <style>
+      html, body { height: 100%; overflow: hidden; }
+      body { display: grid; grid-template-columns: 4fr 3fr 3.4fr; gap: 1px; background: var(--border); }
+      body > section, .grid > div { background: var(--surface); position: relative; min-width: 0; min-height: 0; }
+      .grid { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 1px; background: var(--border); }
+      .view { position: absolute; inset: 0; }
+      .cap { position: absolute; top: 8px; left: 10px; right: 10px; z-index: 2; font-size: 12.5px; color: var(--text-2); pointer-events: none; line-height: 1.35; }
+      .cap b { color: var(--text); font-weight: 600; }
+      #time { position: absolute; left: 10px; bottom: 8px; z-index: 2; font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+    </style>
+  </head>
+  <body>
+    <section class="grid">
+      <div><div class="view" id="cart"></div><div class="cap"><b>Cartesian</b>: the shape sphere</div></div>
+      <div><div class="view" id="lc0"></div><div class="cap"><b>Levi-Civita, bodies 1–2</b>: double cover, branched at B12 and its antipode</div></div>
+      <div><div class="view" id="lc1"></div><div class="cap"><b>Levi-Civita, bodies 2–3</b>: double cover, branched at B23 and its antipode</div></div>
+      <div><div class="view" id="lc2"></div><div class="cap"><b>Levi-Civita, bodies 3–1</b>: double cover, branched at B31 and its antipode</div></div>
+    </section>
+    <section>
+      <div class="view" id="q"></div>
+      <div class="cap"><b>The orbit</b>: Cartesian space, equal masses, from rest</div>
+      <div id="time"></div>
+    </section>
+    <section>
+      <div class="view" id="cover"></div>
+      <div class="cap"><b>Lemaître</b>: one CP¹, 4:1 over the shape sphere, branched at all three collisions</div>
+    </section>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

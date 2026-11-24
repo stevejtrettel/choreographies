@@ -1,0 +1,5 @@
+{
+  "title": "Sun, Earth, Moon (talk)",
+  "description": "A familiar three-body system, integrated live with the same Newtonian integrator as everything else: a Sun, an Earth and a Moon, with exaggerated masses and distances so the Moon is visible (the Earth is 1% of the Sun's mass; the Moon orbits at about a third of the Earth's Hill radius, where it is stable). The corner shows the Moon's orbit around the Earth, with the direction of the Sun.",
+  "order": 9
+}

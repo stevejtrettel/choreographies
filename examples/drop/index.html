@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Drop the third mass</title>
+    <style>
+      html, body { height: 100%; overflow: hidden; }
+      #orbit { position: fixed; inset: 0; }
+      /* The picking view lies over the orbit, in the same box (viewBox), so nothing jumps when the mass is dropped. */
+      #plane { position: fixed; inset: 0; width: 100%; height: 100%; background: var(--surface); cursor: crosshair; touch-action: none; }
+      /* After the drop the triangle stays, in the background: the rest of the picking view goes, and clicks pass through. */
+      #plane.dropped { background: transparent; pointer-events: none; }
+      #plane.dropped :is(#b1, #b2, #b3, #axis, text) { display: none; }
+      #region { fill: var(--accent); fill-opacity: 0.2; stroke: var(--accent); stroke-width: 0.008; }
+      #axis { stroke: var(--grid); stroke-width: 0.006; }
+      /* Labels are drawn large and scaled down (transform), since browsers clamp tiny font sizes. */
+      .label { font-family: system-ui, sans-serif; font-size: 70px; fill: var(--text-2); }
+      #b3 { pointer-events: none; }
+      #b3.bad { opacity: 0.3; }
+      #hint { position: fixed; top: 12px; left: 14px; z-index: 2; font-size: 15px; color: var(--text-2); max-width: min(34em, calc(100vw - 28px)); }
+      #again { position: fixed; top: 12px; right: 12px; z-index: 2; }
+    </style>
+  </head>
+  <body>
+    <div id="orbit"></div>
+    <div id="overlay" class="overlay" hidden></div>
+    <svg id="plane" viewBox="-1.5 -1.1 3 2.2" preserveAspectRatio="xMidYMid meet">
+      <g transform="scale(1,-1)">
+        <line id="axis" x1="-1.5" y1="0" x2="1.5" y2="0" />
+        <path id="region" d="M 0 0 L 0.5 0 A 1 1 0 0 1 0 0.866025 Z" />
+      </g>
+      <circle id="b1" cx="-0.5" cy="0" r="0.036" />
+      <circle id="b2" cx="0.5" cy="0" r="0.036" />
+      <circle id="b3" r="0.036" visibility="hidden" />
+      <text class="label" transform="translate(-0.5 0.12) scale(0.001)" text-anchor="middle">1</text>
+      <text class="label" transform="translate(0.5 0.12) scale(0.001)" text-anchor="middle">2</text>
+    </svg>
+    <div id="hint">Bodies 1 and 2 are pinned. Move the mouse to place body 3, click to let it go.</div>
+    <button id="again" hidden>pick again (R)</button>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

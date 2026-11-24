@@ -1,0 +1,5 @@
+{
+  "title": "Talk: slide deck",
+  "description": "The slides for the group talk. Arrow keys or the buttons move between slides; live slides run the same pages as the examples. Slides are numbered from 0; the slide number is in the address (#3), so a reload stays put.",
+  "order": 0
+}
