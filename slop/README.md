@@ -11,14 +11,22 @@ or `examples/` with tests.
 npm run slop            # serves slop/ and lists its pages
 ```
 
+- `section-viewer/`: the İ = 0 section survey of the 3–4–2 island (tori, frequencies, chaos);
+  data from `slop/prototypes/section/survey.ts`.
 - `live/`: known periodic orbits, the Šuvakov (vx, vy) plane, and the shape
   sphere (click a shape to launch a brake orbit).
+
+**Prototypes** (`slop/prototypes/`): slop versions of machinery that may move into
+`src/` later, one folder per topic with a `NOTES.md`. See `slop/prototypes/README.md`.
 
 **Node scripts:**
 
 ```bash
 node slop/escape-map.ts [spacing] [--no-verify] [--trust=1e-7]
 node slop/escape-map.ts --render     # redraw from the saved results
+node slop/decay-map.ts --masses=3,4,2 --all-perms [--spacing=0.01] [--tmax=1000]  # decay-time maps, any masses (time in crossing times τ)
+node slop/decay-map.ts --masses=3,4,2 --window=0.02,0,0.14,0.05 --spacing=0.001 --name=spot-342  # zoom: the stable island
+node slop/brake-search.ts                         # periodic brake orbits in the 3–4–2 island (Newton) → output/brake-search/
 node slop/orbits.ts                  # step statistics + output/orbits.svg
 node slop/import-ics.ts <downloads>  # raw downloads → data/ics/*.json
 node slop/check-ics.ts [set-id …] [--tol=1e-14]   # closure of every orbit in data/ics/

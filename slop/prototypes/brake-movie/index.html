@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Brake orbit movie</title>
+    <style>
+      :root { --paper: #1b1a18; --ink: #ece7dc; --muted: #8a8376; }
+      html, body { margin: 0; height: 100%; background: var(--paper); color: var(--ink); font: 14px/1.4 system-ui, sans-serif; }
+      body { display: flex; flex-direction: column; }
+      header { display: flex; gap: 14px; align-items: center; padding: 10px 16px; flex-wrap: wrap; }
+      button { background: #2a2825; color: var(--ink); border: 1px solid #3a3733; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+      #info { color: var(--muted); font-variant-numeric: tabular-nums; }
+      canvas { flex: 1; width: 100%; min-height: 0; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <button id="play">pause</button>
+      <button id="restart">restart</button>
+      <label>speed <input type="range" id="speed" min="-1" max="1" step="0.01" value="0" /></label>
+      <span id="info"></span>
+    </header>
+    <canvas id="c"></canvas>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

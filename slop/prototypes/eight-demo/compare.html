@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Simó comparison</title>
+    <style>
+      body { margin: 0; padding: 20px 24px 48px; max-width: 1400px; margin-inline: auto; }
+      h1 { font-size: 18px; margin: 0 0 4px; }
+      .sub { color: var(--text-2); font-size: 13px; margin: 0 0 20px; }
+      section { margin: 0 0 28px; }
+      h2 { font-size: 14px; margin: 0 0 8px; color: var(--text); }
+      .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+      .cols > div > .who { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+      .paper { width: 100%; display: block; background: #fff; border-radius: 4px; }
+      .ours { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .ours.one { grid-template-columns: 1fr; }
+      canvas { width: 100%; display: block; border: 1px solid var(--border); border-radius: 4px; }
+      .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: center; margin-bottom: 10px; }
+      .label { font-size: 12px; color: var(--text-2); margin: 2px 0 6px; }
+      @media (max-width: 800px) { .cols, .row { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <h1>Our computation vs. Simó (2002)</h1>
+    <p class="sub">C. Simó, <i>Dynamical properties of the figure eight solution of the three-body problem</i>, Contemp. Math. 292 (2002). Left: his figures. Right: ours (in color), same frames and iterate counts.</p>
+
+    <section>
+      <h2>Fig. 2: the main zone of stability (starts on 𝒞₂ surviving 30 000 passages)</h2>
+      <div class="cols">
+        <div><div class="who">Simó</div><img class="paper" src="/eight-section/demo/simo-fig2.png" alt="Simó fig. 2" /></div>
+        <div><div class="who">ours (grid 0.0025; grey: lost, lighter = lasted longer)</div><div class="ours one"><canvas id="fig2"></canvas></div></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Fig. 5: tori of data 1–4 (left (ẋ₂, ẏ₂), right (ẋ₃, ẏ₃))</h2>
+      <div id="fig5"></div>
+    </section>
+
+    <section>
+      <h2>Fig. 6: the fun torus, data 5</h2>
+      <div id="fig6"></div>
+    </section>
+
+    <script type="module" src="./compare.ts"></script>
+  </body>
+</html>

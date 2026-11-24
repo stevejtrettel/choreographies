@@ -1,0 +1,262 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1.1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+
+\title{Poincar\'e section demos: what is computed}
+\author{}
+\date{November 2026}
+
+\usepackage{graphicx}
+\begin{document}
+\maketitle
+
+\noindent This note records exactly what is computed behind the section demos: the equations and
+how they are integrated, the two problems (Sim\'o's figure-eight section, and the $\dot I = 0$ section
+of the $3{:}4{:}2$ problem, the quasiperiodic brake search), and how the data was
+collected and checked.
+
+\section{Newton's equations}
+
+Three point masses $m_1,m_2,m_3$ in the plane, $G=1$, $M = m_1+m_2+m_3$. The state is
+$y = (q_1,q_2,q_3 \mid v_1,v_2,v_3) \in \R^{6}\times\R^{6}$, and
+\[
+  \dot q_i = v_i, \qquad \dot v_i = \sum_{j\ne i} \frac{m_j\,(q_j-q_i)}{r_{ij}^3}, \qquad r_{ij} = |q_j - q_i|.
+\]
+All our initial conditions have center of mass at the origin and zero momentum, so we are in the
+center-of-mass frame ($\sum m_i q_i = 0$) throughout.
+
+\section{Regularization of one pair}
+
+\paragraph{The system.} Fix a pair $(i,j)$, let $k$ be the third body, and $\mu = m_i + m_j$.
+The variables are $z \in \C$ with $z^2 = q_j - q_i$ (the pair's separation); $R$ and $V$, the
+position and velocity of body $k$ relative to the pair's center of mass; and a fictitious time $s$ with $dt = |z|^2\,ds$, $t$ carried as a variable. The state is
+$w = (z, z', R, V, t) \in \R^9$ ($' = d/ds$), and
+\[
+  z'' = \tfrac h2\, z + \tfrac12 |z|^2\, \bar z\, F, \qquad
+  R' = |z|^2 V, \qquad V' = |z|^2 \ddot R, \qquad t' = |z|^2,
+\]
+where
+\[
+  F = m_k\!\left[\frac{q_k - q_j}{r_{jk}^3} - \frac{q_k - q_i}{r_{ik}^3}\right], \qquad
+  \ddot R = \frac{M}{\mu}\left[\frac{m_i(q_i-q_k)}{r_{ik}^3} + \frac{m_j(q_j-q_k)}{r_{jk}^3}\right]
+\]
+(the tidal acceleration of the pair, and the third body's acceleration about the pair), and
+$h$, the pair's Kepler energy $\tfrac12|\dot q|^2 - \mu/|q|$, is not a variable: it is determined by
+a fixed total energy $E$ through
+\[
+  E = \frac{m_im_j}{\mu}\, h + \frac{\mu m_k}{2M}|V|^2 - \frac{m_im_k}{r_{ik}} - \frac{m_jm_k}{r_{jk}}.
+\]
+Here $F$, $\ddot R$ and $E$ depend on the state through $q = z^2$ and
+\[
+  q_k - q_i = R + \tfrac{m_j}{\mu}\, q, \qquad q_k - q_j = R - \tfrac{m_i}{\mu}\, q.
+\]
+
+\paragraph{Conversions.} Given $(q_1,q_2,q_3,v_1,v_2,v_3)$ at time $t$:
+\[
+\begin{aligned}
+  z &= \sqrt{q_j - q_i}\ \ (\operatorname{Re} z \ge 0), &\quad z' &= \tfrac12\,(v_j - v_i)\,\bar z,\\
+  R &= q_k - \frac{m_i q_i + m_j q_j}{\mu}, & V &= v_k - \frac{m_i v_i + m_j v_j}{\mu},
+\end{aligned}
+\]
+$t$ as is, and $E$ the energy of $(q, v)$.
+
+\noindent Given $(z, z', R, V, t)$: with $q = z^2$ and $\dot q = 2z'/\bar z$,
+\[
+\begin{aligned}
+  q_i &= -\tfrac{m_k}{M} R - \tfrac{m_j}{\mu}\, q, & v_i &= -\tfrac{m_k}{M} V - \tfrac{m_j}{\mu}\, \dot q,\\
+  q_j &= -\tfrac{m_k}{M} R + \tfrac{m_i}{\mu}\, q, & v_j &= -\tfrac{m_k}{M} V + \tfrac{m_i}{\mu}\, \dot q,\\
+  q_k &= \tfrac{\mu}{M} R, & v_k &= \tfrac{\mu}{M} V,
+\end{aligned}
+\]
+at time $t$.
+
+\section{Integration}
+
+\paragraph{Integrator.} DOP853, the Dormand--Prince 8th-order Runge--Kutta method with adaptive
+step size and dense output, with local error tolerance $10^{-12}$ (relative and absolute) per step. All arithmetic is in
+standard double precision (IEEE 754, 64-bit: about 16 significant decimal
+digits).
+
+\paragraph{Switching.} An orbit is integrated in segments, each a separate DOP853 run on one system:
+Newton's equations in $t$, or the regularized system of a pair $(i,j)$ in $s$. After every accepted
+step, the chart is chosen from
+\[
+  \rho_{ij} = \frac{r_{ij}}{\min(r_{ik},\,r_{jk})}:
+\]
+the current regularized pair is kept while its $\rho \le 0.2$; otherwise the pair with the smallest
+$\rho$ is regularized if that $\rho < 0.1$; otherwise Newton's equations. When the chart changes,
+the state is converted and a new segment starts there: a fresh DOP853 run (initial step chosen anew),
+and on entering a pair, a new regularized system whose $E$ is the energy at that moment.
+
+\paragraph{Output.} At the end of every step the integrator returns the Cartesian state and its
+time $t$: directly after a Newtonian step, or converted back from $(z, z', R, V, t)$ after a
+regularized one.
+
+\section{Section crossings}
+
+The section is where a function $g$ of the state is zero: for the figure eight, $g$ is the signed
+area of the triangle; for the brake search, $g = \dot I$, counting only crossings from $+$ to $-$.
+
+We look for crossings one integration step at a time. A step goes from time $t_a$ to $t_b$, and
+besides the state at $t_b$ it gives a polynomial $y(t)$ approximating the solution on
+$[t_a, t_b]$ (the dense output).
+
+\begin{enumerate}
+\item If $g$ has opposite signs at $t_a$ and $t_b$, the orbit crossed the section during the step.
+  We find the crossing time by shrinking $[t_a, t_b]$ while keeping opposite signs at the ends:
+  cut the interval at the point where the straight line between the two end values of $g$
+  is zero, and keep the piece whose ends still have opposite signs. We stop when the interval cannot shrink further in double
+  precision, and record $y$ at that time.
+\item The orbit could also cross twice in one step and end on the same side. So if $g$ has the
+  same sign at both ends, but $\dot g$ shows it moving toward zero at $t_a$ and away from zero
+  at $t_b$, we find the extreme value of $g$ in the step. If that has the opposite sign, we
+  locate each of the two crossings as in 1.
+\end{enumerate}
+
+In a regularized segment the polynomial is in $s$, not $t$: to evaluate $y$ at a time $t$ we first
+solve $t(s) = t$.
+
+\section{The two problems}
+
+\subsection{The figure eight: Sim\'o's section}\label{sec:eight}
+
+We include this problem to test our computations, by replicating the plots in Sim\'o's paper.
+
+\paragraph{Setup.} Equal masses $m_i = \tfrac13$, energy $h=-\tfrac12$, angular momentum $c=0$
+(Sim\'o 2002).
+
+\paragraph{Section $\mathcal C$.} The syzygies: $g = $ signed area of the triangle $= 0$, both
+directions. A point of $\mathcal C$ is recorded by rotating the line of bodies onto the $x$-axis
+(with $m_1$ left of $m_2$) and reading off the velocities
+$(\dot x_2, \dot y_2, \dot x_3, \dot y_3)$; with $h$ and $c$ these fix the state. The eight crosses
+$\mathcal C$ six times per period, so the map is the \emph{6th} return; the eight is its fixed point.
+
+\paragraph{Initial conditions.} Sim\'o's slice $\mathcal C_2$: the Euler configuration
+$q_1 = (-a,0)$, $q_2 = (a,0)$, $q_3 = 0$ and velocities
+$v_1 = v_2 = -\tfrac12 v_3$, labeled by $v_3 = (\dot x_3,\dot y_3)$. Momentum and $c$ vanish by
+construction; $a$ is chosen so the energy is $h$:
+\[
+  K = \tfrac14|v_3|^2, \qquad U = \tfrac{5}{18a} = K - h \;\Rightarrow\; a = \frac{5}{18(K-h)}.
+\]
+\noindent\emph{Note.} There is a typo in Sim\'o's paper: it prints $\dot y_2 = +\tfrac12\dot y_3$
+instead of $\dot y_2 = -\tfrac12\dot y_3$. This can be seen from his initial condition for the
+figure eight, $v_3 = (0.74944\ldots,\, 1.15018\ldots)$: with $\dot y_2 = -\tfrac12\dot y_3$ it is the
+eight (a fixed point of the map, its section points constant to $2\cdot10^{-8}$ over $5000$
+returns), and with $+\tfrac12\dot y_3$ it is not.
+
+\subsection{Quasiperiodic brake search}\label{sec:island}
+
+\paragraph{Setup.} Masses $(m_A,m_B,m_C) = (3,4,2)$, $c=0$, energy $E = -M^{5/3}/2$ with
+$M = 9$ ($E \approx -19.47$). This normalizes the mean crossing time
+$\tau = M^{5/2}/(2|E|)^{3/2}$ to $1$, so all times are in crossing times.
+
+\paragraph{Section.} The maxima of the moment of inertia $I = \sum m_i|q_i|^2$: the moments when
+$\dot I = 2\sum m_i\, q_i\cdot v_i$ crosses $0$ from $+$ to $-$. The map sends each maximum to the next. Section coordinates are the \emph{shape} and its rate,
+\[
+  \zeta = -\tfrac12 + \frac{q_C - q_A}{q_B - q_A} = x' + i y' \in \C, \qquad \dot\zeta = \dot x' + i\dot y'.
+\]
+
+\paragraph{Initial conditions.} One for each point $(x,y)$ of the plane: the three bodies at rest at
+\[
+  q_A = (-\tfrac12, 0), \qquad q_B = (\tfrac12, 0), \qquad q_C = (x, y),
+\]
+then translated so the center of mass is at the origin, and scaled so the energy is $E$.
+
+Each initial condition is a point of the section: at rest $\dot I = 0$ and
+$\ddot I = 4K - 2U = -2U < 0$, so $I$ is at a maximum. Its section coordinates are $\zeta = x + iy$
+(translating and scaling do not change the shape) and $\dot\zeta = 0$.
+
+\paragraph{The zero-velocity set.} At a crossing $\dot I = 0$ and $c = 0$, so the only motion is
+the change of shape, and the system is at rest exactly when $\dot\zeta = 0$. In the section
+coordinates $(x',y',\dot x',\dot y')$ the zero-velocity set is the plane
+$Z = \{\dot x' = \dot y' = 0\}$. Every initial condition lies on $Z$.
+
+\section{Collecting and verifying the data}
+
+\paragraph{Figure eight.} An initial condition is given by $v_3 = (\dot x_3, \dot y_3)$. We run every
+point of a grid of spacing $0.0025$ on Sim\'o's fig.~2 window $[0.35,1.45]\times[0.95,1.45]$
+(88\,641 points), and every point of a grid of spacing $0.01$ on the rest of $(0,3]\times(0,3]$
+(84\,339 points).
+
+Each run uses Sim\'o's stop conditions. It stops as \emph{stable} after $30\,000$ syzygies
+($5000$ returns), as a \emph{near-collision} if two bodies come within $10^{-6}$, and as a
+\emph{near-escape} if two bodies are more than $10$ apart.
+
+\paragraph{Quasiperiodic brake search.} An initial condition is given by the position $(x,y)$ of
+$C$. We run every point of a grid of spacing $0.0005$ on $[0.045,0.105]\times[0.0005,0.045]$
+(10\,890 points); a finer grid of spacing $0.00025$ on $[0.062,0.092]\times[0.00025,0.035]$
+(12\,670 more points); and the collinear initial conditions $y = 0$, $0.045 \le x \le 0.105$, at
+spacing $0.000125$ (481 points). We also run Hristov's H1 and H2, and 20 initial conditions near
+each (42 points).
+
+Each run stops as \emph{stable} after $10\,000$ returns, and as an \emph{escape} if some pair of
+bodies is more than $20$ times as far apart as the widest pair at $t = 0$.
+
+\paragraph{What is saved.} For each initial condition that ran at least 50 returns, its section
+points: the initial one and one per return, in single precision (about 7 digits). For every
+initial condition, a one-line summary: how many returns it reached and how it stopped. In all:
+172\,980 initial conditions for the figure eight (8\,072 stable, 1.0 GB of section points) and
+24\,083 for the brake search (6\,644 stable, 1.1 GB).
+
+\paragraph{Comparison with the global regularization.} To check the data we ran 1{,}526 initial
+conditions a second time, identically except that the equations are the global regularization
+(all pairs regularized at once, one smooth system in a fictitious time) instead of our
+one-pair-at-a-time switching. The initial conditions were drawn from both problems: 200 stable
+and 200 lost figure-eight initial conditions, 60 stable and 150 lost brake initial conditions, all
+chosen at random away from the edge of the stable region, and 916 brake initial conditions on
+that edge (a stable one next to a lost one on the grid, or the reverse). Each pair of runs is
+compared return by return, by the largest distance between corresponding section points.
+
+\emph{Stable initial conditions.} The two methods agree on stability in 259 of 260 cases. The
+section points agree closely for a long time: for the figure eight the largest difference over
+the first 1{,}000 returns has median $10^{-6}$, and $2\times10^{-5}$ over 5{,}000; for the brake
+problem it is $4\times10^{-8}$ over 1{,}000 returns and $4\times10^{-6}$ over all 10{,}000.
+These are far below anything visible in the plots: dividing the plotted region into a
+$64\times64$ grid, the two runs fill the same cells (median overlap $0.999$). A few long runs
+separate late, but still draw nearly the same picture. Our own method at the tighter tolerance
+$10^{-13}$ agrees with itself at $10^{-12}$ just as well.
+
+\emph{Lost initial conditions.} In all 350, both methods find the orbit is lost. When it is
+lost is sensitive, as one expects for a chaotic orbit: the return at which the run stops agrees
+within a factor of two in about $80$--$90\%$ of cases, and for the figure eight whether it ends
+by escape or by close approach differs in about one case in five. We therefore trust which
+initial conditions are lost, but not the exact stopping return or the kind of ending.
+
+\emph{The edge of the stable region.} Here the two methods disagree on stability for 111 of
+the 916 brake initial conditions (12\%), and about one in ten of the runs both call stable
+separate by a visible amount. These are orbits that stay near a torus for a long time before
+leaving. Pixels on the edge of the stable region are therefore not reliable, and are the ones to
+recompute at higher precision; away from the edge, the classification and the pictures are.
+We did not test the edge for the figure eight, whose main check is different: our pictures of
+its section reproduce Sim\'o's plots.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{/Users/stevetrettel/Code/choreographies/output/eight-section/compare-simo.png}
+\caption{Figure eight, initial conditions in the $(\dot x_3,\dot y_3)$ window of Sim\'o's fig.~2.
+Left: Sim\'o's fig.~2. Middle: ours, black where the run stays stable for all $30\,000$
+syzygies. Right: both overlaid; black where both are stable, blue Sim\'o only, orange ours only.}
+\end{figure}
+
+The pictures of individual orbits match as well. Figures 2 and 3 show two of Sim\'o's examples,
+his initial conditions run with our computation and plotted in his coordinates.
+
+\begin{figure}[h]
+\centering
+\includegraphics[page=2,width=\textwidth,trim=0 40 0 55,clip]{/Users/stevetrettel/Code/choreographies/output/eight-section/simo-comparison-bw.pdf}
+\caption{Sim\'o's data 1: $(\dot x_3,\dot y_3)=(0.74,1.1525)$ on $\mathcal C_2$, $10\,000$ returns. Left $(\dot x_2,\dot y_2)$, right $(\dot x_3,\dot y_3)$. Top: Sim\'o's fig.~5. Bottom: ours.}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[page=6,width=\textwidth,trim=0 40 0 55,clip]{/Users/stevetrettel/Code/choreographies/output/eight-section/simo-comparison-bw.pdf}
+\caption{Sim\'o's data 5: $(\dot x_3,\dot y_3)=(0.9,1.28)$ on $\mathcal C_2$, $30\,000$ returns. Same layout; top: Sim\'o's fig.~6. Bottom: ours.}
+\end{figure}
+
+\end{document}
