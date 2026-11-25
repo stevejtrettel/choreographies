@@ -41,7 +41,8 @@ export function sAtTime(stepper: Stepper, system: RegularizedSystem, t: number, 
   const tLo = scratch[ti]!;
   stepper.interpolate(hi, scratch);
   const tHi = scratch[ti]!;
-  let s = tHi === tLo ? lo : lo + ((hi - lo) * (t - tLo)) / (tHi - tLo);
+  // Clamped: at a step end, rounding can put the secant guess just outside [lo, hi].
+  let s = tHi === tLo ? lo : Math.min(hi, Math.max(lo, lo + ((hi - lo) * (t - tLo)) / (tHi - tLo)));
   for (let it = 0; it < 100; it++) {
     stepper.interpolate(s, scratch);
     const f = scratch[ti]! - t;
