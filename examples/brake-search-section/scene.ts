@@ -50,7 +50,7 @@ export const island: Scene = {
 
   liveReturns: 100000, // drawn as they come (≈ 2 min for all); a new launch stops it
   run(x, y, returns, onPoint) {
-    const r = sectionRun(x, y, returns, 1e-12, "switching", onPoint), points = new Float32Array(4 * r.points.length);
+    const r = sectionRun(x, y, returns, { onPoint }), points = new Float32Array(4 * r.points.length);
     r.points.forEach((p, k) => points.set(p, 4 * k));
     return { points, fate: r.stopped === "returns" ? "stable" : r.stopped === "escape" ? "escape" : "other", crossings: r.points.length - 1 };
   },

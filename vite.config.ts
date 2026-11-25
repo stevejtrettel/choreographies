@@ -42,7 +42,15 @@ export default defineConfig(({ mode }) => {
   }
   return {
     root: dir,
-    plugins: [serveData("/census", "census"), serveData("/figure-eight-section/data", "section/figure-eight"), serveData("/brake-search-section/data", "section/brake-search"), serveData("/art", "art"), serveData("/decay", "decay"), serveData("/section", "section/survey", "output"), serveData("/eight-section", "eight-section/survey", "output")],
+    plugins: [
+      serveData("/census", "census"),
+      serveData("/art", "art"),
+      serveData("/decay", "decay"),
+      serveData("/figure-eight-section/data", "section/figure-eight"),
+      serveData("/brake-search-section/data", "section/brake-search"),
+      serveData("/section", "section/survey", "output"),
+      serveData("/eight-section", "eight-section/survey", "output"),
+    ],
     server: { open: "/" },
     build: { outDir: `../output/${dir === "slop" ? "slop-site" : "site"}`, emptyOutDir: true, rollupOptions: { input: pages } },
   };

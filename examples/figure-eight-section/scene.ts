@@ -37,7 +37,7 @@ export const eight: Scene = {
 
   liveReturns: 100000, // drawn as they come (≈ 40 s for all); a new launch stops it
   run(x, y, returns, onPoint) {
-    const r = sectionRun(x, y, PASSAGES_PER_MAP * returns, 1e-12, onPoint), points = new Float32Array(4 * r.points.length);
+    const r = sectionRun(x, y, PASSAGES_PER_MAP * returns, { onPoint }), points = new Float32Array(4 * r.points.length);
     r.points.forEach((p, k) => points.set(p, 4 * k));
     const fate: Fate = r.stopped === "returns" ? "stable" : r.stopped === "collision" ? "collision" : r.stopped === "escape" ? "escape" : "other";
     return { points, fate, crossings: r.passages };

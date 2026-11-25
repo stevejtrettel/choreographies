@@ -56,10 +56,10 @@ export interface SectionRun {
 
 /**
  * Iterate the start v3 = (x, y) for up to `passages` passages through 𝒞. Simó's stops: a pair
- * closer than 1e-6 ("collision"), or a pair farther than 10 ("escape"). `onPoint`, if given, sees
+ * closer than 1e-6 ("collision"), or a pair farther than 10 ("escape"). Options: `tol` (default 1e-12) and `onPoint`, which sees
  * each map point as it is found.
  */
-export function sectionRun(x: number, y: number, passages: number, tol = 1e-12, onPoint?: (p: SectionPoint) => void): SectionRun {
+export function sectionRun(x: number, y: number, passages: number, { tol = 1e-12, onPoint }: { tol?: number; onPoint?: ((p: SectionPoint) => void) | undefined } = {}): SectionRun {
   const t0 = Date.now();
   const st = new RegularizedStepper(system, { rtol: tol, atol: tol });
   const events = new EventLocator({ g: (_, s) => signedArea(s), slope: (_, s) => signedAreaRate(s) }, 12);

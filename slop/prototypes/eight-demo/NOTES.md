@@ -358,3 +358,8 @@ Trackpad pinch / two-finger scroll not testable here: Steve to try.
 The page (orbit.html, map.ts, section.ts, look.ts, torus-worker.ts, torus.html) is superseded by
 ../section-demo/ (generic, scene-based). The research files here stay: naff*, resonances.py,
 compare*, simo-figs.py, accuracy.ts, pack-map.ts (map.bin etc. are no longer read by the new demo).
+
+## Removed (2026-11-24)
+
+The first viewer (orbit.html/ts, section.ts, map.ts, look.ts, torus.html/ts, torus-worker.ts) became
+viz/section/ and was deleted; it is in git history before this date. The comparison scripts stay.

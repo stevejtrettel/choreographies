@@ -31,7 +31,7 @@ const f = (v: number | null) => (v === null ? "   —   " : v.toFixed(7));
 
 for (const c of CASES.filter((_, i) => !only || only.includes(i))) {
   const runs: [string, Integrator, number][] = [["switching 1e-12", "switching", 1e-12], ["Lemaître 1e-12", "lemaitre", 1e-12], ["switching 1e-13", "switching", 1e-13]];
-  const out = runs.map(([label, integ, tol]) => ({ label, r: sectionRun(c.x, c.y, crossings, tol, integ) }));
+  const out = runs.map(([label, integ, tol]) => ({ label, r: sectionRun(c.x, c.y, crossings, { tol, integrator: integ }) }));
   console.log(`\n${c.label}: start (${c.x.toFixed(9)}, ${c.y.toFixed(9)})`);
   for (const { label, r } of out) {
     const a = analyze(r.points);

@@ -45,8 +45,8 @@ export function makeStepper(kind: Integrator, tol: number): Stepper {
 }
 
 /** The section points (maxima of I) of the rest start (x, y): the start itself, then up to `count` more. */
-/** `onPoint`, if given, sees each section point as it is found (for drawing a torus as it grows). */
-export function sectionRun(x: number, y: number, count: number, tol = 1e-12, integrator: Integrator = "switching", onPoint?: (p: SectionPoint) => void): SectionRun {
+/** Options: `tol` (default 1e-12), `integrator` (default switching Levi-Civita), and `onPoint`, which sees each section point as it is found (for drawing a torus as it grows). */
+export function sectionRun(x: number, y: number, count: number, { tol = 1e-12, integrator = "switching", onPoint }: { tol?: number; integrator?: Integrator; onPoint?: ((p: SectionPoint) => void) | undefined } = {}): SectionRun {
   const t0 = Date.now();
   const st = makeStepper(integrator, tol), m = system.masses;
   // İ = 2 Σ m q·v; Ï = 4K − 2U (Lagrange–Jacobi).
