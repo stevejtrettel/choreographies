@@ -1,0 +1,26 @@
+{
+  // Typecheck for this page alone (the root tsconfig does not cover gallery/):
+  //   npx tsc --noEmit -p gallery/art-braids
+  // Bundler resolution and vite types, as the page is served by vite; the
+  // shared art kit resolves as in vite.config.ts.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "paths": {
+      "math-art-kit/*": ["../../../math-art/kit/*"],
+      "three": ["../../node_modules/@types/three"],
+      "three/*": ["../../node_modules/@types/three/*"]
+    }
+  },
+  "include": ["./*.ts"]
+}
