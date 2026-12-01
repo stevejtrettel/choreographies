@@ -12,6 +12,7 @@ npm run dev          # the examples in the browser: a main page with one card pe
 npm test             # tests (node --test)
 npm run typecheck    # strict TypeScript; src/ is also checked without DOM/Node types
 npm run slop         # the experimental pages in slop/
+npm run figures      # the paper's figures, to figures/out/ (see figures/README.md)
 ```
 
 There is no build step: Node runs the `.ts` sources directly.
@@ -28,6 +29,7 @@ src/        the mathematics: model, integrator, coordinates, initial conditions
             (no DOM, no Node APIs; checked by src/tsconfig.json)
 viz/        drawing: orbit view, region picker, shape sphere, theme, live runner
 examples/   pages; examples/index.html lists one card per folder
+figures/    scripts that draw the paper's figures; figures/out/ holds the PDFs
 data/       inputs as JSON; data/ics/ holds initial conditions from papers
 test/       tests of src/
 docs/       plans and decisions; index in docs/README.md
@@ -35,7 +37,7 @@ slop/       experiments and one-off scripts (see slop/README.md)
 output/     everything generated: images, results, builds (gitignored)
 ```
 
-Dependencies run one way: `examples/ → viz/ → src/`. Code in `slop/` may use
+Dependencies run one way: `examples/ → viz/ → src/`, and `figures/ → src/`. Code in `slop/` may use
 anything; nothing else uses `slop/`.
 
 Start with [`docs/README.md`](docs/README.md) for the plans and decisions.
