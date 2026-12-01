@@ -17,3 +17,4 @@ Rules:
 | `eight-demo/` | The figure-eight demo as it grew (design history, NOTES §1–23) and research around it: two-frequency analysis, resonances, the Simó comparison page and PDF | started 2026-11-22; page superseded by section-demo |
 | `section-demo/` | The section demo, generic: scene files (the eight first), starts map, orbit, section view, stored or live tori; the clean form of eight-demo | started 2026-11-22 |
 | `periodic-newton/` | Periodic brake orbits rebuilt from the ground up: H_k(x, y) = shape velocity at the k-th return, 2D Newton, shotgun over the island and triangle, Li–Liao equal-mass check, path animations | started 2026-11-24 |
+| `mass-survey/` | For every mass ratio: the collinear brake orbits, their exact stability along / off the line, and the size of the island around each stable one; a big new island at 0.32 : 0.32 : 0.36 | started 2026-11-25 |
