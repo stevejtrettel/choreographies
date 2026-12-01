@@ -1,6 +1,7 @@
 node_modules/
 .DS_Store
 output/
-.claude/
+.claude/*
+!.claude/launch.json
 data/art/
 data/section/
