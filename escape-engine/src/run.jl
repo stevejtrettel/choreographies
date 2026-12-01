@@ -1,0 +1,171 @@
+# The run loop: one start, from time 0 to a given time, through whatever charts the regularization asks for.
+# No integrator and no particular regularization in this file.
+#
+# A method (an integrator) is anything for which these five functions are defined, where f!(dy, y) is an
+# autonomous right-hand side (a PlainEquations or a chart's equations, which a method may recognise and
+# replace by its own form of the same equations) and the independent variable of a leg starts at 0:
+#
+#   leg = open_leg(method, f!, y0, tol)     start integrating from y0
+#   advance!(leg) -> Bool                   take one accepted step; false if the method gave up
+#   elapsed(leg)                            the independent variable reached (a plain number)
+#   current(leg)                            the state reached (read only; valid until the next advance!)
+#   flow(method, f!, y0, Δ, tol)            the state after exactly Δ of the independent variable
+#
+# Optional: reopen!(leg, method, f!, y0, tol) starts a new leg reusing an old leg's storage. It must return
+# a leg of the same kind and behave exactly as open_leg would; by default it simply calls open_leg.
+#
+# What a regularization provides is listed in regularization.jl.
+#
+# Watching a run: `observe(t, y) -> Bool`, if given, is called after every completed step that does not end
+# the run, with the time and the Cartesian state reached (derivative parts at fixed time; valid only during
+# the call). Returning true stops the run there, with status :stopped.
+#
+# Speed: the stepping of a leg happens in `plain_leg!` and `chart_leg!`, which are compiled for the exact
+# kind of leg they are given, and which create no arrays.
+
+export run_to, open_leg, reopen!, advance!, elapsed, current, flow
+
+function open_leg end
+function advance! end
+function elapsed end
+function current end
+function flow end
+reopen!(leg, method, f!, y0, tol) = open_leg(method, f!, y0, tol)
+
+"What a run carries from leg to leg."
+mutable struct RunState{NT,B}
+    y::Vector{NT}             # the Cartesian state at time t
+    t::B
+    steps::Int
+    legs::Int
+    chart_steps::Int
+    closest::Float64
+    previous::Vector{NT}      # the state one step back, in the current leg's variables
+    scratch::Vector{NT}       # a Cartesian state, for the chart rule inside a chart
+    values::Vector{B}         # work arrays for the fixed-time correction
+    rate::Vector{B}
+end
+
+"""
+Integrate the start y0 (centre of mass at rest at the origin) to the time `tend`.
+Returns (status, y, t, steps, legs, chart_steps, closest): `closest` is the smallest distance between two
+bodies seen at the end of any step; status is :ok, :stopped (by `observe`), :method_failed, :landing_failed
+or :too_many_steps;
+y is the Cartesian state at time t, with any derivative parts taken at fixed time.
+`fixed_time = false` leaves out the fixed-time correction of the derivative parts; it exists so that a
+test can show the correction matters.
+"""
+function run_to(method, y0::Vector{NT}, masses::Tuple{Real,Real,Real}, tend::Real, tol::Float64;
+                regularization = SwitchingLeviCivita(), observe = nothing, fixed_time::Bool = true,
+                maxsteps::Int = 5_000_000) where {NT}
+    B = basetype(NT); m = B.(masses); tend = B(tend)
+    reg = regularization
+    st = RunState{NT,B}(copy(y0), zero(B), 0, 0, 0, Inf, copy(y0), copy(y0), zeros(B, length(y0)), zeros(B, length(y0)))
+    plain = PlainEquations(m)
+    chart = select(reg, st.y, plain_chart(reg))
+    plain_leg = nothing; chart_leg = nothing
+    while true
+        st.legs += 1
+        if chart == plain_chart(reg)
+            plain_leg = plain_leg === nothing ? open_leg(method, plain, st.y, tol) : reopen!(plain_leg, method, plain, st.y, tol)
+            status, chart = plain_leg!(st, plain_leg, method, plain, reg, chart, tend, tol, maxsteps, observe)
+        else
+            eq, w0 = chart_equations(reg, chart, st.y, st.t, masses)
+            chart_leg = chart_leg === nothing ? open_leg(method, eq, w0, tol) : reopen!(chart_leg, method, eq, w0, tol)
+            status, chart = chart_leg!(st, chart_leg, method, eq, w0, reg, chart, m, tend, tol, fixed_time, maxsteps, observe)
+        end
+        status === :continue ||
+            return (; status, y = st.y, t = st.t, steps = st.steps, legs = st.legs, chart_steps = st.chart_steps, closest = st.closest)
+    end
+end
+
+"One leg in the plain chart. Returns (status, chart): :continue with the next chart, or a final status."
+function plain_leg!(st::RunState{NT,B}, leg, method, eq, reg, chart, tend::B, tol, maxsteps, observe::O) where {NT,B,O}
+    resize!(st.previous, length(st.y)); copyto!(st.previous, st.y)
+    t0 = st.t; tprev = st.t
+    while true
+        advance!(leg) || return (:method_failed, chart)
+        st.steps += 1
+        tnow = t0 + elapsed(leg)
+        if tnow >= tend
+            st.y = flow(method, eq, st.previous, tend - tprev, tol); st.t = tend
+            return (:ok, chart)
+        end
+        cur = current(leg)
+        st.closest = min(st.closest, Float64(smallest_side(cur)))
+        if observe !== nothing && observe(tnow, cur)
+            copyto!(st.y, cur); st.t = tnow
+            return (:stopped, chart)
+        end
+        next = select(reg, cur, chart)
+        if next != chart
+            copyto!(st.y, cur); st.t = tnow
+            return (:continue, next)
+        end
+        copyto!(st.previous, cur); tprev = tnow
+        if st.steps >= maxsteps
+            copyto!(st.y, cur); st.t = tnow
+            return (:too_many_steps, chart)
+        end
+    end
+end
+
+"One leg in a chart that carries its own clock. Returns (status, chart) as plain_leg! does."
+function chart_leg!(st::RunState{NT,B}, leg, method, eq, w0, reg, chart, m, tend::B, tol, fixed_time, maxsteps, observe::O) where {NT,B,O}
+    resize!(st.previous, length(w0)); copyto!(st.previous, w0)
+    τprev = zero(B)
+    while true
+        advance!(leg) || return (:method_failed, chart)
+        st.steps += 1; st.chart_steps += 1
+        cur = current(leg); τ = elapsed(leg)
+        tnow = value(clock(eq, cur))
+        if tnow >= tend
+            w = land_in_chart(method, eq, st.previous, τ - τprev, tnow, tend, tol)
+            w === nothing && return (:landing_failed, chart)
+            cartesian!(st.y, eq, w)
+            fixed_time && fix_time!(st.y, clock(eq, w), m, st.values, st.rate)
+            st.t = tend
+            return (:ok, chart)
+        end
+        cartesian!(st.scratch, eq, cur)
+        st.closest = min(st.closest, Float64(smallest_side(st.scratch)))
+        corrected = false
+        if observe !== nothing
+            fixed_time && fix_time!(st.scratch, clock(eq, cur), m, st.values, st.rate)
+            corrected = true
+            if observe(tnow, st.scratch)
+                copyto!(st.y, st.scratch); st.t = tnow
+                return (:stopped, chart)
+            end
+        end
+        next = select(reg, st.scratch, chart)
+        if next != chart
+            fixed_time && !corrected && fix_time!(st.scratch, clock(eq, cur), m, st.values, st.rate)
+            copyto!(st.y, st.scratch); st.t = tnow
+            return (:continue, next)
+        end
+        copyto!(st.previous, cur); τprev = τ
+        if st.steps >= maxsteps
+            copyto!(st.y, st.scratch); st.t = tnow
+            return (:too_many_steps, chart)
+        end
+    end
+end
+
+"""
+From the chart state `prev`, whose clock is before `tend`, find the chart state whose clock is `tend`.
+One step of length `Δstep` from prev reached the clock `tstep` ≥ tend; Newton's method on the length.
+Returns nothing if it does not converge.
+"""
+function land_in_chart(method, eq, prev::Vector{NT}, Δstep, tstep, tend, tol) where {NT}
+    B = basetype(NT); tprev = value(clock(eq, prev))
+    Δ = B(Δstep) * (tend - tprev) / (tstep - tprev)
+    for _ in 1:20
+        Δ > 0 || return nothing
+        w = flow(method, eq, prev, Δ, tol)
+        miss = value(clock(eq, w)) - tend
+        abs(miss) <= 16 * eps(B) * max(one(B), abs(tend)) && return w
+        Δ -= miss / clock_rate(eq, w)
+    end
+    nothing
+end

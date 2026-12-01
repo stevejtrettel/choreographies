@@ -1,0 +1,27 @@
+# What the run loop asks of a regularization. A regularization decides which chart a state should be
+# integrated in, and provides each chart's equations and conversions. The plain chart (Cartesian state,
+# time as the independent variable) always exists; other charts carry their own clock in the state.
+#
+#   plain_chart(reg)                              the value that names the plain chart
+#   select(reg, y, current)                       the chart the Cartesian state y should be in
+#   chart_equations(reg, chart, y, t, masses)     -> (eq, w0): the chart's equations and starting state
+# and of the equations `eq` of a chart (which are also its right-hand side, eq(dw, w)):
+#   cartesian!(y, eq, w)                          the Cartesian state of the chart state w, written into y
+#   clock(eq, w)                                  the time, as carried in w (with any derivative parts)
+#   clock_rate(eq, w)                             d(time)/d(independent variable) at w, a plain number
+#
+# All values a regularization returns from `plain_chart` and `select` must have one concrete type.
+
+export NoRegularization, plain_chart, select, chart_equations, cartesian!, clock, clock_rate
+
+function plain_chart end
+function select end
+function chart_equations end
+function cartesian! end
+function clock end
+function clock_rate end
+
+"No regularization: the plain equations throughout."
+struct NoRegularization end
+plain_chart(::NoRegularization) = nothing
+select(::NoRegularization, y, current) = nothing
