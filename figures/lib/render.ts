@@ -1,9 +1,10 @@
 // Write a figure: the .svg (the source of truth), a vector .pdf for LaTeX, and a
-// .png preview. The PDF is printed by Chromium through Playwright, which is not
-// a dependency of this repository: without it only the .svg is written.
+// .png preview. The PDF is printed by Chromium through Playwright (a dev
+// dependency). Playwright's browser is a separate download, once per computer:
 //
-//   npm install --no-save playwright && npx playwright install chromium
+//   npm run figures:setup        (= npx playwright install chromium)
 //
+// Without the browser only the .svg is written.
 // (Inkscape also converts: inkscape figure.svg --export-type=pdf.)
 
 import { execFileSync } from "node:child_process";
@@ -27,11 +28,10 @@ let browser: Browser | null | undefined;
 async function chromium(): Promise<Browser | null> {
   if (browser !== undefined) return browser;
   try {
-    // createRequire: Playwright may be installed globally (NODE_PATH), which `import` ignores.
     const playwright = createRequire(import.meta.url)("playwright") as { chromium: { launch(): Promise<Browser> } };
     browser = await playwright.chromium.launch();
   } catch {
-    console.warn("Playwright not found: writing .svg only (see figures/lib/render.ts).");
+    console.warn("Chromium for Playwright not found: writing .svg only. Run `npm run figures:setup` once.");
     browser = null;
   }
   return browser;

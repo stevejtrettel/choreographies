@@ -5,6 +5,7 @@ Each script here writes one figure of *Surveying three-body brake orbits* to
 `figures/out/` is not committed (it is gitignored): run `npm run figures` to make it.
 
 ```bash
+npm run figures:setup                # once per computer: the browser that prints the PDFs
 npm run figures                      # all of them
 node figures/brake-orbit.ts          # one of them
 ```
@@ -62,6 +63,8 @@ with 7–8.5 pt labels in Computer Modern. Include them unscaled:
   color on both sides, against a third with the hue alone.
 - **The `syzygy` coloring** of `cylinder-discs` reads `data/syzygy-map/`, which
   `node figures/compute-syzygy-map.ts` writes (see the README there).
-- **The PDF** is printed by Chromium through Playwright (`lib/render.ts`),
-  which is not a dependency of the repository. Without it the scripts write
-  the `.svg` only. The fonts come from the `katex` package.
+- **The PDF** is printed by Chromium through Playwright (`lib/render.ts`), a
+  dev dependency pinned to one version so every computer prints the same PDF.
+  Its browser is a separate download, once per computer: `npm run
+  figures:setup`. Without it the scripts write the `.svg` only. The fonts come
+  from the `katex` package.
