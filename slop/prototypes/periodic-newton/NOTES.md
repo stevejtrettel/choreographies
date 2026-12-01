@@ -241,3 +241,120 @@ safeguards. Each step costs 5 integrations. Check (`check-newton.ts`), from star
 Every run converged to |H| ≤ 3e-13, within 1e-12 of Hristov's 100-digit start. Near the
 end |H| roughly squares at each step (4e-4 → 2e-6 → 2e-9 → 1e-13), the sign that the
 finite-difference Jacobian is accurate enough.
+
+## 13. The island window with K = 22 (2026-11-24)
+
+`shotgun.ts --starts=window --K=22`: every grid point of the island window (spacing 0.001, y > 0,
+survivor or not), 6050 starts × 22 = 133100 guesses, 68 min (M1 Pro, 8 workers).
+29099 converged, 11064 not converged, 92937 stopped; 11534 at a multiple; 1869 distinct.
+`output/periodic-newton/shotgun-window-K22.{log,json}` (the file name now carries K when K ≠ 12).
+
+All, by k (1 … 22): 36, 270, 460, 412, 241, 100, 53, 28, 20, 14, 20, 18, 18, 19, 20, 16, 15, 14, 25, 25, 23, 22.
+
+In the island (`island-orbits.ts window-K22`, saved as `island-orbits-window-K22.txt`): **94 orbits**,
+14 with k ≤ 12 and 80 with 13 ≤ k ≤ 22.
+- **The old k = 11 mirror orbit is found at k = 22**, as §10 predicted: rest at (0.0778358286,
+  ±0.0260857300), half period 39.1367958 = 22 × P's, 75 hits.
+- Again almost every half period is k × P's to 4–5 digits. One exception: k = 5, (0.134010, 0.001011)
+  → (0.023413, −0.006299), half period 3.9988 × P's, 1 hit.
+- Several have half period k × P's minus ~1e-4 (e.g. 21.9999, 18.9997). Most have 1–2 hits.
+- Some rest on the axis at both ends although no start was on the axis: k = 5 (0.052935 ↔ 0.094705),
+  k = 13 (0.063984, 0.087318), k = 21 (0.073695 ↔ 0.080085).
+
+Animation: `animate-island.ts window-K22` → `output/periodic-newton/island-paths-window-K22.html`
+(8 MB). The script now takes the runs as arguments (default: island island-fine) and builds the
+orbit list from them (`island.ts`, shared with `island-orbits.ts`). Colors are handed out per k, to
+the orbits a guess at k can reach (at most 19); the other island orbits are faint rings.
+A failed guess now also fades 2 steps after it stalls (from then on it stays within 5e-4 of
+one point; stalled guesses still crawl ~1e-5 to 1e-4 per step, so a per-step test misses them).
+Display only, like the cut at the smallest |H|.
+
+Not done: compare with the island / island-fine runs (their output is on the other machine),
+the trust checks, stability.
+
+## 14. Integrating the orbits: how well they close, and the page (2026-11-25)
+
+`check-periods.ts window-K22` → `output/periodic-newton/check-periods-window-K22.txt`: each of the
+94 island orbits integrated from its start through m = 1 … 6 full periods (2k·m returns, tol 1e-13),
+error = |(x′ − x, y′ − y, ẋ′, ẏ′)| at the 2k·m-th return.
+- **One period closes**: ≤ 1e-10 for almost all, ≤ 1e-8 for every orbit except the k = 5 outlier of
+  §13 (2e-7).
+- After that the error grows by a fixed factor per period. About 20 orbits (P, H1, H2, …) stay at
+  1e-11 for all 6 periods. The rest grow 10× … 1000× per period and come apart after 3–6 periods:
+  unstable. A cheap first stability test, not yet compared with the floquet prototype.
+
+The page, `index.html` + `page.ts` (`npm run slop` → `/prototypes/periodic-newton/?run=window-K22`;
+data from `animate-island.ts`'s .json, served at `/periodic-newton/` by vite.config):
+the animation, and a live orbit (LiveOrbit, regularized, tol 1e-13). Click a dot (where it is drawn
+now) or a ring: the orbit that guess converged to runs from its rest point nearest the click.
+"Repeat one period" restarts it every 2 × half period and reports how far it misses closing; off, it
+keeps integrating. The data now has every orbit of the run (1869, `island` marked) and each guess's
+orbit index; 35 converged guesses match no orbit within 1e-6 and stay gray, not clickable.
+
+In the page, H1 misses closing by 1.5e-9 per period, against 6e-12 above. That is the stored half
+period (good to ~1e-10, cf. 12.4526137140 vs Hristov's …138): the page compares the whole state at
+t = 2 × half period, and near the rest the velocity changes like the acceleration × the time error.
+
+With "repeat" off the page now also reports each period: at every 2k-th return (peak of I, the
+island scene's section event) the distance from the start at rest, |(x′ − x, y′ − y, ẋ′, ẏ′)|, the
+same number as check-periods.ts. So an unstable orbit can be watched coming apart period by period.
+
+The page now has two modes (2026-11-25). **Orbits** (the default): every orbit of the run as its two
+rest points, for one k or all; a slider with "all" at its left end (the default). All k: island
+orbits colored by k (legend under the map); one k: a color per orbit. Orbits outside the island small
+and faint. **Newton**: the animation as before, same slider (k ≥ 1; from "all" it goes back to the
+last Newton k). Clicking launches the orbit in both modes.
+
+**The orbits outside the island** (`check-periods.ts window-K22 --outside --M=2`, the 1775 not in
+the island): all close after one period, 223 to ≤ 1e-10, 969 to 1e-10 … 1e-8, 583 to 1e-8 … 1e-6
+(none worse). So they are periodic. But in the second period the error grows by a median factor
+2e6 (quartiles 1e5 … 1e7; 10th percentile 8e3; one below 10), and 25 are lost in period 2. Against
+the island's 10 … 1000 per period for the unstable ones: these are violently unstable, as expected
+in the chaotic region. Not yet checked: whether the single one below 10 is a stable orbit away from
+the island.
+
+## 15. Stability by nudging: a cheap guess (2026-11-25)
+
+`perturb.ts window-K22`: each island orbit's start and 8 starts nudged by ε = 1e-10 in 8 directions
+of (x, y); the separation from the exact run in the section at the end of each period, median over
+directions, for 8 periods (3.5 min). `output/periodic-newton/perturb-window-K22.{txt,json}`.
+
+Pilot: P and H1 stay at ~ε for 8 periods. The unstable k = 7 island orbit (0.084530, 0.033318) grows
+27–29× per period until ~1e-3, then levels off (no longer close); the same at ε = 1e-9.
+
+**The mean growth from ε misreads stable orbits that drift first.** H2's separation goes 4e-9,
+1e-8, 1e-8, 2e-8, then stays at 2e-8: bounded, but the mean says 1.9× per period. So also the late
+growth: per period over the last 3 periods still below 1e-4.
+
+Island orbits by late growth:
+- **13 stable-looking (< 1.5)**: P, H1, H2, the k = 22 mirror orbit (0.077836, 0.026086), and
+  k = 14 (0.076711, 0.015264), 15 (0.075939, 0.039304), 15 (0.077969, 0.030737), 16 (0.069323,
+  0.010790), 19 (0.067499, 0.016176), 19 (0.081007, 0.008454), 21 (0.069232, 0.004204), 21
+  (0.073695, 0), 21 (0.085355, 0.001483). Separations after 8 periods 1e-10 … 4e-8.
+- **3 borderline (1.5–2)**: k = 21 (0.091211, 0.018070) bounces between 5e-9 and 9e-8; k = 16
+  (0.083569, 0.004831) and k = 11 (0.069454, 0.017493) grow ~2× per period, steadily. Need more
+  periods or the exact test.
+- **78 unstable**: late growth from 2.8 up; median 100× per period; the worst are past 1e-4 after
+  one period.
+
+Not done: compare with the exact test (floquet prototype) on the stable-looking and borderline ones.
+
+On the page (Orbits view), dot size = the nudge test: biggest for stable-looking (late growth
+< 1.5), then shrinking with log(late growth) to the smallest at 1e4 per period or faster (26 of the
+94 are past 1e-4 within a period or two). `animate-island.ts` reads `perturb-<run>[-outside].json`
+when present and computes the late growth from the saved separations (`lateGrowth` in `island.ts`,
+shared with `perturb.ts`). Orbits outside the island are not tested, so they keep the small faint dot.
+The big dots sit inside the island; the small ones toward its edge.
+
+**The orbits outside the island** (`perturb.ts window-K22 --outside --M=4`, 108 s on 8 cores;
+`perturb.ts` now spreads orbits over worker threads and reproduces the island table exactly):
+**none looks stable.** 1184 of 1775 are past 1e-4 within the first period (> 1e6 per period). The
+other 591 grow 10 … 1e6 per period, median 8.5e4: 10 between 10 and 100, 114 between 100 and 1e4,
+467 above. The least unstable (10–40 per period) rest near the island's edge, just outside the
+2-cell rule: k = 8 (0.079592, 0.040222), 11 (0.089514, 0.015888), 9 (0.067659, 0.025957),
+7 (0.074413, 0.043607), 6 (0.085780, 0.035774), 12 (0.092220, 0.022115); a few are far away
+(k = 1 at (2.187481, 0), (−0.088579, 0.085110), …). On the page the gray dots use the same size rule
+at about half the size.
+Orbits outside the island are now colored by k too, on the same scale with the saturation and
+contrast turned down. Seen this way: near the island (its edges, and two arms rising from its top)
+they are high k; far from it, low k.

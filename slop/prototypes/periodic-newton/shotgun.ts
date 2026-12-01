@@ -117,5 +117,5 @@ if (!isMainThread) {
     console.log(`${String(o.k).padStart(2)}   (${o.a[0].toFixed(10)}, ${o.a[1].toFixed(10).padStart(13)})   (${o.b[0].toFixed(10)}, ${o.b[1].toFixed(10).padStart(13)})   ${o.halfPeriod?.toFixed(10)}   ${o.residual.toExponential(0)}   ${o.hits}`);
 
   mkdirSync("output/periodic-newton", { recursive: true });
-  writeFileSync(`output/periodic-newton/shotgun-${which}.json`, JSON.stringify({ K, starts: starts.length, outcomes, orbits }, null, 1));
+  writeFileSync(`output/periodic-newton/shotgun-${which}${K === 12 ? "" : `-K${K}`}.json`, JSON.stringify({ K, starts: starts.length, outcomes, orbits }, null, 1));
 }

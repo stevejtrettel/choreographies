@@ -50,6 +50,7 @@ export default defineConfig(({ mode }) => {
       serveData("/brake-search-section/data", "section/brake-search"),
       serveData("/section", "section/survey", "output"),
       serveData("/eight-section", "eight-section/survey", "output"),
+      serveData("/periodic-newton", "periodic-newton", "output"),
     ],
     server: { open: "/" },
     build: { outDir: `../output/${dir === "slop" ? "slop-site" : "site"}`, emptyOutDir: true, rollupOptions: { input: pages } },
