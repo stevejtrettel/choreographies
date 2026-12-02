@@ -41,7 +41,8 @@ renderers stay separate, with no universal renderer.
 |---|---|---|---|
 | Source data, hand-curated | `data/ics/`, shared constants | committed | `data/` |
 | Published results: generated, but code needs them | census tiles, decay maps, section starts, art curves | small: committed; large: downloaded (manifest) | `data/` |
-| Scratch results | raw runs, pictures, figure PDFs, benchmarks | ignored | `output/` |
+| Scratch results | pictures, figure PDFs, benchmarks, small runs | ignored | `output/` |
+| Big data | raw runs, large datasets | outside git | `$CHOREO_DATA` (below) |
 
 Rules: anything a page, figure or test needs is in `data/` (or fetched into it), so a fresh clone
 runs. Nothing reads from `output/`; it can be deleted at any time. A result is *published* by copying
@@ -49,10 +50,29 @@ it from `output/` to `data/` (or uploading it, see Phase 4), with a line in that
 saying which command made it.
 
 **Large data lives outside git** (not Git LFS: its quota counts storage and every clone's download).
-Working datasets go to GitHub Releases (≤ 2 GB per file, no clone cost); datasets that accompany a
-paper go to Zenodo (a citable DOI). `data/manifest.json` lists each dataset (version, URL, size,
-checksum) and `npm run data:fetch <name>` downloads and checks it. The 34 MB of census tiles already
-in history stay there; rewriting history is not worth it.
+The 34 MB of census tiles already in history stay there; rewriting history is not worth it. Big data
+moves through three layers, and no computer has to hold all of it:
+
+| Layer | What | Where | Who sees it |
+|---|---|---|---|
+| **Machine** | raw output of runs on *this* computer | the computer's own data space, `$CHOREO_DATA/runs/` (internal or external disk) | that computer |
+| **Library** | processed datasets, versioned, in one uniform layout | Google Drive shared folder `choreographies-data/`, streamed (files download only when opened) | you and collaborators |
+| **Published** | what code and pages need; what accompanies a paper | GitHub Releases (≤ 2 GB per file, fetched by script); Zenodo for papers (a citable DOI) | anyone |
+
+- **Each computer has one data space**, named by the environment variable `CHOREO_DATA` and set
+  differently on each machine (a Drive folder, an external disk, or a local folder). Tools and Julia
+  read and write big data only through it, never through hard-coded paths. Each machine writes its
+  own raw runs under `$CHOREO_DATA/runs/<machine>/`, so machines never overwrite each other and no
+  machine needs another's raw data.
+- **Processing makes things uniform.** A raw run is processed into a dataset with a fixed layout,
+  `<name>/v<k>/` with a `README.md` (what, made by which command from which runs) and a few large
+  files (zips or binaries, not thousands of small files, which Drive syncs slowly). Datasets go to
+  the library; raw runs stay on the machine that made them (backed up there or on an external disk).
+- **The manifest**, `data/manifest.json`, lists every dataset: name, version, size, checksum, and
+  where it lives (a Releases URL, or its path in the library). `npm run data:fetch <name>` downloads
+  Releases datasets into `data/`; library datasets are found under `CHOREO_DATA`. A missing dataset
+  gives a clear error naming where to get it.
+- Each computer streams the library and marks *Available offline* only what it is working on.
 
 ## 2. The layout
 
@@ -123,7 +143,7 @@ JSON in `data/constants/`, read by TS, Julia and Python.
    stretch, refine, runner). Package renamed (question 7); tests split the same way.
 2. Bring the Taylor reference from `slop/julia/bench.jl` into `compute/` with its packages in
    `Project.toml`, so nothing in `compute/` reads `slop/`.
-3. Results root configurable (`CHOREO_OUTPUT`, default `output/compute/`) instead of `../../output`.
+3. Results go to `$CHOREO_DATA/runs/<machine>/` (Phase 4) instead of `../../output`; small results to `output/compute/`.
 4. DOP853 coefficients from `data/constants/dop853.json`, written once by the TS generator and read
    by both; delete the hand-copied `dop853.txt`.
 5. **Cross-language test:** TS integrates a few initial conditions and saves the states as a fixture;
@@ -150,12 +170,18 @@ JSON in `data/constants/`, read by TS, Julia and Python.
 ### Phase 4 — Data (medium)
 
 1. `data/README.md`: every folder, the command that made it, the code that reads it.
-2. `data/manifest.json` and `tools/fetch-data.ts` (`npm run data:fetch`), with checksums.
-3. Census tiles to a GitHub Release, removed from the tree (not from history), fetched on demand.
-4. Section starts and art curves published the same way, so `build:pages`, both section pages and
+2. `CHOREO_DATA`: one small module each in TS (`tools/`) and Julia (`compute/core/`) that resolves
+   the data space, the machine's run folder and a dataset by name, with a clear error when it is
+   unset or a dataset is missing. Tools and Julia drivers switched from `output/…` paths for big
+   data to it. Set it up on each computer (documented in `data/README.md`).
+3. The library: create `choreographies-data/` on Google Drive with the `<name>/v<k>/` layout; the
+   census raw runs (about 1.5 GB, on one machine) are its first dataset.
+4. `data/manifest.json` and `tools/fetch-data.ts` (`npm run data:fetch`), with checksums.
+5. Census tiles to a GitHub Release, removed from the tree (not from history), fetched on demand.
+6. Section starts and art curves published the same way, so `build:pages`, both section pages and
    syzygy-art work from a fresh clone.
-5. `vite.config.ts` data routes cleaned up: one table, no slop-only routes in the default mode.
-6. `census/stats/` (read by nothing): keep as documentation in the census README, or drop.
+7. `vite.config.ts` data routes cleaned up: one table, no slop-only routes in the default mode.
+8. `census/stats/` (read by nothing): keep as documentation in the census README, or drop.
 
 ### Phase 5 — Boundaries and page helpers (small, then optional medium)
 
