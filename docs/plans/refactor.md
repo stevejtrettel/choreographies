@@ -66,7 +66,7 @@ julia --project=escape-engine -e 'using Pkg; Pkg.instantiate()'
    [the slop rule](../decisions/2026-12-01-slop.md), [data rules](../decisions/2026-12-01-data.md).
 2. ✅ `npm run check`: typecheck (now including `scripts/`), TS tests, the Vite build (catches broken
    imports in pages), Julia tests. `npm run test:julia` on its own.
-3. Import-arrow test (`test/layers.test.ts`): reads every TS import and enforces the arrows in the
+3. ✅ Import-arrow test (`test/layers.test.ts`): reads every TS import and enforces the arrows in the
    layout decision. Current violations are named exceptions, deleted as they are fixed.
 
 ### 2. Moves (small)
@@ -100,7 +100,9 @@ julia --project=escape-engine -e 'using Pkg; Pkg.instantiate()'
 2. Audit both libraries against it, module by module, and fill the gaps. Known gap:
    `src/sections/` (no tests).
 3. Boundary fixes found on the way: `src/sections/` imports the `src/index.ts` barrel instead of
-   the modules it uses; `free-fall-symmetry` and `sections` are not exported from `src/index.ts`.
+   the modules it uses; `free-fall-symmetry` and `sections` are not exported from `src/index.ts`;
+   `viz/section/page.ts` imports `examples/page.css` (the stylesheet moves to `viz/`; named
+   exception in the layer test until then).
 
 ### 5. Reading pass with Steve (ongoing)
 
