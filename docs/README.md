@@ -34,6 +34,6 @@
 | [raw indexing](decisions/2026-10-30-raw-indexing.md) | Flat `Float64Array`s with index arithmetic; positions `[x0, y0, x1, y1, …]` |
 | [conventions and objects](decisions/2026-10-30-conventions-and-objects.md) | Montgomery's signs (`U > 0`, `L = K + U`, `H = K − U`); descriptive names; mathematical things are objects |
 | [integrator interface](decisions/2026-10-30-integrator-interface.md) | `OdeSystem`, `Stepper`, drivers; events land exactly or by interpolation |
-| [layout and arrows](decisions/2026-12-01-layout-and-arrows.md) | One role per folder; imports run one way; nothing imports `slop/`; TS and Julia meet only through files |
+| [layout and arrows](decisions/2026-12-01-layout-and-arrows.md) | Two libraries (`src/`, `compute/`); one role per folder; imports run one way; nothing imports `slop/` |
 | [slop rule](decisions/2026-12-01-slop.md) | Unreviewed code stays in `slop/`; pieces leave only when promoted, reviewed and rewritten |
-| [data rules](decisions/2026-12-01-data.md) | `data/` committed and needed, `output/` disposable, big data outside git under `$CHOREO_DATA` |
+| [data rules](decisions/2026-12-01-data.md) | `data/` committed and needed, `output/` disposable, big data outside git |
