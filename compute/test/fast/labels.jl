@@ -1,5 +1,5 @@
 # Labels: syzygies, pair tokens, the label of a run, and the extras in the runner's file.
-# The reference labels in "labels 4" are those the experiment experiments/itinerary.jl saved for the rings window
+# The reference labels in "labels 4" are those the experiment slop/escape-engine-experiments/itinerary.jl saved for the rings window
 # (output/escape-engine/experiments/itinerary-rings.txt, 2026-11-24), which reproduced the counts of the earlier
 # escape-strips work (first count 11, middle counts 21 to 65 in steps of 2).
 

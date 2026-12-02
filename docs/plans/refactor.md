@@ -42,8 +42,8 @@ are deferred (§5), not forgotten.
 - **`compute/`**, formerly `escape-engine/` (Julia 1.13, package `EscapeEngine`): a reusable core (number types,
   tableaus and DOP853, Vern9 and Taylor wrappers, Cartesian and Levi-Civita charts, the run loop,
   ForwardDiff) mixed with one study (start maps, escape detection, verdicts, labels, stretch,
-  refinement, the runner). 404 fast tests plus a slow suite. `experiments/` holds 72 one-off
-  scripts in Julia, Python, shell and PowerShell.
+  refinement, the runner). 404 fast tests plus a slow suite. Its 72 one-off experiment
+  scripts (Julia, Python, shell, PowerShell) are now in `slop/escape-engine-experiments/`.
 - **Consumers:** `examples/` (17 pages and a talk), `viz/`, `figures/` (paper figures), `scripts/`.
 - **`slop/`**: experiments, some of them toolkit candidates (Floquet and variational equations,
   periodic-orbit Newton, sections, frequency analysis).
@@ -72,7 +72,7 @@ julia --project=compute -e 'using Pkg; Pkg.instantiate()'
 ### 2. Moves (small)
 
 1. ✅ `escape-engine/` → `compute/` (folder only; the package is reorganized in step 3).
-2. `compute/experiments/` → `slop/escape-engine-experiments/`, unsorted. Paths inside them
+2. ✅ `compute/experiments/` → `slop/escape-engine-experiments/`, unsorted. Paths inside them
    that point at the package are fixed so they still run; nothing else.
 3. `papersForFun/` removed from the tree (an unpublished co-authored draft; it stays in history).
 

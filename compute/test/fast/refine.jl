@@ -1,5 +1,5 @@
 # The subdivision rule and the level-by-level driver, on constructed cases.
-# (On real data the driver is checked against an independent Python replay: experiments/refine_check.jl.)
+# (On real data the driver is checked against an independent Python replay: slop/escape-engine-experiments/refine_check.jl.)
 
 using Test
 using EscapeEngine

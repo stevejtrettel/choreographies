@@ -1,6 +1,6 @@
 # Is the machine being slowed? Every few seconds, one line to a CSV: how busy the processor is, the clock speed it is
 # actually running at, the limit the firmware is imposing, and the one temperature Windows lets us read.
-#   pwsh escape-engine/experiments/machine_watch.ps1 <minutes> [<seconds between samples, default 5>] [<name>]
+#   pwsh slop/escape-engine-experiments/machine_watch.ps1 <minutes> [<seconds between samples, default 5>] [<name>]
 # Writes output/escape-engine/runs/machine-watch-<name>.csv (appends, so a restart continues the same file).
 # Stops by itself after <minutes>. Costs about one percent of one core.
 # Columns:  busy = % Processor Utility (work done, 100 = all cores at nominal speed)

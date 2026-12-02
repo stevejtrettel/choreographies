@@ -1,8 +1,8 @@
 #!/bin/bash
 # Deep zooms on equal-mass tiles, in the configuration measured on 2026-11-24 (see the brief): a uniform base two
 # levels below the target laid over the tile, then one go to the target with factor 16 and strand-following.
-#   bash escape-engine/experiments/zoom_tiles.sh <uniform base level> <target level> <threads> <name a0 a1 b0 b1> ...
-#   each tile: its name and its window in level-11 coordinates (as in experiments/sheet-wedge14f.txt)
+#   bash slop/escape-engine-experiments/zoom_tiles.sh <uniform base level> <target level> <threads> <name a0 a1 b0 b1> ...
+#   each tile: its name and its window in level-11 coordinates (as in escape-engine-experiments/sheet-wedge14f.txt)
 # The base file is seeded with the points already computed in the tile (wedge-double.txt and adaptive-wedge14f),
 # so only the missing ones are run. With EXTRAS=1 in the environment every point carries its label (src/labels.jl):
 # then nothing is seeded, because the earlier points have no labels, and the directories are named zoomx-<name>. Everything resumes from its files if interrupted: run the same command again.
@@ -35,8 +35,8 @@ os.replace(out + ".part", out); print("seeded", n, "existing points")
 PY
   fi
   date "+$name: uniform level $BL started %H:%M:%S"
-  julia -t $TH --project=. experiments/uniform_patch.jl $BL $((a0*k)) $((a1*k)) $((b0*k)) $((b1*k)) adaptive-$Z-$name/base.txt | tail -1
+  julia -t $TH --project=../compute escape-engine-experiments/uniform_patch.jl $BL $((a0*k)) $((a1*k)) $((b0*k)) $((b1*k)) adaptive-$Z-$name/base.txt | tail -1
   date "+$name: subdivision to level $T started %H:%M:%S"
-  ADAPTIVE_FACTOR=${FACTOR:-16} ADAPTIVE_BASE=adaptive-$Z-$name/base.txt julia -t $TH --project=. experiments/adaptive.jl $BL $T $Z-$name > /dev/null 2>&1
+  ADAPTIVE_FACTOR=${FACTOR:-16} ADAPTIVE_BASE=adaptive-$Z-$name/base.txt julia -t $TH --project=../compute escape-engine-experiments/adaptive.jl $BL $T $Z-$name > /dev/null 2>&1
   date "+$name: finished %H:%M:%S"; grep "cells split\|done" $d/summary.txt | tail -4 | cut -c1-200
 done

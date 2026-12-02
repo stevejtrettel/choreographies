@@ -1,6 +1,6 @@
 #!/bin/bash
 # Does the subdivision rule find structure at other masses as it does at equal masses?
-#   MASSES=1,1,2 bash escape-engine/experiments/rule_at_masses.sh <base level> <target level> <threads>
+#   MASSES=1,1,2 bash slop/escape-engine-experiments/rule_at_masses.sh <base level> <target level> <threads>
 # Three patches of 32 x 32 base cells at seeded random places of the domain: uniform at the target level (truth),
 # then subdivided base -> target in one go without and with strand-following; scored with score_window.py.
 #   -> output/escape-engine/experiments/rule_at_masses-<tag>.txt
@@ -19,12 +19,12 @@ while n < 3:
 PY
 i=0
 while read A B; do i=$((i+1))
-  julia -t $threads --project=. experiments/uniform_patch.jl $target $((k*A)) $((k*(A+32))) $((k*B)) $((k*(B+32))) truth-$tag/patch-$i.txt | tail -1
+  julia -t $threads --project=../compute escape-engine-experiments/uniform_patch.jl $target $((k*A)) $((k*(A+32))) $((k*B)) $((k*(B+32))) truth-$tag/patch-$i.txt | tail -1
   cp ../output/escape-engine/runs/truth-$tag/patch-$i.txt $out/itinerary-truth-$tag-$i.txt
-  ADAPTIVE_NOFOLLOW=1 julia -t $threads --project=. experiments/adaptive.jl $base $target rule-$tag-plain-$i $A $((A+32)) $B $((B+32)) > /dev/null 2>&1
-  julia -t $threads --project=. experiments/adaptive.jl $base $target rule-$tag-follow-$i $A $((A+32)) $B $((B+32)) > /dev/null 2>&1
+  ADAPTIVE_NOFOLLOW=1 julia -t $threads --project=../compute escape-engine-experiments/adaptive.jl $base $target rule-$tag-plain-$i $A $((A+32)) $B $((B+32)) > /dev/null 2>&1
+  julia -t $threads --project=../compute escape-engine-experiments/adaptive.jl $base $target rule-$tag-follow-$i $A $((A+32)) $B $((B+32)) > /dev/null 2>&1
   for v in plain follow; do
-    echo "patch $i (a $A, b $B) $v: $(python experiments/score_window.py truth-$tag-$i masses-$tag/base.txt adaptive-rule-$tag-$v-$i | sed -n '1p;3p' | sed 's/runs .*//; s/  counting coloured cells too: //' | tr '\n' ' ' | cut -c1-260); new points $(cat ../output/escape-engine/runs/adaptive-rule-$tag-$v-$i/level-*.txt | grep -vc '^#')" >> $res
+    echo "patch $i (a $A, b $B) $v: $(python escape-engine-experiments/score_window.py truth-$tag-$i masses-$tag/base.txt adaptive-rule-$tag-$v-$i | sed -n '1p;3p' | sed 's/runs .*//; s/  counting coloured cells too: //' | tr '\n' ' ' | cut -c1-260); new points $(cat ../output/escape-engine/runs/adaptive-rule-$tag-$v-$i/level-*.txt | grep -vc '^#')" >> $res
   done
 done < <(tr -d '\r' < $out/rule_at_masses-patches-$tag.txt)
 date "+finished %H:%M:%S"; cat $res

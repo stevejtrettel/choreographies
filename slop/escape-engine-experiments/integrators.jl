@@ -27,7 +27,7 @@
 using EscapeEngine, DoubleFloats, Printf
 using OrdinaryDiffEq, OrdinaryDiffEqHighOrderRK, OrdinaryDiffEqFeagin, IRKGaussLegendre, TaylorIntegration
 import ForwardDiff
-include(joinpath(@__DIR__, "..", "test", "fast", "reference.jl"))
+include(joinpath(@__DIR__, "..", "..", "compute", "test", "fast", "reference.jl"))
 module Old
 include(joinpath(@__DIR__, "..", "..", "slop", "julia", "bench.jl"))
 end

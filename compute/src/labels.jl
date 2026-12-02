@@ -10,7 +10,7 @@
 # (a token directly repeating the previous pair is merged into it), then ">k" when body k escapes:
 #     13x11,23x25,13x9,>2     pair 1-3 for 11 syzygies, pair 2-3 for 25, pair 1-3 for 9, then body 2 escapes
 # A run with no token and no escape has the label "-". The definition follows docs/plans/escape-strips.md and was
-# first tried as experiments/itinerary.jl (rings, arc tips, ring centre: see the brief).
+# first tried as slop/escape-engine-experiments/itinerary.jl (rings, arc tips, ring centre: see the brief).
 
 export signed_area, middle_body, pair_tokens, label_text
 

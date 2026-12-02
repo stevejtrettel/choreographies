@@ -11,7 +11,7 @@
 #   → output/escape-engine/experiments/loop_check.txt
 
 include(joinpath(@__DIR__, "adapters.jl"))
-include(joinpath(@__DIR__, "..", "test", "fast", "reference.jl"))
+include(joinpath(@__DIR__, "..", "..", "compute", "test", "fast", "reference.jl"))
 using Printf
 
 const OUT = joinpath(@__DIR__, "..", "..", "output", "escape-engine", "experiments")
