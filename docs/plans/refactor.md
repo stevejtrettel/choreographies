@@ -11,6 +11,46 @@ figures and the Julia tests passing. Moves are done with `git mv` and kept separ
 history follows the files. **While a phase is in progress, do not work on the repo from another
 computer** — mass moves and edits elsewhere conflict badly. Pull before starting anything.
 
+## 0. Start here (handoff, 2026-12-02)
+
+**State.** `main` holds everything: the escape engine (merged from the `escape-engine` branch), the
+paper figures (code only, squashed from `claude/peaceful-clarke-ib42cm`; PDFs are generated, not
+committed), Playwright pinned as a dev dependency, and this plan. Both old branches are fully in
+`main` and can be deleted. Typecheck is clean and all 144 tests pass. Nothing of Phases 0–6 is done.
+
+**How this plan was made.** A read-only survey of the whole repo in four parts (TS core; `slop/`;
+escape engine, `data/` and the small folders; `docs/`). Its findings are folded into the phases
+below: the concrete violations, duplicates and stale docs are named where they are fixed.
+
+**Set up a computer** (once):
+
+```bash
+git checkout main && git pull
+npm install && npm run figures:setup      # packages; the browser that prints figure PDFs
+julia --version                           # if missing: curl -fsSL https://install.julialang.org | sh
+juliaup add 1.13 && juliaup default 1.13  # the escape engine is pinned to 1.13
+julia --project=escape-engine -e 'using Pkg; Pkg.instantiate()'
+```
+
+**Baseline before Phase 0** — all should pass; note anything that does not:
+
+```bash
+npm run typecheck && npm test
+npm run figures                                             # about 2 minutes
+julia --project=escape-engine escape-engine/test/runtests.jl   # about 25 s
+```
+
+**Then:**
+1. Answer the open questions (§4), or accept the defaults.
+2. Optionally, the TS-vs-Julia benchmark on this computer, to add to escape-structures.md §6.1:
+   `node slop/langbench/bench.ts dump 100 1`, `node slop/langbench/bench.ts run laptop`,
+   `julia slop/langbench/bench.jl laptop`,
+   `python slop/langbench/compare.py output/langbench/js-laptop.txt output/langbench/jl-laptop.txt`.
+3. Phase 0. During the refactor, work from one computer only.
+
+Cloud sessions cannot install Julia unless the environment allows `julialang-s3.julialang.org` and
+`pkg.julialang.org`; Julia steps are best done on a computer that has it.
+
 ## 1. The model
 
 Three kinds of computation, by *when* they run, not by language:
