@@ -78,33 +78,24 @@ julia --project=compute -e 'using Pkg; Pkg.instantiate()'
 
 ### 3. The Julia core (medium to large)
 
-1. **Scope and interface, written first** (`compute/README.md` and a decision): which objects and
-   algorithms the core provides (systems, charts/regularizations, integrators, number types,
-   events, derivatives), what each takes and returns, and how the conventions decisions (signs,
-   layouts) apply in Julia. Reviewed with Steve before code moves.
-   **Numerical integration is the centre of this.** Three generations sit side by side today
-   (surveyed 2026-12-01, not yet analysed):
-   - home-rolled: `tableau.jl` + `dop853.jl` (DOP853 generic over number types, coefficients from
-     `data/dop853.txt`), with its own `Dual` type in `numbers.jl`; retired as a candidate but still
-     in the package and tested;
-   - library: `integrators/common.jl` wraps any SciML algorithm as a method for the run loop;
-     `vern9.jl` (Vern9, chosen for double) and `taylor.jl` (TaylorIntegration, chosen for
-     double-double), with ForwardDiff duals (`forwarddiff.jl`) carrying derivatives;
-   - modified: `taylor.jl` patches three internals of TaylorIntegration (first step, exact
-     stepping in double-double, step length with duals);
-   - candidates compared along the way live in the experiments (`adapters.jl`: DP8, Feagin, …).
-   The run loop's method interface (`run.jl`: `open_leg`, `advance!`, `elapsed`, `current`,
-   `flow`) and regularization interface (`regularization.jl`) look like the right seams. To
-   decide: one integrator interface; whether the home-rolled DOP853 stays (e.g. as the reference
-   matching TS for the cross-language test) or goes; one derivative type instead of two; the
-   Taylor patches isolated and tested against the package version they assume.
-2. Split the package into the core and the escape study, the study depending on the core and not
-   the other way. Package renamed (default: `Choreographies`). Tests split the same way.
-3. Results written by drivers go to `output/compute/`, not `../../output` relative paths.
-4. DOP853 coefficients checked in Julia against the order conditions, as `src/` already does,
-   instead of a hand-copied `dop853.txt`.
-5. **Cross-language tests:** TS integrates a few initial conditions and saves the states as a
-   fixture; Julia reproduces them to a stated tolerance. Same for any algorithm that exists in both.
+The design is drafted in [`compute/README.md`](../../compute/README.md): requirements first, then
+scope, interfaces, integrators, numbers, conventions, layout, open questions.
+
+1. **Scope and interface, written first** (`compute/README.md`, then a decision record once
+   reviewed). Requirements confirmed by Steve; open questions answered or scheduled.
+2. **Taylor: the library with three documented changes** (T1–T3 in `compute/README.md` §4, measured
+   on Kepler). Next: test them on the three-body and Levi-Civita equations, in double-double and 64
+   digits, with and without derivatives; find which past runs used double-double derivatives from
+   today's `taylor.jl`. Our own Taylor is a later experiment in `slop/`.
+3. Split the package into the core (`Choreographies`, in `compute/`) and the escape study
+   (`compute/studies/escape/`, its own package depending on the core). Moves first, then edits.
+   Removed: the home-rolled DOP853 (`dop853.jl`, `tableau.jl`, `data/dop853.txt`).
+   `integrators/taylor.jl` rewritten to T1–T3, each with its test. Tests split the same way.
+4. One derivative type (ForwardDiff), after checking whether anything depends on the home-made
+   `Dual`'s bit-identical values.
+5. Results written by drivers go to `output/compute/`, not `../../output` relative paths.
+6. **Cross-language tests:** TS integrates a few initial conditions and saves the states as a
+   fixture; Julia reproduces them to a stated tolerance. They compare solutions, not algorithms.
 
 ### 4. Verification standard (medium)
 
@@ -147,7 +138,8 @@ audit is part of step 3's split).
 
 ## 4. Open questions
 
-1. **Julia package name.** *Default: `Choreographies`.*
+1. **Julia package names.** *Default: `Choreographies` (core), `EscapeStudy`.* Further Julia
+   questions are in [`compute/README.md`](../../compute/README.md) §8.
 2. **What belongs in each library?** Answered in step 3.1 for Julia; the same question for `src/`
    comes up in the reading pass.
 
