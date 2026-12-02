@@ -131,7 +131,7 @@ scripts/    glue   Python (one requirements.txt), page builds, shell
 data/       committed source data + published results; manifest for large ones
 output/     ignored: everything generated
 docs/       plans (by thread, plans/archive/), decisions
-slop/       active experiments in any language; slop/archive/ for finished ones
+slop/       unreviewed experiments in any language; left in place, promoted piece by piece
 ```
 
 **Arrows.** `draw → src`. `viz → draw, src`. `figures → draw, src`. `pages → viz, draw, src`.
@@ -144,8 +144,9 @@ JSON in `data/constants/`, read by TS, Julia and Python.
 
 ### Phase 0 — Record and protect (small)
 
-1. Decisions in `docs/decisions/`: the live/offline/glue model and the arrows; the data rules
-   (data vs output, publishing, large data outside git); `examples/` → `pages/`.
+1. ✅ Decisions in `docs/decisions/` (2026-12-01): [layout and arrows](../decisions/2026-12-01-layout-and-arrows.md)
+   (including `examples/` → `pages/`), [the slop rule](../decisions/2026-12-01-slop.md),
+   [data rules](../decisions/2026-12-01-data.md).
 2. One command for the safety net, `npm run check`: typecheck (now including `scripts/`), tests, build.
 3. **A layer test** (`test/layers.test.ts`): read every import and assert the arrows above. The
    current violations go in as named exceptions, deleted as they are fixed.
@@ -157,21 +158,13 @@ JSON in `data/constants/`, read by TS, Julia and Python.
 
 1. `examples/` → `pages/`: vite.config, the gallery glob, `scripts/build-pages.ts`, the talk's
    iframe paths, README. Retire any page we no longer keep (question 8).
-2. **`slop/` sorted.**
-   - *Graduate to `tools/`:* the census pipeline (`census-core`, `refine-*`, `census-tiles`,
-     `syzygy-word-stats`), `decay-map`, `art-curves`/`art-svg`, `import-ics`/`check-ics`, `png`, and
-     the section-start surveys from `prototypes/section` and `prototypes/eight-section`. Update the
-     "run node slop/…" messages in `viz/` and the routes in `vite.config.ts`.
-   - *Archive to `slop/archive/`:* the TS escape line (`escape-*`, `pick-close`, `.ps1`, `.cjs`),
-     `julia/` (after Phase 2 takes what it needs), `trust/`, `stretch/`, `escape/`, `langbench/`
-     (frozen benchmark), `escape-relief*`, `syzygy-census`, `syzygy-words-map`, `brake-search`,
-     `orbits`, `section-viewer` (question 10), `prototypes/{section-demo,eight-demo,brake-movie,
-     global-check,island-volume}`.
-   - *Stay active:* `prototypes/{periodic-newton,mass-survey,floquet}`, `live/`, `census-viewer/`.
-   - Rewrite `slop/README.md` and `slop/prototypes/README.md` to match.
+2. **`slop/` left in place** ([slop rule](../decisions/2026-12-01-slop.md)). Nothing is sorted,
+   archived or graduated to `tools/` as part of the refactor; pieces are promoted one at a time,
+   reviewed and rewritten, when Steve decides. Only the `examples/` → `pages/` rename's effect on
+   slop (paths in messages, `vite.config.ts` routes) is fixed here.
 3. `escape-engine/` → `compute/` (folder only; the package is reorganized in Phase 2). Its Python →
    `scripts/escape/`, with `scripts/requirements.txt` (numpy, pillow). Answered one-off probes and
-   dated queue scripts → `slop/archive/escape-engine-experiments/`; reusable drivers →
+   dated queue scripts → `slop/escape-engine-experiments/`; reusable drivers →
    `compute/studies/escape/`. `__pycache__/` to `.gitignore`.
 4. `figures/out/` → `output/figures/`.
 5. `papersForFun/` as decided (question 4).
@@ -257,7 +250,7 @@ Phase 2 can run beside Phase 3 since they touch different languages.
 1. **Body colors.** The website colors body 0 blue; the figures color it orange, because they color
    by the paper's names (`PAPER_NAME = [2, 3, 1]`). Intended? *Default: one palette keyed by paper
    name, used everywhere, so a body has one color on the page and in the paper.*
-2. **Archive or delete finished experiments?** *Default: `slop/archive/`, as escape-engine.md asks.*
+2. ~~Archive or delete finished experiments?~~ Decided: neither; `slop/` stays in place and pieces are promoted when reviewed ([slop rule](../decisions/2026-12-01-slop.md)).
 3. ~~escape-engine its own repo?~~ Decided: it becomes `compute/`, the general Julia project, here.
 4. **`papersForFun/`** holds an unpublished co-authored draft. *Default: remove it from the repo
    (it stays in history); keep drafts outside or in a private folder.*
@@ -269,4 +262,4 @@ Phase 2 can run beside Phase 3 since they touch different languages.
 9. **Julia in the cloud session.** Its download hosts are blocked here. *Default: allow
    `julialang-s3.julialang.org` and `pkg.julialang.org` for this environment, so Phase 2 is tested
    where it is written; otherwise its tests run on the laptop before merging.*
-10. **`slop/section-viewer`** (stored tori, local): still used? *Default: archive.*
+10. ~~`slop/section-viewer`~~: stays in `slop/` under the slop rule.
