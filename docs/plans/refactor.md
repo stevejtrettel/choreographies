@@ -82,6 +82,22 @@ julia --project=escape-engine -e 'using Pkg; Pkg.instantiate()'
    algorithms the core provides (systems, charts/regularizations, integrators, number types,
    events, derivatives), what each takes and returns, and how the conventions decisions (signs,
    layouts) apply in Julia. Reviewed with Steve before code moves.
+   **Numerical integration is the centre of this.** Three generations sit side by side today
+   (surveyed 2026-12-01, not yet analysed):
+   - home-rolled: `tableau.jl` + `dop853.jl` (DOP853 generic over number types, coefficients from
+     `data/dop853.txt`), with its own `Dual` type in `numbers.jl`; retired as a candidate but still
+     in the package and tested;
+   - library: `integrators/common.jl` wraps any SciML algorithm as a method for the run loop;
+     `vern9.jl` (Vern9, chosen for double) and `taylor.jl` (TaylorIntegration, chosen for
+     double-double), with ForwardDiff duals (`forwarddiff.jl`) carrying derivatives;
+   - modified: `taylor.jl` patches three internals of TaylorIntegration (first step, exact
+     stepping in double-double, step length with duals);
+   - candidates compared along the way live in the experiments (`adapters.jl`: DP8, Feagin, …).
+   The run loop's method interface (`run.jl`: `open_leg`, `advance!`, `elapsed`, `current`,
+   `flow`) and regularization interface (`regularization.jl`) look like the right seams. To
+   decide: one integrator interface; whether the home-rolled DOP853 stays (e.g. as the reference
+   matching TS for the cross-language test) or goes; one derivative type instead of two; the
+   Taylor patches isolated and tested against the package version they assume.
 2. Split the package into the core and the escape study, the study depending on the core and not
    the other way. Package renamed (default: `Choreographies`). Tests split the same way.
 3. Results written by drivers go to `output/compute/`, not `../../output` relative paths.
