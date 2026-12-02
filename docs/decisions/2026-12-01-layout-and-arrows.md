@@ -1,7 +1,6 @@
 # Repository layout and dependency arrows
 
-Date: 2026-12-01. Status: accepted. Carried out by [the refactor plan](../plans/refactor.md);
-until its moves are done, `compute/` is still `escape-engine/`.
+Date: 2026-12-01. Status: accepted. Carried out by [the refactor plan](../plans/refactor.md).
 
 ## Decision
 

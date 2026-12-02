@@ -6,7 +6,7 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json && tsc -p src/tsconfig.json",
     "test": "node --test test/*.test.ts",
-    "test:julia": "julia --project=escape-engine escape-engine/test/runtests.jl",
+    "test:julia": "julia --project=compute compute/test/runtests.jl",
     "check": "npm run typecheck && npm test && npm run build && npm run test:julia",
     "dev": "vite",
     "build": "vite build",

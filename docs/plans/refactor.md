@@ -39,7 +39,7 @@ are deferred (§5), not forgotten.
   Levi-Civita, Lemaître and switching regularizations; shape and syzygy coordinates; initial
   conditions; brake-orbit refinement; two Poincaré sections. 144 tests in 17 files;
   `src/sections/` has none. Decisions on conventions, raw indexing and the integrator interface.
-- **`escape-engine/`** (Julia 1.13, package `EscapeEngine`): a reusable core (number types,
+- **`compute/`**, formerly `escape-engine/` (Julia 1.13, package `EscapeEngine`): a reusable core (number types,
   tableaus and DOP853, Vern9 and Taylor wrappers, Cartesian and Levi-Civita charts, the run loop,
   ForwardDiff) mixed with one study (start maps, escape detection, verdicts, labels, stretch,
   refinement, the runner). 404 fast tests plus a slow suite. `experiments/` holds 72 one-off
@@ -55,7 +55,7 @@ are deferred (§5), not forgotten.
 git checkout main && git pull
 npm install
 juliaup add 1.13 && juliaup default 1.13
-julia --project=escape-engine -e 'using Pkg; Pkg.instantiate()'
+julia --project=compute -e 'using Pkg; Pkg.instantiate()'
 ```
 
 ## 3. Steps
@@ -71,8 +71,8 @@ julia --project=escape-engine -e 'using Pkg; Pkg.instantiate()'
 
 ### 2. Moves (small)
 
-1. `escape-engine/` → `compute/` (folder only; the package is reorganized in step 3).
-2. `escape-engine/experiments/` → `slop/escape-engine-experiments/`, unsorted. Paths inside them
+1. ✅ `escape-engine/` → `compute/` (folder only; the package is reorganized in step 3).
+2. `compute/experiments/` → `slop/escape-engine-experiments/`, unsorted. Paths inside them
    that point at the package are fixed so they still run; nothing else.
 3. `papersForFun/` removed from the tree (an unpublished co-authored draft; it stays in history).
 

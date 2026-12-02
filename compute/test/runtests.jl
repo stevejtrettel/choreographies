@@ -1,4 +1,4 @@
-# Fast tests: run on every change.   julia --project=escape-engine escape-engine/test/runtests.jl
+# Fast tests: run on every change.   julia --project=compute compute/test/runtests.jl   (or npm run test:julia)
 # Slow tests (at the gate of each step): the same command with the argument `slow`. They take minutes,
 # mostly compiling the integrators for each number type.
 
