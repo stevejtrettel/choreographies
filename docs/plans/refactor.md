@@ -74,7 +74,7 @@ julia --project=compute -e 'using Pkg; Pkg.instantiate()'
 1. ✅ `escape-engine/` → `compute/` (folder only; the package is reorganized in step 3).
 2. ✅ `compute/experiments/` → `slop/escape-engine-experiments/`, unsorted. Paths inside them
    that point at the package are fixed so they still run; nothing else.
-3. `papersForFun/` removed from the tree (an unpublished co-authored draft; it stays in history).
+3. ✅ `papersForFun/` removed from the tree (an unpublished co-authored draft; it stays in history).
 
 ### 3. The Julia core (medium to large)
 
