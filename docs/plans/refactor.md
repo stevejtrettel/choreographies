@@ -64,7 +64,7 @@ julia --project=escape-engine -e 'using Pkg; Pkg.instantiate()'
 
 1. ✅ Decisions: [layout and arrows](../decisions/2026-12-01-layout-and-arrows.md),
    [the slop rule](../decisions/2026-12-01-slop.md), [data rules](../decisions/2026-12-01-data.md).
-2. `npm run check`: typecheck (now including `scripts/`), TS tests, the Vite build (catches broken
+2. ✅ `npm run check`: typecheck (now including `scripts/`), TS tests, the Vite build (catches broken
    imports in pages), Julia tests. `npm run test:julia` on its own.
 3. Import-arrow test (`test/layers.test.ts`): reads every TS import and enforces the arrows in the
    layout decision. Current violations are named exceptions, deleted as they are fixed.
