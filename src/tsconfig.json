@@ -7,7 +7,5 @@
     "lib": ["ES2024"],
     "types": []
   },
-  "include": ["./**/*.ts"],
-  // The coefficient generator is a Node script that lives next to its output.
-  "exclude": ["./integrate/generate-dop853-coefficients.ts"]
+  "include": ["./**/*.ts"]
 }

@@ -31,10 +31,6 @@ const ALLOWED: Record<string, readonly string[]> = {
  * that one import only. Delete an entry when it is fixed.
  */
 const EXCEPTIONS: Record<string, string> = {
-  // Permanent: a Node script that writes the coefficient file next to it (also excluded from
-  // src/tsconfig.json).
-  "src/integrate/generate-dop853-coefficients.ts -> node:crypto": "coefficient generator (Node script)",
-  "src/integrate/generate-dop853-coefficients.ts -> node:fs": "coefficient generator (Node script)",
   // To fix: the shared page stylesheet belongs in viz/ (refactor plan, step 4.3).
   "viz/section/page.ts -> ../../examples/page.css": "page.css lives in examples/ but viz/ uses it",
 };
