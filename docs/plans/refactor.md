@@ -109,9 +109,9 @@ scope, interfaces, integrators, numbers, conventions, layout, open questions.
    time reversibility; agreement between formulations (Cartesian vs regularized); known orbits
    (e.g. the figure-eight's period and symmetries); consistency of derivatives with finite
    differences; a stated tolerance for every comparison.
-2. Audit both libraries against it, module by module, and fill the gaps. Known gap:
+2. (✅ 2026-12-03, [audit](verification-audit.md)) Audit both libraries against it, module by module, and fill the gaps. Known gap:
    `src/sections/` (no tests).
-3. Boundary fixes found on the way: `src/sections/` imports the `src/index.ts` barrel instead of
+3. (✅ 2026-12-03) Boundary fixes found on the way: `src/sections/` imports the `src/index.ts` barrel instead of
    the modules it uses; `free-fall-symmetry` and `sections` are not exported from `src/index.ts`;
    `viz/section/page.ts` imports `examples/page.css` (the stylesheet moves to `viz/`; named
    exception in the layer test until then).
