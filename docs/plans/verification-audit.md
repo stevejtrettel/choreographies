@@ -150,7 +150,15 @@ difference truth itself (6.7e-12, row 4's first line), so that bound is set by t
    truth is 2e-11 and 1e-5); they now bisect, checked in `test/fast/truths.jl`. The TypeScript stepper
    was run on the same fall: every landing hits its clock to 5.6e-16 (its `sAtTime` was already
    bracketed); no change.
-4. Momentum and angular momentum along a three-body run; invariances.
+4. ~~Momentum and angular momentum along a three-body run; invariances.~~ Filled 2026-12-03:
+   `test/fast/invariance.jl`, a three-body run with unequal masses and angular momentum through 5 legs,
+   four configurations: momentum and centre of mass at rounding, J and H drift about tol, rotation,
+   reflection, relabelling, scaling and time reversal; translation and boost on the plain equations.
+   It found that `SwitchingLeviCivita` ran a start whose centre of mass moves and returned :ok, off by
+   4.5; it now refuses such a start (`check_start`, 64 ε). The check found two test starts centred only to
+   double rounding in double-double runs (the cross-language reference, `three_body_start`); both are now
+   centred in their own number type. Doing so showed that the central-difference truth of `slow/run` 4 is
+   good to a few 1e-12, which its bound (5e-11) allows.
 5. Small: the statuses `:method_failed` and `:landing_failed` are never produced; the test truths are not
    checked themselves, and three reference functions are unused. (2026-12-03: Kepler's equation and the
    cycloid are now checked, in `truths.jl`, and `radial_fall` and `radial_fall_time` are used; `bnd` is
