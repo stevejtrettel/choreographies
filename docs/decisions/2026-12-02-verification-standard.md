@@ -59,6 +59,8 @@ Accepted with these open; the audits (steps 4.2, 4.3) go by the rules above unti
    to `output/compute/tests/`; TypeScript tests only pass or fail, with some measurements in comments.
    (a) No: comments where a bound was measured are enough. (b) Yes: a small helper writes a log under
    `output/`, like Julia's.
+   **Settled 2026-12-02: (a).** A TypeScript test writes a measured bound's measurement and date as a
+   comment next to it; no log.
 2. **Do studies fall under this standard,** or only the two libraries? (The escape study's tests
    already test only stable quantities, rule 4, since step 3.4.)
 3. **Bounds from theory or from measurement?** Settled as drafted (rule 2): theory where there is one,
