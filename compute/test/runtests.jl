@@ -1,4 +1,5 @@
-# Fast tests: run on every change.   julia --project=compute compute/test/runtests.jl   (or npm run test:julia)
+# The library's tests (ThreeBody). Fast tests: run on every change.
+#   julia --project=compute compute/test/runtests.jl   (npm run test:julia runs these and the studies' tests)
 # Slow tests (at the gate of each step): the same command with the argument `slow`. They take minutes,
 # mostly compiling the integrators for each number type.
 
@@ -18,18 +19,10 @@ try
     else
         @testset "fast" begin
             include("fast/numbers.jl")
-            include("fast/startmap.jl")
             include("fast/reference.jl")
             include("fast/tableau.jl")
             include("fast/levicivita.jl")
             include("fast/loop.jl")
-            include("fast/stretch.jl")
-            include("fast/escape.jl")
-            include("fast/verdict.jl")
-            include("fast/runner.jl")
-            include("fast/refine.jl")
-            include("fast/domains.jl")
-            include("fast/labels.jl")
         end
     end
 finally

@@ -3,7 +3,7 @@
 # There are 1, 1, 2, 4, 9, 20, 48, 115 trees of orders 1…8: 200 in all. Everything in 256-bit.
 
 using Test
-using EscapeEngine: tableau
+using ThreeBody: tableau
 
 struct RootedTree
     kids::Vector{RootedTree}

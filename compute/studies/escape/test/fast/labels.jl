@@ -4,8 +4,8 @@
 # escape-strips work (first count 11, middle counts 21 to 65 in steps of 2).
 
 using Test
-using EscapeEngine
-import EscapeEngine: Itinerary, record!, carried
+using ThreeBody, Escape
+import Escape: Itinerary, record!
 
 @testset "labels" begin
     raises(f) = try f(); false catch; true end
@@ -89,5 +89,5 @@ import EscapeEngine: Itinerary, record!, carried
     @test record("labels 7", "a file made with extras refuses a call without them, and the other way round", raises(() -> run_many(names, path)) &&
         (run_many(names[1:1], joinpath(dir, "plain.txt")); raises(() -> run_many(names[1:1], joinpath(dir, "plain.txt"); extras = true))))
     @test record("labels 7", "without extras the file is as before: 21 fields, no word extras", (l = readlines(joinpath(dir, "plain.txt")); length(split(l[3])) == 21 && !occursin("extras", l[1])))
-    @test record("labels 7", "the subdivision reads a file with extras", length(EscapeEngine.load_points(path, 11)) == 3)
+    @test record("labels 7", "the subdivision reads a file with extras", length(Escape.load_points(path, 11)) == 3)
 end

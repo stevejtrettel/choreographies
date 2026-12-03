@@ -3,7 +3,7 @@
 # and one that never escapes by t = 1000 with little stretch (6, 4, −5).
 
 using Test
-using EscapeEngine
+using ThreeBody, Escape
 
 @testset "verdict" begin
     M = (1, 1, 1); method = Vern9Method(); tol = 1e-12
@@ -17,7 +17,7 @@ using EscapeEngine
     @test record("verdict 1", "calm start: largest stretch against the recorded 340.64 (relative)", abs(r.largest_stretch - 340.6428601325935) / 340.64, 1e-9)
     # the record is consistent with the rule and with the formulas
     y = run_to(method, with(calm), M, r.t, tol).y
-    p = escape_quantities(EscapeEngine.value.(y), M, r.body)
+    p = escape_quantities(ThreeBody.value.(y), M, r.body)
     @test record("verdict 1", "the recorded Λ, ε, E* are those of the state at the call (relative)",
                  max(abs(p.Λ - r.Λ) / r.Λ, abs(p.ε - r.ε) / r.ε, abs(p.E_star - r.E_star) / abs(r.E_star)), 1e-6)
     @test record("verdict 1", "at the call the rule holds: bound, outward, ε ≤ 0.1, Λ ≥ 5", p.bound && p.radial > 0 && r.ε <= 0.1 && r.Λ >= 5)
@@ -53,7 +53,7 @@ using EscapeEngine
         out = Float64.(build_state(masses, k, 0.5, 0.2, 0.3, 1.0, complex(big(50.0)), complex(big(2.0))))
         back = Float64.(build_state(masses, k, 0.5, 0.2, 0.3, 1.0, complex(big(50.0)), complex(big(-2.0))))
         @test record("verdict 6", "masses $masses, body $k far out with positive energy: called when leaving, not when arriving",
-                     EscapeEngine.escaping_body(out, masses, EscapeRule()) == k && EscapeEngine.escaping_body(back, masses, EscapeRule()) == 0)
+                     Escape.escaping_body(out, masses, EscapeRule()) == k && Escape.escaping_body(back, masses, EscapeRule()) == 0)
     end
 
     # the rule's numbers are settings: a stricter ratio calls the same body later

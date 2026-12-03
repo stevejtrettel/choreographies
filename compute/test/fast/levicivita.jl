@@ -1,20 +1,7 @@
 # The Levi-Civita chart, tested without any integrator.
 
 using Test, DoubleFloats
-using EscapeEngine
-
-"A random state with centre of mass and total momentum zero, in type T; components of order 1."
-function random_state(g::Lcg2, masses, ::Type{T}) where {T}
-    y = T[2 * next_unit!(g) - 1 for _ in 1:12]
-    M = sum(masses)
-    for d in 1:2, off in (0, 6)
-        c = sum(masses[b] * y[off+2(b-1)+d] for b in 1:3) / M
-        for b in 1:3
-            y[off+2(b-1)+d] -= c
-        end
-    end
-    y
-end
+using ThreeBody
 
 biggest(v) = maximum(abs(Float64(x)) for x in v)
 

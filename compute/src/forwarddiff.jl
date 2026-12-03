@@ -8,5 +8,5 @@ basetype(::Type{ForwardDiff.Dual{G,V,N}}) where {G,V,N} = V
 value(x::ForwardDiff.Dual) = ForwardDiff.value(x)
 derivs(x::ForwardDiff.Dual) = Tuple(ForwardDiff.partials(x))
 
-"A start state with derivative parts (from `start_state(...; derivatives = true)`) as ForwardDiff numbers."
+"A state whose entries carry derivative parts as `Dual` (numbers.jl), as ForwardDiff numbers."
 carried(y::Vector{Dual{N,T}}) where {N,T} = [ForwardDiff.Dual{Nothing}(x.v, x.d...) for x in y]

@@ -2,7 +2,7 @@
 
 julia_version = "1.13.4"
 manifest_format = "2.1"
-project_hash = "ac94f559cb76efb1191f36c3e8b744e9c1e3c133"
+project_hash = "b0b04399a247ee5898da93e86093e040340bf686"
 
 [[deps.ADTypes]]
 deps = ["PrecompileTools"]
@@ -421,12 +421,6 @@ version = "0.8.28"
     [deps.EnzymeCore.weakdeps]
     Adapt = "79e6a3ab-5dfb-504d-930d-738a2a938a0e"
     ChainRulesCore = "d360d2e6-b24c-11e9-a2a3-2a2ae2dbcce4"
-
-[[deps.EscapeEngine]]
-deps = ["DiffEqBase", "DoubleFloats", "ForwardDiff", "OrdinaryDiffEqCore", "OrdinaryDiffEqVerner", "Printf", "SciMLBase", "TaylorIntegration", "Test"]
-path = "."
-uuid = "7c1f3a52-9d4e-4b8a-a6f1-2e5d8c0b9a41"
-version = "0.1.0"
 
 [[deps.Espresso]]
 deps = ["LinearAlgebra", "Statistics", "Test"]

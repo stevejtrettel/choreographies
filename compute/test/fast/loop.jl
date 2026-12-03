@@ -2,7 +2,7 @@
 # The full set, for both integrators in both number types and with derivatives, is test/slow/run.jl.
 
 using Test
-using EscapeEngine
+using ThreeBody
 
 @testset "run loop (small)" begin
     setprecision(BigFloat, 256)
@@ -17,8 +17,8 @@ using EscapeEngine
         @test record("loop 1", "Vern9 double: two bodies, $case: position error", maximum(abs(big(r.y[k]) - truth[k]) for k in 1:4), 100 * tol)
     end
 
-    # watching a run: three bodies through chart changes (the start at the double coordinates of (6, 20, −18))
-    three = (1, 1, 1); y0 = start_state(ExplicitName(sqrt(2.0) * 20 / 64, -sqrt(2.0) * 18 / 64), three, Float64); tend = 6.5
+    # watching a run: three bodies through chart changes (three_body_start in reference.jl)
+    three = (1, 1, 1); y0 = three_body_start(0.0, 0.0, Float64); tend = 6.5
     plain = run_to(Vern9Method(), y0, three, tend, tol)
     times = Float64[]
     watched = run_to(Vern9Method(), y0, three, tend, tol; observe = (t, y) -> (push!(times, t); false))

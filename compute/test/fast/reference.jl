@@ -79,3 +79,39 @@ function next_unit!(g::Lcg2)
     g.s = g.s * 6364136223846793005 + 1442695040888963407
     Float64(g.s >> 33) / 2.0^31
 end
+
+"A random state with centre of mass and total momentum zero, in type T; components of order 1."
+function random_state(g::Lcg2, masses, ::Type{T}) where {T}
+    y = T[2 * next_unit!(g) - 1 for _ in 1:12]
+    M = sum(masses)
+    for d in 1:2, off in (0, 6)
+        c = sum(masses[b] * y[off+2(b-1)+d] for b in 1:3) / M
+        for b in 1:3
+            y[off+2(b-1)+d] -= c
+        end
+    end
+    y
+end
+
+import ForwardDiff
+
+"""
+A three-body start for the library's run-loop tests: equal masses at rest, centre of mass at the
+origin, total energy −1. At (a, b) = (0, 0) the triangle is the one the escape start map gives for the
+disk point (6, 20, −18), i.e. (u, v) = (√2·20/64, −√2·18/64); its positions are written out here
+(recorded 2026-12-02) so that the library's tests do not depend on the escape code. A close approach
+happens near t = 5.36. Moving away from it: body 1 is moved by (a, b) and the other two by −(a, b)/2
+(which keeps the centre of mass at the origin), then all positions are scaled by the force function U,
+as the start map does, so that H = −U = −1. With `derivatives`, the entries are ForwardDiff numbers
+carrying ∂/∂a and ∂/∂b.
+"""
+const THREE_BODY_START = [2.2424568289346705, 0.6494186493582996, -1.6432981623935594, 0.6494186493582996,
+                          -0.5991586665411108, -1.2988372987165995]
+function three_body_start(a, b, ::Type{T}; derivatives::Bool = false) where {T}
+    A = derivatives ? ForwardDiff.Dual{Nothing}(T(a), one(T), zero(T)) : T(a)
+    B = derivatives ? ForwardDiff.Dual{Nothing}(T(b), zero(T), one(T)) : T(b)
+    p = T.(THREE_BODY_START)
+    q = [p[1] + A, p[2] + B, p[3] - A / 2, p[4] - B / 2, p[5] - A / 2, p[6] - B / 2]
+    U = force_function(q, (1, 1, 1))
+    vcat(q .* U, zeros(eltype(q), 6))
+end

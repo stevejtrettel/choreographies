@@ -4,7 +4,7 @@
 # stages. b: the weights of the order-8 result. er: the weights of its difference from the order-5 result.
 # bhh: the weights of the order-3 result (on stages 1, 9, 12).
 
-export Tableau, tableau, basetype
+export Tableau, tableau
 
 struct Tableau{T}
     c::Vector{T}
@@ -15,10 +15,6 @@ struct Tableau{T}
 end
 
 const DATA_FILE = joinpath(@__DIR__, "..", "data", "dop853.txt")
-
-"The number type underneath: T for a plain T, T for Dual{N,T}."
-basetype(::Type{T}) where {T} = T
-basetype(::Type{Dual{N,T}}) where {N,T} = T
 
 "A decimal string as a number of type T, correctly rounded."
 number(::Type{Float64}, s::AbstractString) = parse(Float64, s)

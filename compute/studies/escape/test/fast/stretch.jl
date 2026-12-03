@@ -1,7 +1,7 @@
 # Stretch and sideways, against tables built from chosen singular values.
 
 using Test
-using EscapeEngine
+using ThreeBody, Escape
 import ForwardDiff
 
 @testset "stretch" begin

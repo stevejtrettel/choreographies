@@ -4,7 +4,7 @@
 # machinery being tested.
 
 using Test, DoubleFloats
-using EscapeEngine
+using ThreeBody
 import ForwardDiff
 
 "The final separation q₂ − q₁ of the two-body orbit that starts at apocentre distance ρ with speed v."
@@ -23,11 +23,11 @@ end
     period = Float64(kepler_period(a, 2))
 
     # the three-body derivative truth: d(positions)/d(u, v) at t = 6.5 for the start at the double coordinates
-    # of (6, 20, −18), from plain-equation double-double runs displaced by ±h
-    three = (1, 1, 1); u = sqrt(2.0) * 20 / 64; v = -sqrt(2.0) * 18 / 64; t3 = 6.5
+    # three_body_start(0, 0) (reference.jl), from plain-equation double-double runs displaced by ±h
+    three = (1, 1, 1); u = 0.0; v = 0.0; t3 = 6.5
     # (order 20: at order 28 the package grinds to a halt at this start's close approach on the plain equations)
     function plain_run(uu, vv)
-        r = run_to(TaylorSeriesMethod(20), start_state(ExplicitName(uu, vv), three, Double64), three, t3, 1e-26;
+        r = run_to(TaylorSeriesMethod(20), three_body_start(uu, vv, Double64), three, t3, 1e-26;
                    regularization = NoRegularization(), maxsteps = 50_000)
         r.status === :ok || error("the truth run did not finish: $(r.status)")
         r.y
@@ -79,7 +79,7 @@ end
 
         # row 4: three bodies through chart changes, derivatives against the plain-equation truth;
         # row 5: without the fixed-time correction the same comparison must fail badly
-        y3 = carried(start_state(ExplicitName(u, v), three, T; derivatives = true))
+        y3 = three_body_start(u, v, T; derivatives = true)
         r = run_to(method, y3, three, t3, tol)
         J = [Double64(ForwardDiff.partials(r.y[k])[d]) for k in 1:6, d in 1:2]
         @test record("run 4", "$tag: three bodies to t = 6.5: status ok, at least 5 legs", r.status === :ok && r.legs >= 5)
@@ -109,7 +109,7 @@ end
         @test record("run 7", "$tag: without the correction they differ by more than 1e-3", least > 1e-3)
 
         # row 6: the step limit is reported, not silently exceeded
-        r = run_to(method, start_state(ExplicitName(u, v), three, T), three, t3, tol; maxsteps = 10)
+        r = run_to(method, three_body_start(u, v, T), three, t3, tol; maxsteps = 10)
         @test record("run 6", "$tag: a run stopped at its step limit says so", r.status === :too_many_steps && r.steps == 10)
     end
 end

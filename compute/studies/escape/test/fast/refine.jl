@@ -2,8 +2,8 @@
 # (On real data the driver is checked against an independent Python replay: slop/escape-engine-experiments/refine_check.jl.)
 
 using Test
-using EscapeEngine
-import EscapeEngine: all_cells, spacing
+using ThreeBody, Escape
+import Escape: all_cells, spacing
 
 @testset "refine" begin
     rule = RefineRule()                                   # resolved 0.1, factor 4

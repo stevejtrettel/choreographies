@@ -8,22 +8,12 @@
 #    as complex numbers (c₁₂ the centre of mass of bodies 1 and 2, μ₁ = m₁m₂/(m₁+m₂), μ₂ = m₃(m₁+m₂)/M):
 #        Z₁ = √((1 + s₁)/2)  (real, positive),      Z₂ = (s₂ − i s₃) / (2 Z₁).
 #    The centre of mass is put at the origin.
-# 3. All positions are multiplied by the potential U of that triangle, so that at rest H = −U = −1.
+# 3. All positions are multiplied by the force function U of that triangle, so that at rest H = −U = −1.
 #
 # The state is (q₁x, q₁y, q₂x, q₂y, q₃x, q₃y, then the six velocities, all zero).
 # With derivatives, each entry is a Dual{2,T} carrying ∂/∂u and ∂/∂v.
 
-export start_state, disk_to_shape, potential
-
-"The potential U = Σ m_i m_j / r_ij of the positions in y[1:6]."
-function potential(y::AbstractVector{NT}, m) where {NT}
-    U = zero(NT)
-    for i in 1:3, j in i+1:3
-        dx = y[2j-1] - y[2i-1]; dy = y[2j] - y[2i]
-        U += (m[i] * m[j]) / sqrt(dx * dx + dy * dy)
-    end
-    U
-end
+export start_state, disk_to_shape
 
 # ξ, η, P = 2 − ξ² − η² and s₃ = 1 − ξ² − η² for a name, in T or in Dual{2,T}.
 
@@ -84,7 +74,7 @@ function start_state(n, masses::Tuple{Real,Real,Real}, ::Type{T}; derivatives::B
     y[3] = cx - (m1 / Mp) * d; y[4] = cy
     y[5] = cx + ex;            y[6] = cy + ey
 
-    U = potential(y, (m1, m2, m3))
+    U = force_function(y, (m1, m2, m3))
     for k in 1:6
         y[k] = y[k] * U
     end

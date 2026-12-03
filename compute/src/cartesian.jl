@@ -4,7 +4,7 @@
 #   dq_i/dt = q̇_i,     dq̇_i/dt = Σ_{j≠i} m_j (q_j − q_i) / r_ij³.
 # A mass may be zero (a test particle), which is how two-body motion is tested.
 
-export cartesian_rhs!, cartesian_system, energy, PlainEquations
+export cartesian_rhs!, cartesian_system, energy, force_function, PlainEquations
 
 "The right-hand side for masses m (a tuple of three numbers of the base type)."
 function cartesian_rhs!(dy::AbstractVector{NT}, y::AbstractVector{NT}, m) where {NT}
@@ -41,5 +41,15 @@ function energy(y::Vector{NT}, masses::Tuple{Real,Real,Real}) where {NT}
     for i in 1:3
         K += m[i] * (y[6+2i-1] * y[6+2i-1] + y[6+2i] * y[6+2i])
     end
-    K / 2 - potential(y, m)
+    K / 2 - force_function(y, m)
+end
+
+"The force function U = Σ m_i m_j / r_ij > 0 of the positions in y[1:6] (so H = K − U)."
+function force_function(y::AbstractVector{NT}, m) where {NT}
+    U = zero(NT)
+    for i in 1:3, j in i+1:3
+        dx = y[2j-1] - y[2i-1]; dy = y[2j] - y[2i]
+        U += (m[i] * m[j]) / sqrt(dx * dx + dy * dy)
+    end
+    U
 end

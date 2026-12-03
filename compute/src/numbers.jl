@@ -15,7 +15,7 @@
 #   division by a value 0: IEEE arithmetic (infinite or NaN), no error.
 #   comparisons, min, max, abs, isfinite, isnan look at values only.
 
-export Dual, value, derivs
+export Dual, value, derivs, basetype
 
 struct Dual{N,T<:Real} <: Real
     v::T
@@ -25,6 +25,10 @@ end
 "A plain number as a Dual with zero derivatives."
 Dual{N,T}(x::Real) where {N,T<:Real} = Dual{N,T}(convert(T, x), ntuple(_ -> zero(T), Val(N)))
 Dual{N,T}(x::Dual{N,T}) where {N,T<:Real} = x
+
+"The number type underneath: T for a plain T, T for Dual{N,T}."
+basetype(::Type{T}) where {T} = T
+basetype(::Type{Dual{N,T}}) where {N,T} = T
 
 "The value part. For a plain number, the number itself."
 value(x::Dual) = x.v

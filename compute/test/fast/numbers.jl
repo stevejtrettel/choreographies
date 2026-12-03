@@ -2,7 +2,7 @@
 # arithmetic of plain expressions; none comes from the Dual code.
 
 using Test, DoubleFloats
-using EscapeEngine: Dual, value, derivs
+using ThreeBody: Dual, value, derivs
 
 setprecision(BigFloat, 256)
 const TYPES = (Float64, Double64)

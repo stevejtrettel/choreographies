@@ -1,0 +1,19 @@
+name = "Escape"
+uuid = "2e757397-6a5b-41ed-9f6d-be82f695a0a6"
+version = "0.1.0"
+
+[deps]
+DoubleFloats = "497a8b3b-efae-58df-a0af-a86822472b78"
+ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
+Printf = "de0858da-6303-5e67-8744-51eddeeeb8d7"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+ThreeBody = "de99f1da-d96d-4725-8f27-d14b1175a3f7"
+
+[sources]
+ThreeBody = {path = "../.."}
+
+[compat]
+DoubleFloats = "1.12.0"
+ForwardDiff = "1.5.0"
+Printf = "1.11.0"
+Test = "1.11.0"

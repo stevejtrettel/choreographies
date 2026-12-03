@@ -2,7 +2,7 @@
 # continued, other settings are refused.
 
 using Test
-using EscapeEngine
+using ThreeBody, Escape
 
 @testset "runner" begin
     M = (1, 1, 1)

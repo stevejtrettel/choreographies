@@ -6,8 +6,8 @@
 # and rotation symmetries, and finite differences of the reference.
 
 using Test, DoubleFloats
-using EscapeEngine: Dual, value, derivs, LatticeName, ExplicitName, reduce_name, in_wedge, write_name, read_name,
-    start_state, disk_to_shape
+using ThreeBody: Dual, value, derivs
+using Escape: LatticeName, ExplicitName, reduce_name, in_wedge, write_name, read_name, start_state, disk_to_shape
 
 setprecision(BigFloat, 256)
 const EQ = (1, 1, 1); const UN = (1, 2, 3.5)

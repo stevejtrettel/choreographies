@@ -2,8 +2,8 @@
 # and the mirror symmetry (v → −v swaps bodies 1 and 2 when m₁ = m₂) on the start map and on whole runs.
 
 using Test
-using EscapeEngine
-import EscapeEngine: all_cells, carried
+using ThreeBody, Escape
+import Escape: all_cells
 
 @testset "domains" begin
     L = 6; N = 2^L

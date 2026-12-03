@@ -1,10 +1,10 @@
 # compute/ — the Julia library
 
-**Status: design draft for review (2026-12-01).** This describes what the Julia core is to be
-(refactor plan, step 3.1). The code still has the old shape: one package, `EscapeEngine`, with the core
-and the escape study mixed together. Nothing below has been carried out yet. Once the requirements (§1)
-are confirmed and the open questions (§8) answered, the settled parts become a decision record and this
-file becomes the library's README.
+**Status: design, being carried out (refactor plan, step 3).** Done (2026-12-02): the package is
+`ThreeBody`, and the escape-map code is its own package `Escape` in `compute/studies/escape/` (step
+3.3, part 1). Not yet done: everything else below that differs from the code. Once the open questions
+(§8) are answered, the settled parts become a decision record and this file becomes the library's
+README.
 
 `compute/` is for computation that the live TypeScript library (`src/`) cannot do: long runs, precision
 beyond double, and derivatives carried through every step. It never calls TypeScript. The two libraries
@@ -48,7 +48,7 @@ The escape-map code is the first, and only that: one early use.
 | `numbers.jl`, `forwarddiff.jl` | core, merged | derivative-carrying numbers (§5) |
 | `tableau.jl`, `dop853.jl`, `data/dop853.txt` | **removed** | home-rolled DOP853; no run path uses it (§4) |
 | `startmap.jl` | `studies/escape/` for now | shape disk → triangle at rest; may become core initial conditions (§8) |
-| `names.jl`, `escape.jl`, `stretch.jl`, `labels.jl`, `verdict.jl`, `runner.jl`, `refine.jl` | `studies/escape/` | lattice names, escape detection, verdicts, the runner, subdivision |
+| `names.jl`, `escape.jl` (now `escape_quantities.jl`), `stretch.jl`, `labels.jl`, `verdict.jl`, `runner.jl`, `refine.jl` | `studies/escape/` | lattice names, escape detection, verdicts, the runner, subdivision |
 
 ## 3. Interfaces
 
@@ -301,6 +301,7 @@ juliaup add 1.13 && juliaup default 1.13                 # once
 julia --project=compute -e 'using Pkg; Pkg.instantiate()'
 npm run test:julia                                         # fast tests (part of npm run check)
 julia --project=compute compute/test/runtests.jl slow    # slow tests: the full integrator matrix
+julia --project=compute/studies/escape -e 'using Pkg; Pkg.instantiate()'   # once, for the escape study
 ```
 
 **Cross-language tests.** TypeScript (`src/`, DOP853) integrates a few initial conditions and saves the

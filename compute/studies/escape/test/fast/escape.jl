@@ -2,7 +2,7 @@
 # over the pair's orbit in 256-bit; the exact interaction energy.
 
 using Test, DoubleFloats
-using EscapeEngine
+using ThreeBody, Escape
 
 others(k) = k == 1 ? (2, 3) : k == 2 ? (1, 3) : (1, 2)
 
