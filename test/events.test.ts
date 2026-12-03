@@ -1,4 +1,7 @@
 // Tests for event location (src/integrate/events.ts).
+//
+// Bounds (measured 2026-12-02). Root times at tolerance 1e-12: 1e-11, about 10× the largest error
+// measured. g at a located root: rounding, since the root is found on the interpolant itself.
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -25,9 +28,11 @@ test("zeros of x = cos t: at π/2 + kπ, alternating direction, to dense-output 
   stepper.reset(0, p.y0);
   const found = collect(stepper, { g: (_t, y) => y[0]!, slope: (_t, y) => y[1]! }, 10);
   assert.deepEqual(found.map((c) => c.direction), [-1, 1, -1]); // π/2, 3π/2, 5π/2 < 10 < 7π/2
+  // Measured: root times 2.3e-13, 4.4e-13, 1.4e-12; x at the roots ≤ 7.5e-16 (the root is bracketed
+  // to 4 units in the last place of t ≤ 8, 7e-15, and |x′| = 1).
   found.forEach((c, k) => {
     assert.ok(Math.abs(c.t - (Math.PI / 2 + k * Math.PI)) < 1e-11, `root ${k}: ${c.t}`);
-    assert.ok(Math.abs(c.y[0]!) < 1e-11, "the state at the root has x ≈ 0");
+    assert.ok(Math.abs(c.y[0]!) < 1e-14, "the state at the root has x ≈ 0");
   });
 });
 
@@ -49,7 +54,7 @@ test("begin returns g at the start; a start exactly on a zero is not reported ag
   const found: Crossing[] = [];
   while (stepper.t < 4) { stepper.step(4); found.push(...loc.scan(stepper)); }
   assert.equal(found.length, 1);
-  assert.ok(Math.abs(found[0]!.t - Math.PI) < 1e-11);
+  assert.ok(Math.abs(found[0]!.t - Math.PI) < 1e-11); // measured 5.0e-13
 });
 
 test("a double crossing inside one step is found when the slope is given (and missed without)", () => {
@@ -63,10 +68,10 @@ test("a double crossing inside one step is found when the slope is given (and mi
   };
   const found = run(fn), w = Math.acos(0.99);
   assert.deepEqual(found.map((c) => c.direction), [1, -1]);
-  // Against the true roots: limited by the interpolant of one coarse step (measured 6e-8).
+  // Against the true roots: limited by the interpolant of one coarse step (measured 3.9e-10, 6.3e-8).
   assert.ok(Math.abs(found[0]!.t - (2 * Math.PI - w)) < 1e-6, `${found[0]!.t}`);
   assert.ok(Math.abs(found[1]!.t - (2 * Math.PI + w)) < 1e-6, `${found[1]!.t}`);
-  // On the interpolant itself, the roots are exact to roundoff.
+  // On the interpolant itself, the roots are exact to roundoff (measured 0).
   for (const c of found) assert.ok(Math.abs(fn.g(c.t, c.y)) < 1e-15, `g at root: ${fn.g(c.t, c.y)}`);
   assert.equal(run({ g: fn.g }).length, 0, "without the slope, same signs at both ends hide the pair");
 });
