@@ -1,6 +1,10 @@
 # Tests of src/engine/numbers.jl: the numbers runs carry derivatives in (ForwardDiff's). Truths come from
 # differences in 256-bit arithmetic of plain expressions. Rows 1 and 2, which tested the library's own
 # Dual type, went with it (step 3.4, 2026-12-02).
+#
+# Bounds (measured 2026-12-03): row 3 about 10× the measured worst error, relative to the sum of the
+# |terms| of each derivative: 2.1e-14 (95 ε) in double, 1.6e-30 (33 ε) in double-double. Expressions
+# of depth 6 have no short count of operations to bound from.
 
 using Test, DoubleFloats
 using ThreeBody: value, derivs
@@ -75,8 +79,8 @@ const TYPES = (Float64, Double64)
                 end
             end
         end
-        @test record("numbers 3", "Float64: worst derivative error / sum of |terms|, 2000 expressions", worst[Float64], 1e-12)
-        @test record("numbers 3", "Double64: worst derivative error / sum of |terms|, 2000 expressions", worst[Double64], 1e-28)
+        @test record("numbers 3", "Float64: worst derivative error / sum of |terms|, 2000 expressions", worst[Float64], 2e-13)
+        @test record("numbers 3", "Double64: worst derivative error / sum of |terms|, 2000 expressions", worst[Double64], 2e-29)
         @test record("numbers 4", "Float64: values identical in every bit to the plain computation", bits[Float64])
         @test record("numbers 4", "Double64: values identical in every bit to the plain computation", bits[Double64])
     end
