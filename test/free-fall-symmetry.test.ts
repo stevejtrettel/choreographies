@@ -1,4 +1,7 @@
 // Tests for the free-fall symmetries (src/ics/free-fall-symmetry.ts).
+//
+// Bounds (measured 2026-12-02). Rounding: 1e-15, a few units in the last place of coordinates and
+// of (x + 1/2)² + y² up to 1 (unit 2.2e-16).
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -9,7 +12,7 @@ import { COPIES, foldFreeFall, unfoldFreeFall, unfoldWord } from "../src/ics/fre
 import { NBodySystem } from "../src/model/nbody.ts";
 import { RegularizedStepper } from "../src/regularize/switching.ts";
 
-const inTriangle = (x: number, y: number, eps = 1e-12) => x >= -eps && y >= -eps && (x + 0.5) ** 2 + y * y <= 1 + eps;
+const inTriangle = (x: number, y: number, eps = 1e-15) => x >= -eps && y >= -eps && (x + 0.5) ** 2 + y * y <= 1 + eps;
 const PERMS = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]] as const;
 
 /** The point z' of the start whose body k is body perm[k] of the start at z, mirrored if asked. */
@@ -22,6 +25,8 @@ function image(x: number, y: number, perm: readonly number[], mirror: boolean): 
 }
 
 test("folding lands in the census triangle, and is the identity there", () => {
+  // Measured: no folded point outside the triangle at all (20 runs of 2000); the identity is off by
+  // up to 5.6e-17.
   for (let i = 0; i < 2000; i++) {
     const x = 6 * Math.random() - 3, y = 6 * Math.random() - 3, f = foldFreeFall(x, y);
     assert.ok(inTriangle(f.x, f.y), `(${x}, ${y}) folds to (${f.x}, ${f.y})`);
@@ -33,10 +38,11 @@ test("folding lands in the census triangle, and is the identity there", () => {
 });
 
 test("all 12 images of a point fold back to it, with the relabeling that made them", () => {
+  // Measured: 1.5e-16.
   for (const [x, y] of [[0.21, 0.43], [0.05, 0.62], [0.33, 0.12]] as const) {
     for (const perm of PERMS) for (const mirror of [false, true]) {
       const [X, Y] = image(x, y, perm, mirror), f = foldFreeFall(X, Y);
-      assert.ok(Math.abs(f.x - x) < 1e-12 && Math.abs(f.y - y) < 1e-12, `image ${perm}${mirror ? " mirrored" : ""}: (${f.x}, ${f.y})`);
+      assert.ok(Math.abs(f.x - x) < 1e-15 && Math.abs(f.y - y) < 1e-15, `image ${perm}${mirror ? " mirrored" : ""}: (${f.x}, ${f.y})`);
       assert.equal(f.mirrored, mirror);
       // Body k of the folded start is body perm[k] of the image, and body perm[k] of the
       // image is body k of (x, y): f.perm inverts perm.
@@ -64,10 +70,11 @@ test("the word at a point is the relabeled word of its folded point", () => {
 });
 
 test("unfolding is the inverse of folding, copy by copy, and the 12 copies tile the plane", () => {
+  // Measured: 1.5e-16; the nearest two copies are 0.10 apart (> 1e-6: distinct).
   for (const [x, y] of [[0.21, 0.43], [0.05, 0.62], [0.33, 0.12]] as const) {
     const images = COPIES.map(({ perm, mirrored }) => {
       const [X, Y] = unfoldFreeFall(x, y, perm, mirrored), f = foldFreeFall(X, Y);
-      assert.ok(Math.abs(f.x - x) < 1e-12 && Math.abs(f.y - y) < 1e-12, `copy ${perm}${mirrored ? " mirrored" : ""}`);
+      assert.ok(Math.abs(f.x - x) < 1e-15 && Math.abs(f.y - y) < 1e-15, `copy ${perm}${mirrored ? " mirrored" : ""}`);
       assert.equal(f.perm.join(), perm.join());
       assert.equal(f.mirrored, mirrored);
       return [X, Y];
