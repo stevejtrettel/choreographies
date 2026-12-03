@@ -159,7 +159,15 @@ difference truth itself (6.7e-12, row 4's first line), so that bound is set by t
    double rounding in double-double runs (the cross-language reference, `three_body_start`); both are now
    centred in their own number type. Doing so showed that the central-difference truth of `slow/run` 4 is
    good to a few 1e-12, which its bound (5e-11) allows.
-5. Small: the statuses `:method_failed` and `:landing_failed` are never produced; the test truths are not
-   checked themselves, and three reference functions are unused. (2026-12-03: Kepler's equation and the
-   cycloid are now checked, in `truths.jl`, and `radial_fall` and `radial_fall_time` are used; `bnd` is
-   still unused. `:landing_failed` was produced before the landing fix, and no test produces it now.)
+5. ~~Small: the statuses `:method_failed` and `:landing_failed` are never produced; the test truths are not
+   checked themselves, and three reference functions are unused.~~ Filled 2026-12-03.
+   - Truths: every one is checked in `truths.jl` against something independent (Kepler's residual and
+     constants of the motion, the cycloid against Kepler at e = 1 and its expansion, the starts centred
+     and at the energy they claim). Checking them found the bisection of 9fabbae looping for ever at a
+     root of exactly 0; fixed (335bbce). `bnd` is deleted.
+   - Statuses: `failures.jl` produces both, with the plain equations into a collision and with stand-in
+     methods. It found three flaws, fixed in 2d5cbc3: the Taylor package threw inside a step instead of
+     the run ending with a status; `flow` threw instead of reporting; and a failed run reported the
+     start of its leg, not its last accepted step.
+
+**Step 4.3's gaps are all filled (2026-12-03).**
