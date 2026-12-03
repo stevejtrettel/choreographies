@@ -2,18 +2,17 @@
 
 setprecision(BigFloat, 256)
 
-"The test bound for integrate-and-compare rows: (100 tol + 16 ulp) × steps × Γ."
-bnd(tol, ::Type{T}, steps, Γ) where {T} = (100 * big(tol) + 16 * big(eps(T))) * steps * Γ
-
 """
-The root of an increasing function f on [lo, hi] (f(lo) ≤ 0 ≤ f(hi)), by bisection to the last bit.
+The root of an increasing function f on [lo, hi] (f(lo) ≤ 0 ≤ f(hi)), by bisection to the last bit
+(absolute 2⁻²⁵⁶ for a root below 1).
 Not Newton's method: at a collision these functions flatten to a triple root, where Newton crawls or
 jumps away (it gave separations of 0.92 and 0.59 where the truth is 2e-11 and 1e-5; 2026-12-03).
 """
 function increasing_root(f, lo::BigFloat, hi::BigFloat)
     while true
         mid = (lo + hi) / 2
-        (mid == lo || mid == hi) && return mid
+        # (the width test ends a root at exactly 0, toward which halving would go on for ever: 2026-12-03)
+        (mid == lo || mid == hi || hi - lo <= eps(BigFloat) * max(1, abs(lo), abs(hi))) && return mid
         f(mid) < 0 ? (lo = mid) : (hi = mid)
     end
 end
