@@ -61,8 +61,12 @@ export function traceTo(
 
   // The part of step [a, b] in (tLast, tEnd]. If the whole of it moves less
   // than ds and lasts less than dtMax (and doesn't end at tEnd), emit nothing
-  // yet. Otherwise walk across it in pieces of nominal length (hi − lo)/n,
-  // halving any piece that would move more than ds, and emit every piece end.
+  // yet. Otherwise walk from the last sample to hi in pieces of nominal length
+  // (hi − tLast)/n ≤ dtMax, halving any piece that would move more than ds, and
+  // emit every piece end. The last sample may lie before this step (earlier
+  // steps emitted nothing, and were shorter than dtMax in all): a piece end
+  // that would fall before the step is moved to its start, which is less than
+  // dtMax after the last sample.
   const scan = (a: number, b: number) => {
     const lo = Math.max(a, state.tLast), hi = Math.min(b, tEnd);
     if (!(hi > lo)) return;
@@ -70,10 +74,10 @@ export function traceTo(
     const disp = moved();
     if (disp < ds && hi - state.tLast < dtMax && hi !== tEnd) return;
     const n = Math.min(maxSamples, Math.max(1, Math.ceil(disp / ds), Math.ceil((hi - state.tLast) / dtMax)));
-    const piece = (hi - lo) / n;
+    const piece = (hi - state.tLast) / n;
     for (let emitted = 0; state.tLast < hi; emitted++) {
-      const base = Math.max(lo, state.tLast);
-      let t = Math.min(hi, base + piece);
+      const base = Math.max(lo, state.tLast); // halving stays inside the step
+      let t = Math.min(hi, Math.max(lo, state.tLast + piece));
       if (emitted >= maxSamples - 1) {
         t = hi; // cap reached: jump to the end of the step
       } else {

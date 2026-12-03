@@ -77,7 +77,8 @@ the test applies (and passes).
    commit per file. Bounds far from about 10× their measurement were moved to it; most were looser
    (up to 13000×), a few tighter (Alex's orbit closing at 1.6×, RK4's backward retrace at 2.3×). Found
    on the way, not yet acted on:
-   - **A bug in `integrate/trace.ts`:** `traceTo` can leave more than `dtMax` between samples. After a
+   - ~~**A bug in `integrate/trace.ts`:**~~ Fixed 2026-12-03, with a test that failed before the fix
+     (gaps now ≤ 0.232 for the step sizes that gave 0.30). `traceTo` can leave more than `dtMax` between samples. After a
      step shorter than `dtMax` emits nothing, the next step's pieces are counted from the last sample
      but placed from the step's start. Measured: gap 0.30 with `dtMax` 0.25 (exponential decay,
      DOP853 with `hmax` 0.2). The test misses it because DOP853's steps there are longer than `dtMax`.

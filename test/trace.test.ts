@@ -57,13 +57,21 @@ test("samples are accurate and the steps are unchanged (bitwise)", () => {
   assert.deepEqual([...plain.y], [...stepper.y]);
 });
 
-test("dtMax bounds the time between samples when nothing moves", () => {
-  const p = exponential(-1e-3), stepper = new Dop853(p.system, { rtol: 1e-10, atol: 1e-10 });
-  stepper.reset(0, p.y0);
-  const state = new TraceState(1), times: number[] = [0];
-  state.begin(0, p.y0);
-  assert.equal(traceTo(stepper, 10, state, (t) => times.push(t), { ds: 1, dtMax: 0.25, positions: 1 }), "ok");
-  // Measured: largest gap 0.2494.
-  for (let k = 1; k < times.length; k++) assert.ok(times[k]! - times[k - 1]! <= 0.25 + 1e-14, `gap ${times[k]! - times[k - 1]!}`);
-  assert.equal(times[times.length - 1], 10);
+test("dtMax bounds the time between samples when nothing moves, whatever the step sizes", () => {
+  // Steps longer than dtMax (no hmax), and shorter: a step shorter than dtMax emits nothing, and the
+  // next step's samples must still keep within dtMax of the last one. Before the fix of 2026-12-03 the
+  // gaps were 0.300 (hmax 0.2) and 0.307 (hmax 0.15). Measured after it, largest gap: 0.2494 (no
+  // hmax), 0.200, 0.232, 0.200. The bound is dtMax itself, plus rounding of times up to 10.
+  for (const hmax of [Infinity, 0.2, 0.15, 0.1]) {
+    const p = exponential(-1e-3), stepper = new Dop853(p.system, { rtol: 1e-10, atol: 1e-10, hmax });
+    stepper.reset(0, p.y0);
+    const state = new TraceState(1), times: number[] = [0];
+    state.begin(0, p.y0);
+    assert.equal(traceTo(stepper, 10, state, (t) => times.push(t), { ds: 1, dtMax: 0.25, positions: 1 }), "ok");
+    for (let k = 1; k < times.length; k++) {
+      assert.ok(times[k]! > times[k - 1]!, `hmax ${hmax}: times increase`);
+      assert.ok(times[k]! - times[k - 1]! <= 0.25 + 1e-14, `hmax ${hmax}: gap ${times[k]! - times[k - 1]!} at t = ${times[k]}`);
+    }
+    assert.equal(times[times.length - 1], 10);
+  }
 });
