@@ -95,5 +95,12 @@ using ThreeBody
         a = run(y00; reg = NoRegularization()); b = run(boost(y00, D, V, 0); reg = NoRegularization())
         @test record("invariance 4", "$tag: plain equations, shifted by (2, 1) and moving at (0.3, −0.1)",
                      a.status === :ok && b.status === :ok ? gap(b.y, boost(big.(a.y), D, V, big(tend))) : Inf, bound(:galilean))
+
+        # row 5: the charts refuse a start whose centre of mass is not at rest at the origin (before
+        # 2026-12-03 they ran it, ok, and were off by 4.5); shifted only, moving only, and by 1e-12 only
+        refused(y) = try run(y); false catch ex; ex isa ArgumentError end
+        @test record("invariance 5", "$tag: switching refuses the start shifted by (2, 1), the start moving at (0.3, −0.1), and the start shifted by 1e-12",
+                     refused(boost(y00, D, (big(0.0), big(0.0)), 0)) && refused(boost(y00, (big(0.0), big(0.0)), V, 0)) &&
+                     refused(boost(y00, (big(1e-12), big(0.0)), (big(0.0), big(0.0)), 0)))
     end
 end

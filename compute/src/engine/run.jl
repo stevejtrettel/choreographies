@@ -52,7 +52,7 @@ end
 """
 Integrate the start y0 of the plain equations `plain` to the time `tend`, through the charts the
 `regularization` asks for (`NoRegularization()` for none; a regularization may require more of y0, e.g.
-`SwitchingLeviCivita` a centre of mass at rest at the origin).
+`SwitchingLeviCivita` a centre of mass at rest at the origin, and throws an ArgumentError if it is not).
 Returns (status, y, t, steps, legs, chart_steps); status is :ok, :stopped (by `observe`), :method_failed,
 :landing_failed or :too_many_steps;
 y is the state in the plain chart at time t, with any derivative parts taken at fixed time.
@@ -63,6 +63,7 @@ function run_to(method, y0::Vector{NT}, plain, tend::Real, tol::Float64; regular
                 fixed_time::Bool = true, maxsteps::Int = 5_000_000) where {NT}
     B = basetype(NT); tend = B(tend)
     reg = regularization
+    check_start(reg, y0, plain)
     st = RunState{NT,B}(copy(y0), zero(B), 0, 0, 0, copy(y0), copy(y0), zeros(B, length(y0)), zeros(B, length(y0)))
     chart = select(reg, st.y, plain_chart(reg))
     plain_leg = nothing; chart_leg = nothing

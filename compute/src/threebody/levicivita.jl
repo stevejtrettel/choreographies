@@ -155,6 +155,24 @@ end
 SwitchingLeviCivita() = SwitchingLeviCivita(0.1, 0.2)
 plain_chart(::SwitchingLeviCivita) = CARTESIAN
 select(r::SwitchingLeviCivita, y, current) = select_chart(y, current; ρ_in = r.ρ_in, ρ_out = r.ρ_out)
+
+"""
+The chart equations assume the centre of mass at rest at the origin; given a start that is not, a run
+would return wrong states with status :ok (off by 4.5 in a test of 2026-12-03). So the start is checked:
+Σ m q and Σ m v must be within 64 ε of Σ m|q| and Σ m|v|, per coordinate, on the values (not the
+derivative parts). A start centred in its own arithmetic is within a few ε (the escape study's starts:
+at most 1.4 ε, measured 2026-12-03).
+"""
+function check_start(::SwitchingLeviCivita, y0::AbstractVector{NT}, plain::PlainEquations) where {NT}
+    B = basetype(NT); m = B.(plain.m)
+    for (off, what) in ((0, "is at"), (6, "moves at")), d in 1:2
+        s = sum(m[b] * value(y0[off+2b-2+d]) for b in 1:3)
+        size = sum(m[b] * abs(value(y0[off+2b-2+d])) for b in 1:3)
+        abs(s) <= 64 * eps(B) * size ||
+            throw(ArgumentError("SwitchingLeviCivita needs the centre of mass at rest at the origin; the start's $what $(s / sum(m)) in coordinate $d"))
+    end
+    nothing
+end
 function chart_equations(::SwitchingLeviCivita, chart::Tuple{Int,Int}, y, t, plain::PlainEquations)
     masses = plain.m
     c = LCPair(chart, masses, energy(y, masses))

@@ -111,6 +111,12 @@ function three_body_start(a, b, ::Type{T}; derivatives::Bool = false) where {T}
     A = derivatives ? ForwardDiff.Dual{Nothing}(T(a), one(T), zero(T)) : T(a)
     B = derivatives ? ForwardDiff.Dual{Nothing}(T(b), zero(T), one(T)) : T(b)
     p = T.(THREE_BODY_START)
+    # the recorded positions are centred only to double rounding (7.4e-17); centre them in T, as
+    # SwitchingLeviCivita checks to 64 ε of T (2026-12-03)
+    for d in 1:2
+        c = (p[d] + p[2+d] + p[4+d]) / 3
+        p[d] -= c; p[2+d] -= c; p[4+d] -= c
+    end
     q = [p[1] + A, p[2] + B, p[3] - A / 2, p[4] - B / 2, p[5] - A / 2, p[6] - B / 2]
     U = force_function(q, (1, 1, 1))
     vcat(q .* U, zeros(eltype(q), 6))

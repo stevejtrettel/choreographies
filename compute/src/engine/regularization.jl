@@ -7,6 +7,8 @@
 #   select(reg, y, current)                       the chart the plain-chart state y should be in
 #   chart_equations(reg, chart, y, t, plain)      -> (eq, w0): the chart's equations and starting state,
 #                                                 for the plain equations `plain` at the state y, time t
+#   check_start(reg, y0, plain)                   throws an ArgumentError if the regularization cannot
+#                                                 run from y0 (by default it can)
 # and of the equations `eq` of a chart (which are also its right-hand side, eq(dw, w)):
 #   cartesian!(y, eq, w)                          the plain-chart state of the chart state w, written into y
 #   clock(eq, w)                                  the time, as carried in w (with any derivative parts)
@@ -14,7 +16,7 @@
 #
 # All values a regularization returns from `plain_chart` and `select` must have one concrete type.
 
-export NoRegularization, plain_chart, select, chart_equations, cartesian!, clock, clock_rate
+export NoRegularization, plain_chart, select, chart_equations, check_start, cartesian!, clock, clock_rate
 
 function plain_chart end
 function select end
@@ -22,6 +24,7 @@ function chart_equations end
 function cartesian! end
 function clock end
 function clock_rate end
+check_start(reg, y0, plain) = nothing
 
 "No regularization: the plain equations throughout."
 struct NoRegularization end

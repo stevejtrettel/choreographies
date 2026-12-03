@@ -30,13 +30,13 @@ using ThreeBody
 
     # a run with charts from the start moved to the centre-of-mass frame; the end state moved back
     function centred_run(method, ::Type{NT}, y0, m, tend, tol) where {NT}
-        M = sum(m)
-        centre = [sum(m[i] * y0[2i-2+d] for i in 1:3) / M for d in 1:2]
+        # (the centre in the run's own number type: SwitchingLeviCivita checks it to 64 ε of that type)
+        mm = NT.(m); y = NT.(y0)
+        centre = [sum(mm[i] * y[2i-2+d] for i in 1:3) / sum(mm) for d in 1:2]
         momentum = [sum(m[i] * y0[6+2i-2+d] for i in 1:3) for d in 1:2]
-        y = NT.(y0)
-        for i in 1:3, d in 1:2; y[2i-2+d] -= NT(centre[d]); end
-        r = run_to(method, y, PlainEquations(Tuple(NT.(m))), tend, tol; regularization = SwitchingLeviCivita())
-        for i in 1:3, d in 1:2; r.y[2i-2+d] += NT(centre[d]); end
+        for i in 1:3, d in 1:2; y[2i-2+d] -= centre[d]; end
+        r = run_to(method, y, PlainEquations(Tuple(mm)), tend, tol; regularization = SwitchingLeviCivita())
+        for i in 1:3, d in 1:2; r.y[2i-2+d] += centre[d]; end
         (; r.status, r.y, at_rest = all(iszero, momentum))
     end
     error_of(y, ref) = Float64(maximum(abs.(Double64.(y) .- ref)))

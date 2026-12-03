@@ -4,11 +4,13 @@
 # machinery being tested.
 #
 # Bounds (measured 2026-12-03): each case's error is measured and its bound set at about 10× it, with a
-# floor of 100 ε of the number type (one measurement is exactly 0). The measurements sit beside the bounds
-# in BOUNDS below. Two exceptions:
-#   - the double-double three-body derivatives measure 4.5377e-12 with both methods, agreeing to 10 digits:
-#     that is the error of the central-difference truth, not of the run. Their bound, 5e-11, is 10× it.
-#   - the truth itself (step 2⁻²⁴ against 2⁻²³) differs by 6.7e-12; bound 1e-10.
+# floor of 100 ε of the number type. The measurements sit beside the bounds in BOUNDS below. Two exceptions:
+#   - the double-double three-body derivatives measure 2.3353e-13 with both methods, agreeing to 10 digits:
+#     that is the error of the central-difference truth, not of the runs. The truth is good to a few 1e-12
+#     only: its own check (next item) is 2.1e-12, and moving the start by 7.4e-17 (three_body_start
+#     centred in its number type, 2026-12-03) moved the truth by 4.7e-12 while the chart runs moved by
+#     1.3e-28 (and the measurement here from 4.5e-12 to 2.3e-13). Their bound, 5e-11, is 10× the truth's.
+#   - the truth itself (step 2⁻²⁴ against 2⁻²³) differs by 2.1e-12 (6.7e-12 before the centring); bound 1e-10.
 # The two "must fail" thresholds (rows 5 and 7) measured at least 27× and 880× past them; see those rows.
 
 using Test, DoubleFloats
@@ -31,13 +33,13 @@ end
     # derivative (row 2); three-body derivatives and energy (row 4); derivatives seen in a chart (row 7)
     BOUNDS = Dict(                    # measured 2026-12-03, in the order of the fields
         "Vern9 Float64"   => (inside = 1e-12, inout = 1e-11, plain = 1e-10, deriv2 = 2e-12,          # 8.8e-14, 6.9e-13, 9.5e-12, 1.5e-13
-                              deriv3 = 2e-9,  energy = 2e-11, seen = 5e-15),                        # 1.1e-10, 1.5e-12, 4.9e-16
+                              deriv3 = 2e-9,  energy = 2e-11, seen = 3e-15),                        # 1.1e-10, 1.5e-12, 2.8e-16
         "Vern9 Double64"  => (inside = 2e-22, inout = 3e-22, plain = 3e-21, deriv2 = 3e-22,          # 1.5e-23, 2.3e-23, 2.3e-22, 2.4e-23
-                              deriv3 = 5e-11, energy = 2e-22, seen = 7e-24),                        # 4.5e-12 (the truth's), 1.4e-23, 6.6e-25
+                              deriv3 = 5e-11, energy = 2e-22, seen = 7e-24),                        # 2.3e-13 (the truth's), 1.4e-23, 6.6e-25
         "Taylor Float64"  => (inside = 2e-14, inout = 4e-11, plain = 1e-10, deriv2 = 4e-14,          # 1.7e-15, 3.6e-12, 8.8e-12, 3.8e-15
-                              deriv3 = 2e-10, energy = 7e-13, seen = 0.0),                          # 1.8e-11, 7.0e-14, 0
+                              deriv3 = 2e-10, energy = 7e-13, seen = 2e-15),                        # 1.5e-11, 6.6e-14, 1.8e-16
         "Taylor Double64" => (inside = 2e-30, inout = 2e-24, plain = 3e-24, deriv2 = 2e-31,          # 1.4e-31, 1.6e-25, 3.0e-25, 2.0e-32
-                              deriv3 = 5e-11, energy = 5e-26, seen = 2e-30))                        # 4.5e-12 (the truth's), 4.8e-27, 1.5e-31
+                              deriv3 = 5e-11, energy = 5e-26, seen = 2e-30))                        # 2.3e-13 (the truth's), 4.8e-27, 1.7e-31
     two = (1, 1, 0); a = 1; e = 0.5
     period = Float64(kepler_period(a, 2))
 
@@ -60,7 +62,7 @@ end
         J
     end
     gap(A, B) = Float64(maximum(abs.(A .- B)) / maximum(abs.(B)))
-    truth3 = differences(2.0^-24)   # measured 6.7e-12 against the step 2⁻²³
+    truth3 = differences(2.0^-24)   # measured 2.1e-12 against the step 2⁻²³
     @test record("run 4", "three-body derivative truth: step 2⁻²⁴ against 2⁻²³ (relative)", gap(differences(2.0^-23), truth3), 1e-10)
 
     for (name, method, T, tol) in CASES
