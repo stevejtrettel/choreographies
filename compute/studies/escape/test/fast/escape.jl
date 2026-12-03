@@ -3,6 +3,7 @@
 
 using Test, DoubleFloats
 using ThreeBody, Escape
+import ForwardDiff
 
 others(k) = k == 1 ? (2, 3) : k == 2 ? (1, 3) : (1, 2)
 
@@ -132,7 +133,7 @@ W_true(r, R, mi, mj, mk) = -mk * (mi * mj / (mi + mj)) * (3 * real(conj(r) * R /
     y = build_state((1, 2, 3.5), 2, 1.2, 0.4, 0.9, 2.2, 14 * cis(big(0.8)), complex(big(0.3), big(0.4)))
     p = escape_quantities(Float64.(y), (1, 2, 3.5), 2); q = escape_quantities(Double64.(y), (1, 2, 3.5), 2)
     @test record("escape", "double against double-double: Λ (relative)", abs(p.Λ - Float64(q.Λ)) / abs(p.Λ), 1e-12)
-    d = escape_quantities([Dual(Float64(y[n]), (n == 1 ? 1.0 : 0.0,)) for n in 1:12], (1, 2, 3.5), 2)
+    d = escape_quantities([ForwardDiff.Dual{Nothing}(Float64(y[n]), n == 1 ? 1.0 : 0.0) for n in 1:12], (1, 2, 3.5), 2)
     h = 1e-6; yp = Float64.(y); ym = Float64.(y); yp[1] += h; ym[1] -= h
     fd = (escape_quantities(yp, (1, 2, 3.5), 2).E_star - escape_quantities(ym, (1, 2, 3.5), 2).E_star) / 2h
     @test record("escape", "values with derivative parts equal the plain values", value(d.E_star) == p.E_star && value(d.Λ) == p.Λ)

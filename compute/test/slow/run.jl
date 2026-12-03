@@ -71,7 +71,7 @@ end
         hi = separation_truth(ρ + h, speed, big(T(tend))); lo = separation_truth(ρ - h, speed, big(T(tend)))
         want = ((hi[1] - lo[1]) / (2h), (hi[2] - lo[2]) / (2h))
         seeds = zeros(T, 12); seeds[1] = T(0.5); seeds[3] = T(-0.5)
-        r = run_to(method, carried([Dual(y0[k], (seeds[k],)) for k in 1:12]), PlainEquations(T.(two)), tend, tol; regularization = SwitchingLeviCivita())
+        r = run_to(method, [ForwardDiff.Dual{Nothing}(y0[k], seeds[k]) for k in 1:12], PlainEquations(T.(two)), tend, tol; regularization = SwitchingLeviCivita())
         part(x) = ForwardDiff.partials(x)[1]
         got = (part(r.y[3]) - part(r.y[1]), part(r.y[4]) - part(r.y[2]))
         @test record("run 2", "$tag: two-body derivative of the final separation (relative)",

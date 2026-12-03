@@ -15,7 +15,7 @@ using ThreeBody, Escape
     @test record("runner 1", "the file has a settings line and 8 results, one per start", startswith(settings, "# escape-engine run:") && length(rows) == 8 && Set(r.name for r in rows) == Set(names))
     same = true
     for r in rows
-        d = decide(Vern9Method(), carried(start_state(r.name, M, Float64; derivatives = true)), M, 1e-12; rule)
+        d = decide(Vern9Method(), start_state(r.name, M, Float64; derivatives = true), M, 1e-12; rule)
         same &= r.outcome === d.outcome && r.body == d.body && r.t == d.t && r.steps == d.steps && isequal(r.largest_stretch, d.largest_stretch) &&
                 isequal(r.Λ, d.Λ) && isequal(r.E_star, d.E_star) && isequal(r.dE_star, d.dE_star) && r.closest == d.closest && isequal(r.stretch, d.stretch)
     end

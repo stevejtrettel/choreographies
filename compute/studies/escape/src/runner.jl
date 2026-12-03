@@ -90,7 +90,7 @@ function run_many(names::AbstractVector{LatticeName}, path::AbstractString; mass
         t0 = time()
         try
             y0 = start_state(n, masses, numbers; derivatives)
-            r = decide(method, derivatives ? carried(y0) : y0, masses, tol; rule, maxsteps, label = extras)
+            r = decide(method, y0, masses, tol; rule, maxsteps, label = extras)
             result_line(n, r, time() - t0, extras)
         catch err
             err isa InterruptException && rethrow()

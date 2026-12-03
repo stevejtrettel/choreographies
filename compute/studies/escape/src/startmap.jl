@@ -11,11 +11,16 @@
 # 3. All positions are multiplied by the force function U of that triangle, so that at rest H = −U = −1.
 #
 # The state is (q₁x, q₁y, q₂x, q₂y, q₃x, q₃y, then the six velocities, all zero).
-# With derivatives, each entry is a Dual{2,T} carrying ∂/∂u and ∂/∂v.
+# With derivatives, each entry is a ForwardDiff number over T carrying ∂/∂u and ∂/∂v (its values are
+# those of the plain computation, in every bit: test/fast/startmap.jl, row 14).
 
+import ForwardDiff
 export start_state, disk_to_shape
 
-# ξ, η, P = 2 − ξ² − η² and s₃ = 1 − ξ² − η² for a name, in T or in Dual{2,T}.
+"A number of type T with derivative parts (∂/∂u, ∂/∂v), as runs carry them."
+seeded(x::T, du, dv) where {T} = ForwardDiff.Dual{Nothing}(x, T(du), T(dv))
+
+# ξ, η, P = 2 − ξ² − η² and s₃ = 1 − ξ² − η² for a name, in T or with derivatives.
 
 function disk_quantities(n::LatticeName, ::Type{T}, derivatives::Bool) where {T}
     in_disk(n) || throw(DomainError(n, "the point is not inside the disk"))
@@ -25,16 +30,14 @@ function disk_quantities(n::LatticeName, ::Type{T}, derivatives::Bool) where {T}
     s3 = T(checked_sub(four_to(n.L), ss)) / four
     derivatives || return ξ, η, P, s3
     r = sqrt(T(2)); h = 1 / r                                                 # √2 and 1/√2 in T
-    D = Dual{2,T}
-    D(ξ, (h, zero(T))), D(η, (zero(T), h)), D(P, (-r * ξ, -r * η)), D(s3, (-r * ξ, -r * η))
+    seeded(ξ, h, zero(T)), seeded(η, zero(T), h), seeded(P, -r * ξ, -r * η), seeded(s3, -r * ξ, -r * η)
 end
 
 function disk_quantities(n::ExplicitName, ::Type{T}, derivatives::Bool) where {T}
     in_disk(n) || throw(DomainError(n, "the point is not inside the disk"))
     r = sqrt(T(2))
     if derivatives
-        D = Dual{2,T}
-        ξ = D(T(n.u), (one(T), zero(T))) / r; η = D(T(n.v), (zero(T), one(T))) / r
+        ξ = seeded(T(n.u), one(T), zero(T)) / r; η = seeded(T(n.v), zero(T), one(T)) / r
     else
         ξ = T(n.u) / r; η = T(n.v) / r
     end
@@ -53,7 +56,7 @@ end
     start_state(name, masses, T; derivatives = false)
 
 The state of the start `name` for the three `masses`, as a vector of 12 numbers of type `T`
-(or `Dual{2,T}` carrying ∂/∂u and ∂/∂v when `derivatives` is true).
+(or ForwardDiff numbers over T carrying ∂/∂u and ∂/∂v when `derivatives` is true).
 """
 function start_state(n, masses::Tuple{Real,Real,Real}, ::Type{T}; derivatives::Bool = false) where {T}
     s1, s2, s3 = disk_to_shape(n, T; derivatives)

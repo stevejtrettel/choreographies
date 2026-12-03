@@ -36,7 +36,7 @@ import Escape: all_cells
 
     # the mirror on whole runs at masses (0.75, 0.75, 1.5): outcome the same, bodies 1 and 2 swapped
     M = (0.75, 0.75, 1.5); swap = (0, 2, 1, 3)
-    verdict(a, b) = decide(Vern9Method(), carried(start_state(reduce_name(L, a, b), M, Float64; derivatives = true)), M, 1e-12)
+    verdict(a, b) = decide(Vern9Method(), start_state(reduce_name(L, a, b), M, Float64; derivatives = true), M, 1e-12)
     escaped = 0; consistent = true; unequal_bodies = Set{Int}()
     for (a, b) in ((13, -7), (-21, -40), (50, -3), (-9, -55), (30, -30), (-40, -20), (22, -51), (5, -33), (-33, -9), (44, -41))
         r = verdict(a, b); r.outcome === :escaped || continue

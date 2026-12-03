@@ -2,6 +2,8 @@
 
 using Test, DoubleFloats
 using ThreeBody
+import ForwardDiff
+D(x, d...) = ForwardDiff.Dual{Nothing}(x, d...)          # a number with derivative parts d
 
 biggest(v) = maximum(abs(Float64(x)) for x in v)
 
@@ -26,8 +28,8 @@ biggest(v) = maximum(abs(Float64(x)) for x in v)
             # row 3: the chart's rates, pushed back through the conversion, are |z|² times the plain rates.
             # The push is done by giving each chart component its rate as a derivative part.
             dw = similar(w); ChartEquations(c)(dw, w)
-            wd = [Dual(w[n], (dw[n],)) for n in 1:9]
-            cd = LCPair(pair, masses, Dual(c.E, (zero(T),)))
+            wd = [D(w[n], dw[n]) for n in 1:9]
+            cd = LCPair(pair, masses, D(c.E, zero(T)))
             pushed = [derivs(x)[1] for x in from_chart(wd, cd)]
             plain = similar(y); PlainEquations(T.(masses))(plain, y)
             r = w[1]^2 + w[2]^2
@@ -57,10 +59,10 @@ biggest(v) = maximum(abs(Float64(x)) for x in v)
     setprecision(BigFloat, 256)
     worst = 0.0
     for (rx, ry) in ((0.3, 0.4), (-0.3, 0.4), (-0.3, -0.4), (-0.7, 0.0), (-0.7, -0.0), (0.5, -1e-9), (-0.5, 1e-9))
-        y = [Dual(0.0, (0.0, 0.0)) for _ in 1:12]
-        y[1] = Dual(-rx / 2, (0.0, 0.0)); y[2] = Dual(-ry / 2, (0.0, 0.0))
-        y[3] = Dual(rx / 2, (1.0, 0.0)); y[4] = Dual(ry / 2, (0.0, 1.0))        # d r_x = first part, d r_y = second
-        w = to_chart(y, Dual(0.0, (0.0, 0.0)), LCPair((1, 2), (1, 1, 1), Dual(0.0, (0.0, 0.0))))
+        y = [D(0.0, 0.0, 0.0) for _ in 1:12]
+        y[1] = D(-rx / 2, 0.0, 0.0); y[2] = D(-ry / 2, 0.0, 0.0)
+        y[3] = D(rx / 2, 1.0, 0.0); y[4] = D(ry / 2, 0.0, 1.0)        # d r_x = first part, d r_y = second
+        w = to_chart(y, D(0.0, 0.0, 0.0), LCPair((1, 2), (1, 1, 1), D(0.0, 0.0, 0.0)))
         z1 = big(value(w[1])); z2 = big(value(w[2])); n = 2 * (z1^2 + z2^2)
         expect = ((z1 / n, z2 / n), (-z2 / n, z1 / n))                          # (dz₁, dz₂) for (d r_x, d r_y)
         for a in 1:2, b in 1:2

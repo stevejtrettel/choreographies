@@ -6,7 +6,7 @@
 # and rotation symmetries, and finite differences of the reference.
 
 using Test, DoubleFloats
-using ThreeBody: Dual, value, derivs
+using ThreeBody: value, derivs
 using Escape: LatticeName, ExplicitName, reduce_name, in_wedge, write_name, read_name, start_state, disk_to_shape
 
 setprecision(BigFloat, 256)

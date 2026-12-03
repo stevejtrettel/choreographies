@@ -94,8 +94,9 @@ scope, interfaces, integrators, numbers, conventions, layout, open questions.
    `integrators/taylor.jl` rewritten to T1–T3, each with its test. `cartesian.jl` and
    `levicivita.jl` rewritten once in the fast path's restricted form, used by every integrator;
    the hand-written copies in `taylor.jl` deleted; fast path tested against general path. Tests split the same way.
-4. One derivative type (ForwardDiff), after checking whether anything depends on the home-made
-   `Dual`'s bit-identical values.
+4. (✅ 2026-12-02) One derivative type (ForwardDiff), after checking whether anything depends on the home-made
+   `Dual`'s bit-identical values. (Nothing did; the escape tests that pinned one run's bits now test what
+   is reproducible: compute/README.md §5.)
 5. Results written by drivers go to `output/compute/`, not `../../output` relative paths.
 6. **Cross-language tests:** TS integrates a few initial conditions and saves the states as a
    fixture; Julia reproduces them to a stated tolerance. They compare solutions, not algorithms.

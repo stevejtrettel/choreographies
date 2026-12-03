@@ -6,7 +6,7 @@
 separate folders, and the run loop takes the equations and the regularization as arguments (part 3);
 the equations are written once, in the restricted form, and Taylor's copies are deleted (part 4, §4
 "One set of equations"); Taylor carries the changes T1–T3, each with a test that fails without it
-(part 5, §4 "Done (part 5)"). Not yet done: everything else below that differs from the code. Once the open questions
+(part 5, §4 "Done (part 5)"); one derivative type, ForwardDiff (step 3.4, §5). Not yet done: everything else below that differs from the code. Once the open questions
 (§8) are answered, the settled parts become a decision record and this file becomes the library's
 README.
 
@@ -49,7 +49,7 @@ The escape-map code is the first, and only that: one early use.
 | `run.jl`, `fixedtime.jl` | core | the run loop; derivatives at fixed time |
 | `integrators/common.jl`, `integrators/vern9.jl` | core | library integrators behind the method interface |
 | `integrators/taylor.jl` | core, rewritten | the library Taylor with three documented changes, T1–T3 (§4) |
-| `numbers.jl`, `forwarddiff.jl` | core, merged | derivative-carrying numbers (§5) |
+| `numbers.jl`, `forwarddiff.jl` | core, merged into `engine/numbers.jl` (done, step 3.4); the home-made `Dual` removed | `value`, `derivs`, `basetype` for plain and ForwardDiff numbers (§5) |
 | `tableau.jl`, `dop853.jl`, `data/dop853.txt` | **removed** (2026-12-02) | home-rolled DOP853; no run path used it (§4) |
 | `startmap.jl` | `studies/escape/` for now | shape disk → triangle at rest; may become core initial conditions (§8) |
 | `names.jl`, `escape.jl` (now `escape_quantities.jl`), `stretch.jl`, `labels.jl`, `verdict.jl`, `runner.jl`, `refine.jl` | `studies/escape/` | lattice names, escape detection, verdicts, the runner, subdivision |
@@ -328,12 +328,29 @@ later experiment, in `slop/`, not part of the core.
 
 - Number types: `Float64`; `Double64` (DoubleFloats) for double-double; a 48–64-digit type for R3
   (the 2026-11-20 work used `Float64x4` from MultiFloats; to be chosen).
-- **One derivative type: ForwardDiff duals**, which the library integrators accept. Today the start map
-  uses a second, home-made `Dual` (`numbers.jl`) and converts with `carried()`.
-- *To check before deciding:* the home-made `Dual` computes values bit-identically to plain arithmetic
-  (its tests check this). Whether ForwardDiff gives the same, and whether anything depends on it (e.g.
-  identical steps with and without derivatives), is measured first; if it matters, the question comes
-  back.
+- **One derivative type: ForwardDiff duals**, which the library integrators accept (done, step 3.4,
+  2026-12-02). The home-made `Dual` and `carried()` are removed; the start map builds its starts with
+  ForwardDiff directly.
+- **Measured before deciding (2026-12-02).** On the 2000 random expressions of `test/fast/numbers.jl`
+  (+ − × ÷ √), ForwardDiff's values are identical in every bit to plain arithmetic, in double and
+  double-double, as the home-made `Dual`'s were (that row now runs on ForwardDiff). Its derivatives are
+  as accurate, but rounded differently in some expressions (identical in 1283 of 2000 in double, 758 in
+  double-double). In the start map, at all 2110 level-6 wedge points: values identical to the plain
+  start (start map row 14 holds); derivatives within 2.7 ulp of the home-made `Dual`'s.
+- **Effect on results.** Runs without derivatives are unchanged in every bit. Runs with derivatives
+  change, because Vern9's step control includes the derivative parts: on 302 level-6 starts, 43 results
+  are unchanged and the rest moved at the level described next; one start, (5, 11, −7), changed from uncertain
+  to escaped.
+- **How reproducible an escape result is (measured 2026-12-02).** These runs pass close encounters,
+  which magnify a change in the start enormously. Moving one start coordinate, or one derivative seed,
+  by one unit in the last place, with no other change, moves the step sequence and with it: the time of
+  the call by up to a step (calm start: 6.173–6.188; a start called at t ≈ 186: by 0.8%), E* by about
+  1e-6 (relative), the largest stretch by tens of percent, and in longer runs the syzygy count by a few
+  (and sometimes the label). Outcome and escaping body did not change in any case tried. So escape
+  times, E*, stretches and labels in the maps are meaningful only to about these levels; outcome and
+  body are the reproducible results. The escape study's tests compare only those against recorded runs
+  (times within 1–2%), since step 3.4; exact comparison of every bit is left to the before-and-after
+  comparisons of a refactoring step.
 
 ## 6. Conventions
 
@@ -381,7 +398,7 @@ they check the mathematics, not one copy of an algorithm against another.
    Open: why T3 made the derivative worse in case B in double-double; Taylor through a whole `run_to`
    with chart switching; `Float64x4`. (Decided: the fast path is used, with one set of equations, §4.)
 2. **The 48–64-digit number type** (§5).
-3. **ForwardDiff values bit-identical to plain arithmetic?** (§5).
+3. ~~ForwardDiff values bit-identical to plain arithmetic?~~ Yes, for the operations used; nothing depends on the old `Dual`'s derivative bits beyond the sensitivity of the runs themselves (§5).
 4. **Does the start map belong in the core** as initial conditions (as `src/ics/` does for TypeScript),
    or with the study? Decided in the reading pass.
 5. ~~The library's name.~~ Decided: `ThreeBody` (§2).
