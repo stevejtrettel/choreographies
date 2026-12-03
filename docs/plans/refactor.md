@@ -86,8 +86,9 @@ scope, interfaces, integrators, numbers, conventions, layout, open questions.
 2. **Taylor: the library with three documented changes** (T1–T3 in `compute/README.md` §4),
    measured on Kepler and on single three-body and Levi-Civita legs in three precisions. Open items
    are in `compute/README.md` §8, question 1. Our own Taylor is a later experiment in `slop/`.
-3. Split the package into the core (`Choreographies`, in `compute/`) and the escape study
-   (`compute/studies/escape/`, its own package depending on the core). Moves first, then edits.
+3. Make `compute/` the package `ThreeBody` (engine and three-body model in separate files) and
+   separate it from its first use, the escape-map code
+   (`compute/studies/escape/`, which depends on the library). Moves first, then edits.
    Removed: the home-rolled DOP853 (`dop853.jl`, `tableau.jl`, `data/dop853.txt`).
    `integrators/taylor.jl` rewritten to T1–T3, each with its test. `cartesian.jl` and
    `levicivita.jl` rewritten once in the fast path's restricted form, used by every integrator;
@@ -139,7 +140,7 @@ audit is part of step 3's split).
 
 ## 4. Open questions
 
-1. **Julia package names.** *Default: `Choreographies` (core), `EscapeStudy`.* Further Julia
+1. ~~The Julia library's name.~~ Decided: `ThreeBody`, engine and three-body model in separate files. Further Julia
    questions are in [`compute/README.md`](../../compute/README.md) §8.
 2. **What belongs in each library?** Answered in step 3.1 for Julia; the same question for `src/`
    comes up in the reading pass.

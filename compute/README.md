@@ -10,7 +10,7 @@ file becomes the library's README.
 beyond double, and derivatives carried through every step. It never calls TypeScript. The two libraries
 meet only through files and through tests that make them agree.
 
-## 1. Requirements (to confirm)
+## 1. Requirements (confirmed by Steve, 2026-12-02)
 
 Taken from the escape engine's records (`docs/plans/escape-engine-brief.md`, `escape-wedge.md`). The
 core must integrate the planar three-body problem:
@@ -27,11 +27,16 @@ core must integrate the planar three-body problem:
 Not required now: more than three bodies (the core is three-body; `src/` is N-body), other
 regularizations, other force laws.
 
-## 2. Scope: core and study
+## 2. Scope: the library, and its uses
 
-The **core** (`compute/`, package `Choreographies`) is what any three-body study could use. A **study**
-(`compute/studies/<name>/`, its own package) uses the core and nothing uses it. The escape study is the
-first.
+`compute/` is the library: an engine for integrating ODEs with regularizing charts, at high precision
+and with derivatives, and one model, the planar three-body problem (more bodies are hoped for later).
+The package is `ThreeBody` (decided 2026-12-02). Engine and model are kept in separate files, so the
+engine can become its own package when 4- or 5-body work starts.
+
+Work that *uses* the library to answer a particular question (a map, a picture, a survey) lives in its
+own folder, `compute/studies/<name>/`, and nothing in the library depends on it. There will be many.
+The escape-map code is the first, and only that: one early use.
 
 | Today (`compute/src/`) | Goes to | What it is |
 |---|---|---|
@@ -42,8 +47,8 @@ first.
 | `integrators/taylor.jl` | core, rewritten | the library Taylor with three documented changes, T1–T3 (§4) |
 | `numbers.jl`, `forwarddiff.jl` | core, merged | derivative-carrying numbers (§5) |
 | `tableau.jl`, `dop853.jl`, `data/dop853.txt` | **removed** | home-rolled DOP853; no run path uses it (§4) |
-| `startmap.jl` | escape study for now | shape disk → triangle at rest; may become core initial conditions (§8) |
-| `names.jl`, `escape.jl`, `stretch.jl`, `labels.jl`, `verdict.jl`, `runner.jl`, `refine.jl` | escape study | lattice names, escape detection, verdicts, the runner, subdivision |
+| `startmap.jl` | `studies/escape/` for now | shape disk → triangle at rest; may become core initial conditions (§8) |
+| `names.jl`, `escape.jl`, `stretch.jl`, `labels.jl`, `verdict.jl`, `runner.jl`, `refine.jl` | `studies/escape/` | lattice names, escape detection, verdicts, the runner, subdivision |
 
 ## 3. Interfaces
 
@@ -282,14 +287,14 @@ mathematics unchanged:
 
 ```
 compute/
-  Project.toml          package Choreographies (the core)
+  Project.toml          package ThreeBody (the library)
   src/                  equations, charts, run loop, integrators, numbers
   test/                 fast/ (every change), slow/ (end of each step)
-  studies/escape/       package EscapeStudy, depending on the core by path
+  studies/escape/       one use of the library (the first of many), depending on it by path
     Project.toml  src/  test/
 ```
 
-Julia itself then enforces the arrow: the core cannot load a study.
+Julia itself then enforces the arrow: the library cannot load a study.
 
 ```bash
 juliaup add 1.13 && juliaup default 1.13                 # once
@@ -311,4 +316,4 @@ they check the mathematics, not one copy of an algorithm against another.
 3. **ForwardDiff values bit-identical to plain arithmetic?** (§5).
 4. **Does the start map belong in the core** as initial conditions (as `src/ics/` does for TypeScript),
    or with the study? Decided in the reading pass.
-5. **Package names.** Default: `Choreographies` (core), `EscapeStudy`.
+5. ~~The library's name.~~ Decided: `ThreeBody` (§2).
