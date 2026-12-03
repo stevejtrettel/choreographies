@@ -96,6 +96,50 @@ the test applies (and passes).
 
 **Step 4.2 is complete (2026-12-03).**
 
-## Julia (`compute/src/`), step 4.3
+## Julia (`compute/src/`), step 4.3 — audited 2026-12-03
 
-Not yet audited.
+### Coverage by module
+
+| Module | Kind | What the standard asks | Covered by (test file: row) | Gap |
+|---|---|---|---|---|
+| `engine/numbers.jl` | derivatives | against differences at higher precision | `numbers` 3, 4: 2000 random expressions, derivatives against 256-bit differences; values identical in every bit to the plain computation; 5: no fused or reordering operations in the source | — |
+| `engine/equations.jl`, `regularization.jl` | interfaces | — | used by every run | — (no code beyond `NoRegularization`, run in `run` 3) |
+| `engine/run.jl` | driver | interface contract | `loop` 1–3, `run` 1, 3, 6: landing on the end time; one leg and no chart steps without regularization; legs counted; observer sees each step and can stop (in either chart); step limit reported | The statuses `:method_failed` and `:landing_failed` are never produced by a test. |
+| `engine/fixedtime.jl` | derivatives | against an independent truth | `run` 4, 5, 7: three-body derivatives through charts against central differences of double-double plain runs; without the correction they are wrong by > 1e-2; derivatives an observer sees inside a chart match a run landed there | — |
+| `engine/integrators/common.jl`, `vern9.jl` | integrator we use | accuracy at our tolerances, with derivatives | `run` 1–4 (double and double-double): against Kepler's equation, inside and through charts; derivatives against differences of the closed form; `loop` 1; `cross` 2 | — |
+| `engine/integrators/taylor.jl` | integrator we use, with our changes | the changes (rule 3, rule 5); accuracy | `taylorchanges`: T1–T3 each with a case that fails without it; `taylorform`: fast path = general path, series identical; `run` 1–4 in both number types | — |
+| `threebody/cartesian.jl` | equations of motion | rhs against an independent form; E, P, J conserved; invariances | Two bodies (third mass 0) against Kepler (`run` 1–3); three bodies against the TypeScript library (`cross`); energy kept through charts (`run` 4) | Momentum and angular momentum are not checked along a three-body run; no invariance tests. `energy` and `force_function` have no independent check: the run-loop start is scaled with `force_function` and its energy then measured with it too, so an error common to both would not show. |
+| `threebody/levicivita.jl` | chart, regularization | round trip; rates; agreement with plain; through collisions | `levicivita` 1, 3–6: round trip and z² (300 random states, two number types); chart rates against plain rates; the clock's rate; both branches of the square root; its derivative against the closed form; the chart rule; `run` 1: in and out of a chart against Kepler | No run through an exact collision, where the plain equations fail (the TypeScript tests have head-on collisions). |
+| test truths, `test/fast/reference.jl` | — | rule 1: independent of the code | Kepler's equation in 256 bits, written for the tests | The truths are not checked themselves (e.g. Kepler's equation residual, energy of the closed form). `bnd`, `radial_fall` and `radial_fall_time` are never used. |
+
+### Bounds and their reasons (rule 2)
+
+Each test writes its measured value and bound to `output/compute/tests/`, so the margins can be read off
+the logs (2026-12-03): 63 rows. The files themselves give reasons as follows:
+
+| Test file | Rows | Reason in the file |
+|---|---|---|
+| `crosslanguage` | 10 | measurements and margin in the header (step 3.6) |
+| `taylorchanges` | 6 | measurements in the header |
+| `taylorform` | 5 | measurement in the header (values identical: bound 0) |
+| `numbers` | 2 | none (1e-12, 1e-28 relative; measured 2.1e-14, 1.6e-30) |
+| `levicivita` | 9 | none: multiples of ε (4ε to 10⁵ε) with no reason; margins 4× to 31 000× |
+| `loop` | 2 | none: 100 tol; margins 145× and 1140× |
+| `slow/run` | 29 | none: 100 tol, 1000 tol, 1e-8, 1e-7 with no reason; margins 15× to 10²⁴× |
+
+So 21 of 63 rows have their reason written; the other 42 have none, and most of those are very loose:
+for example, `run` 7's bound 1e-7 against measurements of 5e-16 (double) and 1.5e-31 (double-double), and
+`run` 2's 1000 tol against 2.0e-32 in double-double (5·10¹⁰×). One is tight: `lc 3`'s clock rate in
+double-double, 4×. In `run` 4 both double-double runs measure 4.54e-12, the accuracy of the
+difference truth itself (6.7e-12, row 4's first line), so that bound is set by the truth, not the run.
+
+### Summary of gaps (Julia)
+
+1. **Rule 2: 42 of 63 rows have no stated reason**, in `numbers`, `levicivita`, `loop` and `slow/run`.
+   The measurements exist in the logs; they go into the files as comments, as for TypeScript, and
+   bounds far from about 10× are moved.
+2. `energy` and `force_function` have no independent check.
+3. No run through an exact collision.
+4. Momentum and angular momentum along a three-body run; invariances.
+5. Small: the statuses `:method_failed` and `:landing_failed` are never produced; the test truths are not
+   checked themselves, and three reference functions are unused.
