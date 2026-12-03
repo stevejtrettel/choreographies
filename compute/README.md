@@ -35,8 +35,8 @@ first.
 
 | Today (`compute/src/`) | Goes to | What it is |
 |---|---|---|
-| `cartesian.jl` | core | the three-body equations, energy |
-| `regularization.jl`, `levicivita.jl` | core | the chart interface; the switching Levi-Civita charts |
+| `cartesian.jl` | core, rewritten | the three-body equations (in the restricted form, §4), energy |
+| `regularization.jl`, `levicivita.jl` | core; `levicivita.jl` rewritten | the chart interface; the switching Levi-Civita charts (equations in the restricted form, §4) |
 | `run.jl`, `fixedtime.jl` | core | the run loop; derivatives at fixed time |
 | `integrators/common.jl`, `integrators/vern9.jl` | core | library integrators behind the method interface |
 | `integrators/taylor.jl` | core, rewritten | the library Taylor with three documented changes, T1–T3 (§4) |
@@ -85,9 +85,9 @@ The rules:
    through the library's public interface. A change to its behaviour is allowed only when a test shows
    the library gives a wrong answer without it. Each change is listed with its reason and its test
    (for Taylor, below), and is reported upstream.
-3. **One set of equations.** If a method needs the equations in another form (the Taylor library's fast
-   path, `@taylorize`, needs them in a restricted form), that form is tested equal to `cartesian.jl` and `levicivita.jl` in every
-   number type.
+3. **One set of equations.** The equations of motion are written once (`cartesian.jl`, `levicivita.jl`)
+   and every integrator uses that one definition. They are written in the restricted form the Taylor
+   library's fast path needs (§4, "One set of equations"), so no integrator needs its own copy.
 4. **Every method tested** against the independent truths of R6, in every precision it serves.
 
 The methods:
@@ -112,9 +112,10 @@ series' last coefficients say it is still accurate, takes the step, and never ch
 everything depends on the step length being chosen from the right series. All three changes are
 about that, or about landing exactly at the end.
 
-Measured on 2026-12-01 with TaylorIntegration 0.18.20 and OrdinaryDiffEqCore, driven one step at a
-time (`init` + `step!`), as the run loop does. Probes: a two-body Kepler orbit, against a 256-bit
-reference.
+Measured on 2026-12-01 and 2026-12-02 with TaylorIntegration 0.18.20 and OrdinaryDiffEqCore, driven
+one step at a time (`init` + `step!`), as the run loop does. First on a two-body Kepler orbit against
+a 256-bit reference (the table below), then on the three-body and Levi-Civita equations (next
+subsection).
 
 | Change | Without it (measured) | What the change does |
 |---|---|---|
@@ -130,15 +131,126 @@ Not needed any more: the old fix for the step length with derivatives. OrdinaryD
 the derivative part of the step length itself (`SciMLBase.value`), so stepping with ForwardDiff works
 unpatched.
 
-**The fast path.** The library's `@taylorize` fast path needs the equations rewritten in a restricted
-form. On Kepler it gave the same results to the last digit and was 1.4× faster in double, 4.7× in
-double-double and 5× at 64 digits. If it is used, the rewritten equations fall under rule 3: they are
-tested equal to `cartesian.jl` and `levicivita.jl` in every number type. Today's copies have no such
-test.
+### Taylor on the three-body equations (2026-12-02)
 
-**Past results.** Today's `taylor.jl` has T1 and T2 but measures duals by value only (no T3). Any
-double-double derivatives computed with it may carry derivative error well above the tolerance. Which
-runs used them is not yet checked.
+**Test problem.** The Pythagorean problem: masses 3, 4, 5 at rest at (1, 3), (−2, −1), (1, −1). Bodies
+2 and 3 pass within 0.0097 of each other at t ≈ 1.879. Four legs:
+
+- **A**: plain equations from rest to t = 1.7, before the encounter (a smooth leg);
+- **B**: plain equations from rest to t = 2.2, straight through the encounter;
+- **C**: the Levi-Civita chart of bodies 2 and 3, from the state where the run loop would switch into
+  it (ρ₂₃ ≈ 0.1, t = 1.8522), for Δτ = 0.573, through the encounter;
+- **D**: plain equations, a leg started just before closest approach (t = 1.879, span 0.001): a
+  stress case for the first step.
+
+Run in double (order 20, tolerance 1e-15), double-double (order 30, 1e-28) and 64 digits (`BigFloat`
+at 213 bits, order 70, 1e-60). Each with and without a ForwardDiff derivative (with respect to the
+first component of the start), on the general and the fast path, with the changes switched on one at
+a time. The equations come from `cartesian.jl` and `levicivita.jl`, without loading the package (which
+installs today's changes). Reference: 340-bit runs (about 102 digits) at two settings, agreeing to
+1e-86; derivatives by central differences in the same arithmetic. Errors are relative to the largest
+component.
+
+**T1 is needed, and on ordinary legs too.**
+
+| Value error | without T1 | with T1 |
+|---|---|---|
+| D, leg started before closest approach: double | 1.3e4 | 2.4e-14 |
+| D, double-double | 3.0e6 | 4.8e-30 |
+| D, 64 digits | 3.6e15 | 2.1e-62 |
+| C, an ordinary chart leg, 64 digits | 3.3e-54 | 1.2e-62 |
+| C, double-double (with derivatives) | 2.8e-29 | 4.6e-31 |
+
+No error is raised in any of these. Every chart switch starts a new leg, so this affects real runs.
+
+**T2 is needed in double-double without derivatives.** Without it, every double-double leg without
+derivatives stopped with the landing error (with T1 on: A, B, C and D; without T1: A, B and C). With
+ForwardDiff numbers the failure cannot occur: the step length is then a dual, so the library falls back
+to its generic landing rule (`_exact_step` for `Real`), which is what T2 does (read in the source and
+seen in every run with derivatives).
+
+**T3 matters much less here than on Kepler.**
+
+| Derivative error | without T3 | with T3 |
+|---|---|---|
+| A, smooth leg, double-double | 1.1e-28 | 7.1e-29 |
+| A, 64 digits | 3.0e-60 | 8.7e-61 |
+| C, chart leg, double-double | 2.5e-29 | 2.1e-30 |
+| C, 64 digits | 9.2e-61 | 2.2e-62 |
+| B, plain through the encounter, 64 digits | 3.3e-57 | 3.5e-58 |
+| B, plain through the encounter, double-double | 3.8e-27 | 4.8e-26 (worse) |
+
+Without T3 the derivatives were near the tolerance in every case except B. On Kepler they were 10⁸ off.
+A likely reason, not tested: on the circular Kepler orbit Taylor took very long steps (a third of a
+period), where the derivative's series lags the value's; here the steps are short. T3 costs 0–20% more
+steps (B: 153 → 180 in double-double). Kept because the step rule should see everything it is meant
+to control.
+
+*Open:* in B in double-double, T3 made the derivative worse. Not explained. A guess, not checked:
+rounding error dominates there (plain equations through a close encounter) and T3's extra steps add
+more of it. B is the case the charts exist to avoid.
+
+**Double precision, plain equations through the encounter (B):** value error 1e-12 and derivative
+error 1e-10 to 9e-10 at tolerance 1e-15, with or without the changes. This is the plain equations
+losing digits at a close encounter, not Taylor; the chart leg C keeps 1e-16 and 1e-15.
+
+**The fast path.** The library's `@taylorize` fast path needs the equations rewritten in a restricted
+form. Today's copies in `taylor.jl` (both the plain and the chart equations) gave the same errors as
+the general path, to within rounding, in every case above, with and without derivatives. Speed, three
+bodies: about 10× faster in double-double and 20–28× at 64 digits (B at 64 digits with derivatives:
+58 s general, 1.9 s fast). On Kepler: 1.4×, 4.7× and 5×. The catch, today's second copy of the
+equations, is removed below (one set of equations).
+
+**Decision (2026-12-02): the fast path is used, with one set of equations.** See the next subsection.
+
+**Not covered by these probes:** a whole run through `run_to` with chart switching (only single legs);
+`Float64x4` (64 digits were `BigFloat`); derivatives in more than one direction.
+
+### One set of equations (2026-12-02)
+
+**The problem.** The fast path needs the equations in a restricted form. Today's `cartesian.jl` and
+`levicivita.jl` are not in it, so `taylor.jl` holds hand-written copies (`plain_parsed!`,
+`chart_parsed!`): a second set of equations of motion. A typo in a copy would make Taylor integrate
+different equations from Vern9.
+
+**The restricted form** (TaylorIntegration's documented limits): every operation takes two operands,
+`(a + b) + c`; no updating operators (`+=`) and no `x = x + y`; no broadcasting; array sizes fixed when
+the code is written; no field access such as `c.fi` (the macro crashes on it, measured), so constants
+come in an array and are named on the first line (`fi = p[1]; fj = p[2]; …`). Today's `cartesian_rhs!`
+is rejected as written (`+=`).
+
+**Measured: one function in that form serves every integrator.** Both sets of equations were written
+once in the restricted form, with named quantities and comments, written out body by body instead of
+as a loop over pairs (the Julia core is three-body only).
+
+| | Three-body (plain) | Levi-Civita chart |
+|---|---|---|
+| Agreement with today's equations (10⁴ random states) | 1–2 units in the last place, in double, double-double and 64 digits | the same |
+| Fast path against general path on the same function | 1 unit in the last place | identical |
+| Error against the reference (case C) | — | 1.6e-16, 4.6e-31, 1.2e-62 |
+| Fast path speed-up | 6× double-double, 20× at 64 digits | 3× double-double, 14× at 64 digits |
+| Vern9 with the same function | slightly faster than today's (0.11 ms vs 0.13 ms; also with derivatives) | not measured |
+
+Not yet measured: the chart function with ForwardDiff derivatives, and its speed with Vern9.
+
+**Decision (2026-12-02).** `cartesian.jl` and `levicivita.jl` are rewritten as the single definitions,
+in the restricted form, used by Vern9, Feagin12 and Taylor alike. `plain_parsed!` and `chart_parsed!`
+are deleted. Consequences:
+
+- **A convention:** these two files stay in the restricted form. A header in each says so and why.
+  Breaking the form makes the macro fail when the package loads (measured for `+=` and field access).
+- **The test** (written in step 3.3): a fast-path step and a general-path step on the same function,
+  of fixed length and order, from the same states (random states and states near a close encounter),
+  in every number type and with derivatives, must agree to a few units in the last place. This catches
+  a mistranslation by the macro. A test that the rewritten files equal today's, on random states, is
+  run once during the rewrite.
+
+**Past results.** Today's `taylor.jl` has T1 and T2 but not T3. No production result used Taylor with
+derivatives: every map came from Vern9 in double with derivatives, and the one double-double Taylor
+production run (`dd_sample.jl`) had derivatives off. Taylor with derivatives appeared only in
+comparisons (`derivative_gate.jl`, `pilot.jl`, `regularization.jl`) and in the slow test
+(`compute/test/slow/run.jl`), whose checks were too loose to see the T3 effect (the slow test accepts
+three-body derivatives to 1e-8; the derivative gate's reference was good to about 3e-12).
 
 Our own Taylor integrator (a version worked at 64 digits on 2026-11-20, `slop/julia/bench.jl`) is a
 later experiment, in `slop/`, not part of the core.
@@ -192,10 +304,9 @@ they check the mathematics, not one copy of an algorithm against another.
 
 ## 8. Open questions
 
-1. **Taylor beyond Kepler.** Answered on Kepler (§4): the library needs three changes, T1–T3.
-   Not yet tested: the three-body and Levi-Civita equations; double-double and 64 digits with
-   derivatives; the fast path with derivatives. Also: which past runs used double-double derivatives
-   from today's `taylor.jl` (§4, past results).
+1. **Taylor: what is still open** (§4). T1–T3 are settled on Kepler and on single three-body legs.
+   Open: why T3 made the derivative worse in case B in double-double; Taylor through a whole `run_to`
+   with chart switching; `Float64x4`. (Decided: the fast path is used, with one set of equations, §4.)
 2. **The 48–64-digit number type** (§5).
 3. **ForwardDiff values bit-identical to plain arithmetic?** (§5).
 4. **Does the start map belong in the core** as initial conditions (as `src/ics/` does for TypeScript),

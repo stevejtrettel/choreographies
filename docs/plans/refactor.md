@@ -83,14 +83,15 @@ scope, interfaces, integrators, numbers, conventions, layout, open questions.
 
 1. **Scope and interface, written first** (`compute/README.md`, then a decision record once
    reviewed). Requirements confirmed by Steve; open questions answered or scheduled.
-2. **Taylor: the library with three documented changes** (T1–T3 in `compute/README.md` §4, measured
-   on Kepler). Next: test them on the three-body and Levi-Civita equations, in double-double and 64
-   digits, with and without derivatives; find which past runs used double-double derivatives from
-   today's `taylor.jl`. Our own Taylor is a later experiment in `slop/`.
+2. **Taylor: the library with three documented changes** (T1–T3 in `compute/README.md` §4),
+   measured on Kepler and on single three-body and Levi-Civita legs in three precisions. Open items
+   are in `compute/README.md` §8, question 1. Our own Taylor is a later experiment in `slop/`.
 3. Split the package into the core (`Choreographies`, in `compute/`) and the escape study
    (`compute/studies/escape/`, its own package depending on the core). Moves first, then edits.
    Removed: the home-rolled DOP853 (`dop853.jl`, `tableau.jl`, `data/dop853.txt`).
-   `integrators/taylor.jl` rewritten to T1–T3, each with its test. Tests split the same way.
+   `integrators/taylor.jl` rewritten to T1–T3, each with its test. `cartesian.jl` and
+   `levicivita.jl` rewritten once in the fast path's restricted form, used by every integrator;
+   the hand-written copies in `taylor.jl` deleted; fast path tested against general path. Tests split the same way.
 4. One derivative type (ForwardDiff), after checking whether anything depends on the home-made
    `Dual`'s bit-identical values.
 5. Results written by drivers go to `output/compute/`, not `../../output` relative paths.
