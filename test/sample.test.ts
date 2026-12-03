@@ -1,3 +1,8 @@
+// Tests for sampling frames from dense output (src/integrate/sample.ts).
+//
+// Bounds (measured 2026-12-02). Frames against the exact solution: about 10× the largest error
+// measured, at the tolerance of each test.
+
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -22,7 +27,7 @@ test("sampled frames match the exact solution", () => {
     p.exact!(t, exact);
     worst = Math.max(worst, maxAbsDiff(out, exact));
   }
-  assert.ok(worst < 1e-8, `worst frame error ${worst}`);
+  assert.ok(worst < 5e-8, `worst frame error ${worst}`); // measured 6.4e-9
 });
 
 test("sampling never changes the steps (bitwise)", () => {
@@ -62,6 +67,7 @@ test("backward integration samples decreasing times", () => {
   const p = harmonicOscillator(), stepper = new Dop853(p.system, { rtol: 1e-11, atol: 1e-11 });
   const out = new Float64Array(2), exact = new Float64Array(2);
   stepper.reset(0, p.y0, -1);
+  // Measured ≤ 3.1e-11.
   for (let f = 1; f <= 100; f++) {
     const t = -f * 0.05;
     assert.equal(sampleAt(stepper, t, out), "ok");
