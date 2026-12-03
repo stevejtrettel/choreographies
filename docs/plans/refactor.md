@@ -87,7 +87,7 @@ scope, interfaces, integrators, numbers, conventions, layout, open questions.
 2. **Taylor: the library with three documented changes** (T1–T3 in `compute/README.md` §4),
    measured on Kepler and on single three-body and Levi-Civita legs in three precisions. Open items
    are in `compute/README.md` §8, question 1. Our own Taylor is a later experiment in `slop/`.
-3. (Parts 1 ✅, 2 ✅, 3 ✅ and 4 ✅ 2026-12-02: `ThreeBody` and `Escape` split; DOP853 removed; engine and model separated; one set of equations.) Make `compute/` the package `ThreeBody` (engine and three-body model in separate files) and
+3. (Step 3.3 ✅ 2026-12-02, parts 1–5: `ThreeBody` and `Escape` split; DOP853 removed; engine and model separated; one set of equations; Taylor changes T1–T3 with tests.) Make `compute/` the package `ThreeBody` (engine and three-body model in separate files) and
    separate it from its first use, the escape-map code
    (`compute/studies/escape/`, which depends on the library). Moves first, then edits.
    Removed: the home-rolled DOP853 (`dop853.jl`, `tableau.jl`, `data/dop853.txt`).

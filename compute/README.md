@@ -5,7 +5,8 @@
 3.3, part 1); the home-rolled DOP853 is removed (part 2); the engine and the three-body model are in
 separate folders, and the run loop takes the equations and the regularization as arguments (part 3);
 the equations are written once, in the restricted form, and Taylor's copies are deleted (part 4, §4
-"One set of equations"). Not yet done: everything else below that differs from the code. Once the open questions
+"One set of equations"); Taylor carries the changes T1–T3, each with a test that fails without it
+(part 5, §4 "Done (part 5)"). Not yet done: everything else below that differs from the code. Once the open questions
 (§8) are answered, the settled parts become a decision record and this file becomes the library's
 README.
 
@@ -132,13 +133,40 @@ subsection).
 | **T2. Landing on the end time in double-double** | The library makes `t + step` exactly representable with a check (TwoSum) that assumes correctly rounded addition. Double-double addition is not correctly rounded, so the check can fail every time and the library stops with an error: on 5.5% of 10⁶ random double-double inputs, and in a real run landing at 2π. | For `Double64` only: the step is cut so as not to pass the end time, without the exactness check. |
 | **T3. Derivatives in the step rule** | With ForwardDiff numbers, the step rule measures each coefficient by its value only. The derivative's series can converge more slowly, and nothing notices. Circular orbit, one period: derivative error 2.6e-5 at tolerance 1e-12 (2.4e-10 at 1e-16), while the state is accurate to the tolerance. | A dual's size for the step rule counts its derivative parts, as DiffEq's error measure does for Vern9. Measured: derivative error 3.1e-13 at 1e-12 (4.8e-14 at 1e-16). This matches Vern9 (3.0e-13) and the library's own derivative carrier, jet transport (3.6e-13). Cost: 13 steps instead of 4. |
 
-Each change lives in one short, commented place in `integrators/taylor.jl`, has a test that fails
-without it (the cases above), and is reported upstream; when the library fixes one, the change and
-its test are removed together.
+Each change lives in one short, commented place in `integrators/taylor.jl` and has a test that fails
+without it (`test/fast/taylorchanges.jl`; see "Done (part 5)" below). None is reported upstream yet.
+When the library fixes one, the change and its test are removed together.
 
-Not needed any more: the old fix for the step length with derivatives. OrdinaryDiffEqCore now drops
-the derivative part of the step length itself (`SciMLBase.value`), so stepping with ForwardDiff works
-unpatched.
+Removed (part 5): the old fix for the step length with derivatives. With T3 the step length is a
+plain number anyway.
+
+**Done (part 5, 2026-12-02).** `taylor.jl` has T1, T2 and T3. Each test was checked by running it
+on a copy of the library with that one change removed:
+
+| Test (through `run_to`, plain equations) | with the change | change removed |
+|---|---|---|
+| T1: e = 0.999 from pericentre to t = 10⁻³, position error | 1.1e-17 (double), 4.9e-33 (double-double) | 4.2e4, 1.1e8; no error raised. The T2 rows fail too (1e-17): the landing also starts with a first step |
+| T2: double-double, landing on 8 end times, without and with derivatives | all land, error ≤ 1.3e-29 | stops with "no exact step found" |
+| T3: two equal masses on a circular orbit, d(position)/d(starting speed) after one period, relative | 2.6e-14 (double, tol 1e-12), 1.3e-31 (double-double, tol 1e-28) | 1.2e-10, 6.1e-29 |
+
+Found while writing them:
+
+- **T2 is now needed with derivatives too.** The package's step is whatever type the size measure
+  gives. Before T3 that was a dual with derivatives, which took the package's generic landing rule.
+  With T3 it is a Double64, which takes the TwoSum rule T2 replaces (read in the source; the T2 test
+  with derivatives passes on the library without T3 and is there for this case).
+- **The direction of the derivative matters for T3.** Derivatives with respect to the size of the
+  circular orbit (which keeps it circular) are as accurate without T3 as with it (two equal masses,
+  one and three periods: ≤ 9.1e-15 in double, ≤ 1.8e-30 in double-double without; ≤ 3.5e-14 and
+  ≤ 1.5e-30 with). Derivatives with respect to the starting speed (which makes it eccentric)
+  are not (table). The Kepler probe of the table above also used the speed and still gives 2.6e-5.
+- **Without T3 the package fails on a body at rest.** With ForwardDiff numbers, a component whose
+  Taylor series is exactly zero (masses (1, 0, 0): body 1 feels no force and stays at rest) makes the
+  package's `stepsize` fail its own type check (`typemax` of a dual is a `Float64`). With T3 the size
+  is a plain number and the case runs.
+- **Results:** Taylor without derivatives and every Vern9 result are bit-identical to before (the
+  escape sample). Taylor with derivatives changes by T3; no production result used it (see "Past
+  results" below).
 
 ### Taylor on the three-body equations (2026-12-02)
 
