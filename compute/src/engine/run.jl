@@ -154,18 +154,26 @@ end
 
 """
 From the chart state `prev`, whose clock is before `tend`, find the chart state whose clock is `tend`.
-One step of length `Δstep` from prev reached the clock `tstep` ≥ tend; Newton's method on the length.
-Returns nothing if it does not converge.
+One step of length `Δstep` from prev reached the clock `tstep` ≥ tend. The clock rises along the step
+(its rate is ≥ 0), so the length sought lies in [0, Δstep]: Newton's method on the length, kept inside
+that bracket, which each trial narrows; a Newton step that would leave it halves it instead. Plain
+Newton is not enough: near a collision the rate goes to 0 and the clock flattens to a triple root, where
+Newton crawls (the miss shrinking by about 0.3 a step) or jumps far past the step (2026-12-03,
+test/fast/collision.jl). Stops when the clock is within 16 ε of `tend`, or the bracket has shrunk to
+rounding. Returns nothing if neither happens within 200 trials.
 """
 function land_in_chart(method, eq, prev::Vector{NT}, Δstep, tstep, tend, tol) where {NT}
     B = basetype(NT); tprev = value(clock(eq, prev))
-    Δ = B(Δstep) * (tend - tprev) / (tstep - tprev)
-    for _ in 1:20
-        Δ > 0 || return nothing
+    lo = zero(B); hi = B(Δstep)                       # clock(lo) < tend ≤ clock(hi)
+    Δ = hi * (tend - tprev) / (tstep - tprev)
+    for _ in 1:200
         w = flow(method, eq, prev, Δ, tol)
         miss = value(clock(eq, w)) - tend
         abs(miss) <= 16 * eps(B) * max(one(B), abs(tend)) && return w
-        Δ -= miss / clock_rate(eq, w)
+        miss < 0 ? (lo = Δ) : (hi = Δ)
+        hi - lo <= 4 * eps(B) * hi && return w
+        next = Δ - miss / clock_rate(eq, w)
+        Δ = lo < next < hi ? next : (lo + hi) / 2
     end
     nothing
 end
