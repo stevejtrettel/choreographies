@@ -1,4 +1,5 @@
 # The three-body equations in the Levi-Civita chart of one pair. No integrator in this file.
+# The equations (`chart_rhs!`) are in the restricted form: see the header of cartesian.jl.
 #
 # For the pair (i, j) with third body k:   r = q_j − q_i,   R = q_k − (centre of mass of the pair).
 # The chart replaces r by z with r = z² (complex notation), and time by τ with dt = |z|² dτ.
@@ -16,7 +17,7 @@
 # The equations are regular at r = 0. They assume the centre of mass at rest at the origin.
 # The third mass may be zero; the masses of the pair may not.
 
-export LCPair, to_chart, from_chart, from_chart!, lc_rhs!, lc_monitor, select_chart, CARTESIAN, ChartEquations, SwitchingLeviCivita
+export LCPair, to_chart, from_chart, from_chart!, chart_rhs!, chart_constants, select_chart, CARTESIAN, ChartEquations, SwitchingLeviCivita
 
 "The constants of one pair's chart: masses in the base type, the total energy in the number type."
 struct LCPair{B,NT}
@@ -80,46 +81,47 @@ function from_chart!(y::AbstractVector, w::AbstractVector, c::LCPair)
     y
 end
 
-"The pair's quantities at a chart state: |z|², f, (M/M_p) a_k, χ."
-function lc_forces(w::AbstractVector{NT}, c::LCPair) where {NT}
-    z1, z2 = w[1], w[2]
-    r = z1 * z1 + z2 * z2
-    qx = z1 * z1 - z2 * z2; qy = 2 * z1 * z2
-    dix = w[5] + c.fi * qx; diy = w[6] + c.fi * qy          # q_k − q_i
-    djx = w[5] - c.fj * qx; djy = w[6] - c.fj * qy          # q_k − q_j
-    rik = sqrt(dix * dix + diy * diy); rjk = sqrt(djx * djx + djy * djy)
-    ci = 1 / (rik * rik * rik); cj = 1 / (rjk * rjk * rjk)
-    fx = c.mk * (cj * djx - ci * dix); fy = c.mk * (cj * djy - ci * diy)
-    kout = c.M / c.Mp
-    ax = -kout * (c.mi * ci * dix + c.mj * cj * djx); ay = -kout * (c.mi * ci * diy + c.mj * cj * djy)
-    χ = (c.E - c.m_out * (w[7] * w[7] + w[8] * w[8]) / 2 + c.mi * c.mk / rik + c.mj * c.mk / rjk) / c.m_pair
-    r, fx, fy, ax, ay, χ
-end
-
-"dw/dτ."
-function lc_rhs!(dw::AbstractVector{NT}, w::AbstractVector{NT}, c::LCPair) where {NT}
-    z1, z2 = w[1], w[2]
-    r, fx, fy, ax, ay, χ = lc_forces(w, c)
+# dw/dτ at the chart state w, for the constants p = `chart_constants(c)` of the pair's chart. The argument
+# t is not used. In the restricted form: see the header of cartesian.jl, which applies here too.
+@taylorize function chart_rhs!(dw, w, p, t)
+    local fi = p[1]; local fj = p[2]; local mi = p[3]; local mj = p[4]; local mk = p[5]; local nkout = p[6]
+    local m_out = p[7]; local m_pair = p[8]; local mimk = p[9]; local mjmk = p[10]; local E = p[11]
+    z1 = w[1]; z2 = w[2]
+    r = (z1 * z1) + (z2 * z2)                                 # |z|² = r_ij
+    qx = (z1 * z1) - (z2 * z2); qy = (2 * z1) * z2            # r = z²
+    dix = w[5] + (fi * qx); diy = w[6] + (fi * qy)            # q_k − q_i
+    djx = w[5] - (fj * qx); djy = w[6] - (fj * qy)            # q_k − q_j
+    rik = sqrt((dix * dix) + (diy * diy)); rjk = sqrt((djx * djx) + (djy * djy))
+    ci = 1 / ((rik * rik) * rik); cj = 1 / ((rjk * rjk) * rjk)
+    # f and (M/M_p) a_k
+    fx = mk * ((cj * djx) - (ci * dix)); fy = mk * ((cj * djy) - (ci * diy))
+    ax = nkout * (((mi * ci) * dix) + ((mj * cj) * djx))
+    ay = nkout * (((mi * ci) * diy) + ((mj * cj) * djy))
+    # χ, in steps (the macro fails on the one-line form)
+    kin = (m_out * ((w[7] * w[7]) + (w[8] * w[8]))) / 2
+    e1 = E - kin
+    e2 = e1 + (mimk / rik)
+    χ = (e2 + (mjmk / rjk)) / m_pair
     dw[1] = w[3]; dw[2] = w[4]
-    dw[3] = (χ * z1 + r * (z1 * fx + z2 * fy)) / 2
-    dw[4] = (χ * z2 + r * (z1 * fy - z2 * fx)) / 2
+    dw[3] = ((χ * z1) + (r * ((z1 * fx) + (z2 * fy)))) / 2
+    dw[4] = ((χ * z2) + (r * ((z1 * fy) - (z2 * fx)))) / 2
     dw[5] = r * w[7]; dw[6] = r * w[8]
     dw[7] = r * ax; dw[8] = r * ay
     dw[9] = r
     nothing
 end
 
-"The equations of one pair's chart, as a right-hand side `eq(dw, w)` that an integrator can recognise."
-struct ChartEquations{C<:LCPair}
-    c::C
-end
-(eq::ChartEquations)(dw, w) = lc_rhs!(dw, w, eq.c)
+"The constants `chart_rhs!` takes, for the pair's chart c."
+chart_constants(c::LCPair) = (c.fi, c.fj, c.mi, c.mj, c.mk, -(c.M / c.Mp), c.m_out, c.m_pair, c.mi * c.mk, c.mj * c.mk, c.E)
 
-"2|z′|² − χ|z|² − M_p: zero along a solution (it is the energy equation of the pair)."
-function lc_monitor(w::Vector{NT}, c::LCPair) where {NT}
-    r, _, _, _, _, χ = lc_forces(w, c)
-    2 * (w[3] * w[3] + w[4] * w[4]) - χ * r - c.Mp
+"The equations of one pair's chart, as `eq(dw, w)`."
+struct ChartEquations{C<:LCPair,P}
+    c::C
+    p::P
 end
+ChartEquations(c::LCPair) = ChartEquations(c, chart_constants(c))
+(eq::ChartEquations)(dw, w) = chart_rhs!(dw, w, eq.p, nothing)
+restricted_form(eq::ChartEquations) = (chart_rhs!, eq.p)
 
 "The Cartesian chart, as a value of the chart selection."
 const CARTESIAN = (0, 0)

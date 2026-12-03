@@ -11,7 +11,7 @@ biggest(v) = maximum(abs(Float64(x)) for x in v)
 
     for T in (Float64, Double64)
         g = Lcg2(20261123)
-        worst_back = 0.0; worst_square = 0.0; worst_monitor = 0.0; worst_rates = 0.0; worst_clock = 0.0
+        worst_back = 0.0; worst_square = 0.0; worst_rates = 0.0; worst_clock = 0.0
         for masses in MASSES, pair in PAIRS, _ in 1:50
             y = random_state(g, masses, T)
             c = LCPair(pair, masses, energy(y, masses))
@@ -23,16 +23,13 @@ biggest(v) = maximum(abs(Float64(x)) for x in v)
             worst_square = max(worst_square, biggest((w[1]^2 - w[2]^2 - rx, 2 * w[1] * w[2] - ry)))
             worst_back = max(worst_back, biggest(from_chart(w, c) .- y))
 
-            # row 2: the pair's energy equation holds at the converted state
-            worst_monitor = max(worst_monitor, abs(Float64(lc_monitor(w, c))) / (1 + abs(Float64(c.E))))
-
             # row 3: the chart's rates, pushed back through the conversion, are |z|² times the plain rates.
             # The push is done by giving each chart component its rate as a derivative part.
-            dw = similar(w); lc_rhs!(dw, w, c)
+            dw = similar(w); ChartEquations(c)(dw, w)
             wd = [Dual(w[n], (dw[n],)) for n in 1:9]
             cd = LCPair(pair, masses, Dual(c.E, (zero(T),)))
             pushed = [derivs(x)[1] for x in from_chart(wd, cd)]
-            plain = similar(y); cartesian_rhs!(plain, y, T.(masses))
+            plain = similar(y); PlainEquations(T.(masses))(plain, y)
             r = w[1]^2 + w[2]^2
             scale = max(1.0, biggest(r .* plain))
             worst_rates = max(worst_rates, biggest(pushed .- r .* plain) / scale)
@@ -41,7 +38,6 @@ biggest(v) = maximum(abs(Float64(x)) for x in v)
         u = eps(T)
         @test record("lc 1", "$T: z² against the separation, 300 random states", worst_square, 64u)
         @test record("lc 1", "$T: into the chart and back, 300 random states", worst_back, 256u)
-        @test record("lc 2", "$T: pair energy equation at the converted state (relative)", worst_monitor, 1e5u)
         @test record("lc 3", "$T: chart rates against plain rates (relative), 300 random states", worst_rates, 1e5u)
         @test record("lc 3", "$T: the clock's rate is |z|²", worst_clock, 4u)
     end

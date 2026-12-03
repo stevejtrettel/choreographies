@@ -21,6 +21,7 @@ try
             include("fast/numbers.jl")
             include("fast/reference.jl")
             include("fast/levicivita.jl")
+            include("fast/taylorform.jl")
             include("fast/loop.jl")
         end
     end

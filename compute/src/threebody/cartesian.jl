@@ -3,30 +3,53 @@
 # State y = (q₁x, q₁y, q₂x, q₂y, q₃x, q₃y, then the velocities in the same order).
 #   dq_i/dt = q̇_i,     dq̇_i/dt = Σ_{j≠i} m_j (q_j − q_i) / r_ij³.
 # A mass may be zero (a test particle), which is how two-body motion is tested.
+#
+# THE RESTRICTED FORM. `plain_rhs!` is the only definition of these equations: Vern9, Feagin12 and Taylor
+# all integrate it (compute/README.md §3, rule 3). It is written in the form TaylorIntegration's
+# @taylorize accepts, so that Taylor can use the package's fast path on it: every operation takes two
+# operands, `(a + b) + c`; no `+=` and no `x = x + y`; no loops, broadcasting or field access. Constants
+# come in p and are named on the first line with `local`, as the package's documentation recommends:
+# without it a Taylor step costs ~1.4× more (measured). Breaking the form makes the macro fail when the
+# package loads. The fast path is checked against the general path on this same function
+# (test/fast/taylorform.jl). The operations are those, in the same order, of the loop over pairs this
+# replaced (2026-12-02), so results are unchanged to the bit in every number type.
 
-export cartesian_rhs!, energy, force_function, smallest_side, PlainEquations
+using TaylorIntegration      # @taylorize, and the names the code it writes uses (Taylor1, …)
+export plain_rhs!, energy, force_function, smallest_side, PlainEquations
 
-"The right-hand side for masses m (a tuple of three numbers of the base type)."
-function cartesian_rhs!(dy::AbstractVector{NT}, y::AbstractVector{NT}, m) where {NT}
-    for k in 1:6
-        dy[k] = y[6+k]
-        dy[6+k] = zero(NT)
-    end
-    for i in 1:3, j in i+1:3
-        dx = y[2j-1] - y[2i-1]; dyy = y[2j] - y[2i]
-        r2 = dx * dx + dyy * dyy
-        inv3 = 1 / (r2 * sqrt(r2))
-        dy[6+2i-1] += m[j] * dx * inv3; dy[6+2i] += m[j] * dyy * inv3
-        dy[6+2j-1] -= m[i] * dx * inv3; dy[6+2j] -= m[i] * dyy * inv3
-    end
+# dy/dt at the state y, for the masses p = (m₁, m₂, m₃). The argument t is not used. (A comment, not a
+# docstring: a docstring cannot be attached to what @taylorize produces.)
+@taylorize function plain_rhs!(dy, y, p, t)
+    local m1 = p[1]; local m2 = p[2]; local m3 = p[3]
+    # separations q_j − q_i
+    dx12 = y[3] - y[1]; dy12 = y[4] - y[2]
+    dx13 = y[5] - y[1]; dy13 = y[6] - y[2]
+    dx23 = y[5] - y[3]; dy23 = y[6] - y[4]
+    # c_ij = 1 / r_ij³
+    s12 = (dx12 * dx12) + (dy12 * dy12)
+    s13 = (dx13 * dx13) + (dy13 * dy13)
+    s23 = (dx23 * dx23) + (dy23 * dy23)
+    c12 = 1 / (s12 * sqrt(s12))
+    c13 = 1 / (s13 * sqrt(s13))
+    c23 = 1 / (s23 * sqrt(s23))
+    # dq/dt = q̇
+    dy[1] = y[7]; dy[2] = y[8]; dy[3] = y[9]; dy[4] = y[10]; dy[5] = y[11]; dy[6] = y[12]
+    # dq̇_i/dt = Σ_j m_j (q_j − q_i) / r_ij³
+    dy[7] = ((m2 * dx12) * c12) + ((m3 * dx13) * c13)
+    dy[8] = ((m2 * dy12) * c12) + ((m3 * dy13) * c13)
+    dy[9] = ((m3 * dx23) * c23) - ((m1 * dx12) * c12)
+    dy[10] = ((m3 * dy23) * c23) - ((m1 * dy12) * c12)
+    dy[11] = -(((m1 * dx13) * c13) + ((m2 * dx23) * c23))
+    dy[12] = -(((m1 * dy13) * c13) + ((m2 * dy23) * c23))
     nothing
 end
 
-"The plain equations for masses m, as a right-hand side `eq(dy, y)` that an integrator can recognise."
+"The plain equations for masses m (a tuple of three numbers of the base type), as `eq(dy, y)`."
 struct PlainEquations{M}
     m::M
 end
-(eq::PlainEquations)(dy, y) = cartesian_rhs!(dy, y, eq.m)
+(eq::PlainEquations)(dy, y) = plain_rhs!(dy, y, eq.m, nothing)
+restricted_form(eq::PlainEquations) = (plain_rhs!, eq.m)
 
 "The total energy H = K − U of a state."
 function energy(y::Vector{NT}, masses::Tuple{Real,Real,Real}) where {NT}

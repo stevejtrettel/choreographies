@@ -3,9 +3,9 @@
 **Status: design, being carried out (refactor plan, step 3).** Done (2026-12-02): the package is
 `ThreeBody`, and the escape-map code is its own package `Escape` in `compute/studies/escape/` (step
 3.3, part 1); the home-rolled DOP853 is removed (part 2); the engine and the three-body model are in
-separate folders, and the run loop takes the equations and the regularization as arguments (part 3;
-one tie remains: `engine/integrators/taylor.jl` keeps its own copy of the equations until parts 4–5).
-Not yet done: everything else below that differs from the code. Once the open questions
+separate folders, and the run loop takes the equations and the regularization as arguments (part 3);
+the equations are written once, in the restricted form, and Taylor's copies are deleted (part 4, §4
+"One set of equations"). Not yet done: everything else below that differs from the code. Once the open questions
 (§8) are answered, the settled parts become a decision record and this file becomes the library's
 README.
 
@@ -217,16 +217,18 @@ equations, is removed below (one set of equations).
 
 ### One set of equations (2026-12-02)
 
-**The problem.** The fast path needs the equations in a restricted form. Today's `cartesian.jl` and
-`levicivita.jl` are not in it, so `taylor.jl` holds hand-written copies (`plain_parsed!`,
-`chart_parsed!`): a second set of equations of motion. A typo in a copy would make Taylor integrate
+**The problem (solved in part 4, below).** The fast path needs the equations in a restricted form. The
+old `cartesian.jl` and `levicivita.jl` were not in it, so `taylor.jl` held hand-written copies (`plain_parsed!`,
+`chart_parsed!`): a second set of equations of motion. A typo in a copy would have made Taylor integrate
 different equations from Vern9.
 
 **The restricted form** (TaylorIntegration's documented limits): every operation takes two operands,
 `(a + b) + c`; no updating operators (`+=`) and no `x = x + y`; no broadcasting; array sizes fixed when
 the code is written; no field access such as `c.fi` (the macro crashes on it, measured), so constants
-come in an array and are named on the first line (`fi = p[1]; fj = p[2]; …`). Today's `cartesian_rhs!`
-is rejected as written (`+=`).
+come in p and are named on the first line, with `local` (`local fi = p[1]; …`; the package's
+documentation recommends it, and without it a Taylor step costs ~1.4× more, measured). The old
+`cartesian_rhs!` was rejected as written (`+=`). A docstring cannot be attached to a `@taylorize`
+function (the macro fails), so these functions are described in comments.
 
 **Measured: one function in that form serves every integrator.** Both sets of equations were written
 once in the restricted form, with named quantities and comments, written out body by body instead of
@@ -240,7 +242,7 @@ as a loop over pairs (the Julia core is three-body only).
 | Fast path speed-up | 6× double-double, 20× at 64 digits | 3× double-double, 14× at 64 digits |
 | Vern9 with the same function | slightly faster than today's (0.11 ms vs 0.13 ms; also with derivatives) | not measured |
 
-Not yet measured: the chart function with ForwardDiff derivatives, and its speed with Vern9.
+(The chart function with derivatives and with Vern9: measured in part 4, below.)
 
 **Decision (2026-12-02).** `cartesian.jl` and `levicivita.jl` are rewritten as the single definitions,
 in the restricted form, used by Vern9, Feagin12 and Taylor alike. `plain_parsed!` and `chart_parsed!`
@@ -248,11 +250,41 @@ are deleted. Consequences:
 
 - **A convention:** these two files stay in the restricted form. A header in each says so and why.
   Breaking the form makes the macro fail when the package loads (measured for `+=` and field access).
-- **The test** (written in step 3.3): a fast-path step and a general-path step on the same function,
-  of fixed length and order, from the same states (random states and states near a close encounter),
-  in every number type and with derivatives, must agree to a few units in the last place. This catches
-  a mistranslation by the macro. A test that the rewritten files equal today's, on random states, is
-  run once during the rewrite.
+- **The test** (`test/fast/taylorform.jl`): the Taylor series of the solution computed by the fast
+  path and by the general path on the same function, at the same states (random states and states
+  with a pair 1000× closer), for the plain and the chart equations, in double, double-double, 64 digits
+  and double-double with derivatives. The series decides Taylor's step and is the step, so this is
+  more direct than comparing a step. Required: the two series identical, except that with
+  derivatives the derivative parts may differ by rounding (bound 1000 ulp; measured 44). A
+  mistranslation by the macro would be wrong at order one. It adds ~13 s to the fast tests.
+
+**Done (part 4, 2026-12-02).** `plain_rhs!` (cartesian.jl) and `chart_rhs!` (levicivita.jl) are the
+only equations; `PlainEquations` and `ChartEquations` call them, and give them to Taylor through
+`restricted_form` (engine/equations.jl). `plain_parsed!`, `chart_parsed!`, `cartesian_rhs!`,
+`lc_rhs!`, `lc_forces` and `lc_monitor` are deleted (with `lc_monitor` went test row lc 2, the
+pair's energy equation at a converted state; χ is still checked by row lc 3, the chart rates against
+the plain rates). Measured:
+
+- **Same operations, same order as the old `cartesian_rhs!` and `lc_rhs!`:** identical results to
+  the bit on 9000 random states (plain) and 21000 (charts), in double, double-double and with
+  derivatives. The escape code on 302 level-6 starts (Vern9, double, derivatives; with and without
+  extras) gives result files identical to before in every column but seconds. Vern9's speed is
+  unchanged (1.65 s for the 302 starts, before and after).
+- **Fast path against general path:** identical series without derivatives in every number type;
+  with derivatives, values identical and derivative parts within 44 ulp, both equally close to a
+  213-bit series.
+- **Taylor results changed slightly:** the old copies computed 1/r³ as `s^(-1.5)`, the single form as
+  `1/(s·√s)`. On 31 starts (Taylor 28, double-double, tol 1e-22) the 19 escapes before t = 165 are
+  unchanged in every written digit; later escapes changed by 1e-16 to 1e-9 (relative), growing with
+  the length of the run. Of the three runs that last 460–1000 time units, two changed outcome or
+  escaping body, and one stayed undecided with a different number of steps. These three are not
+  determined at this precision: under the same equations, changing the tolerance by 25%, or scaling
+  the start's positions by 1 ± 1e-22, changes their outcome too (the starts are at rest, so scaling
+  the velocities does nothing).
+- **Taylor is ~1.2× slower** (the 31 starts: 7.6 s before, 9.2 s after; per step in a chart 1.30×,
+  plain 1.24×): `1/(s·√s)` is three series operations where `s^(-1.5)` is one. Writing the single
+  form with `s^(-1.5)` would make Vern9, the main configuration, 2× slower (2.3× with derivatives),
+  measured on the figure-eight.
 
 **Past results.** Today's `taylor.jl` has T1 and T2 but not T3. No production result used Taylor with
 derivatives: every map came from Vern9 in double with derivatives, and the one double-double Taylor
