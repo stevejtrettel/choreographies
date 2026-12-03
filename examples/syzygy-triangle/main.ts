@@ -9,7 +9,7 @@
 // Optional URL parameters: ?x=…&y=…&L=<1 to 5>&speed=<multiplier>
 
 import "../../viz/viz.css";
-import "../page.css";
+import "../../viz/page.css";
 import { freeFallStart, NBodySystem } from "../../src/index.ts";
 import { CensusMap, loadCensus, type CensusPoint } from "../../viz/census-map.ts";
 import { LiveOrbit } from "../../viz/live-orbit.ts";

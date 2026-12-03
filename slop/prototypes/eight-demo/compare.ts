@@ -3,7 +3,7 @@
 // iterate counts, computed here in workers (torus-worker.ts: sectionRun, 6 passages per iterate).
 
 import "../../../viz/viz.css";
-import "../../../examples/page.css";
+import "../../../viz/page.css";
 import { SIMO_DATA } from "../eight-section/core.ts";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;

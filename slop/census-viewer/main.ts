@@ -5,7 +5,7 @@
 // URL: #v=whole|swirl&x=…&y=…&s=…&L=…   ?orbits=<url of examples/syzygy-orbits/>
 
 import "../../viz/viz.css";
-import "../../examples/page.css";
+import "../../viz/page.css";
 import { CensusMap, css, loadCensus, type CensusPoint } from "../../viz/census-map.ts";
 import { CensusControls } from "../../viz/census-controls.ts";
 

@@ -8,7 +8,7 @@
 // Optional URL parameters: ?x=…&y=…&p=<placement index>&speed=<τ per second>
 
 import "../../viz/viz.css";
-import "../page.css";
+import "../../viz/page.css";
 import { freeFallStart, NBodySystem } from "../../src/index.ts";
 import { DecayMapView, describeOutcome, LEGEND, type DecayMapData, type DecayPoint } from "../../viz/decay-map-view.ts";
 import { LiveOrbit } from "../../viz/live-orbit.ts";

@@ -15,7 +15,7 @@
 // Optional URL parameters: ?x=…&y=…&h=<RK4 step>&tol=<DOP853 tolerance>&speed=<multiplier>
 
 import "../../viz/viz.css";
-import "../page.css";
+import "../../viz/page.css";
 import {
   Dop853, freeFallStart, initialState, NBodySystem, Rk4, TraceState, traceTo,
   type InitialConditionSet, type SampleStatus, type Stepper,

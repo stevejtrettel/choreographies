@@ -30,10 +30,7 @@ const ALLOWED: Record<string, readonly string[]> = {
  * Imports allowed to break a rule, as "file -> specifier", each with its reason. Each allows
  * that one import only. Delete an entry when it is fixed.
  */
-const EXCEPTIONS: Record<string, string> = {
-  // To fix: the shared page stylesheet belongs in viz/ (refactor plan, step 4.3).
-  "viz/section/page.ts -> ../../examples/page.css": "page.css lives in examples/ but viz/ uses it",
-};
+const EXCEPTIONS: Record<string, string> = {};
 
 const IMPORT = [
   /\bfrom\s*["']([^"']+)["']/g, //                  import … from "x", export … from "x"

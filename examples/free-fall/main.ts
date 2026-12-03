@@ -22,7 +22,7 @@
 // Optional URL parameters: ?x=…&y=…&speed=<multiplier>&tol=<tolerance>&steps=1&reg=0&lines=1
 
 import "../../viz/viz.css";
-import "../page.css";
+import "../../viz/page.css";
 import { freeFallStart, initialState, NBodySystem, syzygyLineAngle, type InitialConditionSet, type Pair, type Syzygy } from "../../src/index.ts";
 import { RegionPicker } from "../../viz/region-picker.ts";
 import { LiveOrbit } from "../../viz/live-orbit.ts";

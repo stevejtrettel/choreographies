@@ -5,7 +5,7 @@
 // is showing, so the others don't keep computing in the background.
 
 import "../../viz/viz.css";
-import "../page.css";
+import "../../viz/page.css";
 import "./talk.css";
 
 const slides = [...document.querySelectorAll<HTMLElement>(".slide")];

@@ -7,7 +7,7 @@
 // URL: #L=…&c=true|census|blend&k=<curves to letter>&b=<hex1>,<hex2>,<hex3>&d=<decay>&o=0|1
 
 import "../../viz/viz.css";
-import "../page.css";
+import "../../viz/page.css";
 import { initialState, type InitialConditionSet } from "../../src/index.ts";
 import { loadArt } from "../../viz/art-plane.ts";
 import { css, loadCensus, type RGB } from "../../viz/census-map.ts";

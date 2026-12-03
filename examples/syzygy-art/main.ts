@@ -8,7 +8,7 @@
 // URL: #x=…&y=…&s=…&L=…&c=true|census|blend&f=0|1&t=0|1&w=…&b=<hex1>,<hex2>,<hex3>&d=<decay>
 
 import "../../viz/viz.css";
-import "../page.css";
+import "../../viz/page.css";
 import { loadCensus } from "../../viz/census-map.ts";
 import { ArtPlane, loadArt } from "../../viz/art-plane.ts";
 import type { PlaneColoring } from "../../viz/census-plane.ts";
