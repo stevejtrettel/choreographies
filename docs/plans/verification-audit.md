@@ -135,9 +135,12 @@ difference truth itself (6.7e-12, row 4's first line), so that bound is set by t
 
 ### Summary of gaps (Julia)
 
-1. **Rule 2: 42 of 63 rows have no stated reason**, in `numbers`, `levicivita`, `loop` and `slow/run`.
-   The measurements exist in the logs; they go into the files as comments, as for TypeScript, and
-   bounds far from about 10× are moved.
+1. ~~**Rule 2: 42 of 63 rows have no stated reason**, in `numbers`, `levicivita`, `loop` and `slow/run`.~~
+   Filled 2026-12-03: each of the four files states its reasons and measurements in its header or beside
+   the bound. `slow/run` has per-case bounds about 10× the measurement, floored at 100 ε; its
+   double-double derivative bound (5e-11) is 10× the truth's own error. `levicivita` row 1 is from
+   rounding counts (16u), row 3's rates about 10× measured (256u); `loop` 1e-12 and 1e-11; `numbers`
+   2e-13 and 2e-29. The table above records the state before.
 2. ~~`energy` and `force_function` have no independent check.~~ Filled 2026-12-03: `test/fast/cartesian.jl`.
 3. No run through an exact collision.
 4. Momentum and angular momentum along a three-body run; invariances.
