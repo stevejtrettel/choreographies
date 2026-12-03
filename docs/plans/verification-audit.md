@@ -28,11 +28,9 @@ time, in the order Steve chooses; each row is updated when its gap is filled.
 | `regularize/physical-time.ts` | driver | interface contract | `lemaitre` (as a Stepper: landing, interpolation, rewind, moving centre of mass); its functions are also used inside `RegularizedStepper` and so run in `switching` | No test of its own. `CenterOfMassMotion` is checked with Lemaître only. |
 | `regularize/switching.ts` | regularization | agrees with plain; through collisions; interface | `switching`: ρ and chart choice with hysteresis; Pythagorean problem against plain DOP853; head-on collisions; forward through a collision and back; interpolation and rewind | No run with a moving centre of mass (every switching test, and the cross-language fixture, has zero momentum). |
 | `refine/brake-orbit.ts` | Newton | converges; finds known orbits | `brake-orbit`: least squares; Li–Liao orbits move only by their printed rounding; converges from 0.002 off to the same orbit; residual same with and without charts; rest returns | — |
-| `sections/figure-eight.ts` | section | events; counts and fixed points on a known orbit | none | **No tests.** Candidates: the start has energy h and J = 0; the eight's point (Simó's E) is a fixed point of the map; 6 passages per period. |
-| `sections/brake-342.ts` | section | the same | none | **No tests.** Candidates: `shape` returns the start at a rest; the periodic brake orbit (X0, TAU0) returns to its start; the two integrators give the same section points. |
+| `sections/figure-eight.ts` | section | events; counts and fixed points on a known orbit | `sections` (added 2026-12-02): the start has energy h and J = 0; Simó's E and H3 are fixed points of the map (6 passages) over 10 iterates | — |
+| `sections/brake-342.ts` | section | the same | `sections` (added 2026-12-02): the section point at a rest is the start; its velocity part is the rate of its position part (central differences); the periodic brake orbit and Ivan's H1, H2 return after 1, 14, 16 crossings over 3 periods; switching and Lemaître give the same points | — |
 
-The candidates in the last two rows are what the standard would ask; whether each holds, and to what
-bound, is measured when the gap is filled.
 
 ### Bounds and their reasons (rule 2)
 
@@ -72,7 +70,8 @@ the test applies (and passes).
 
 ### Summary of gaps (TypeScript)
 
-1. `sections/` has no tests (both files).
+1. ~~`sections/` has no tests (both files).~~ Filled 2026-12-02: `test/sections.test.ts`, six tests; each
+   was shown to fail when the code it checks is broken (one changed line each).
 2. **Rule 2: 177 of 222 bounds have no stated reason.** 55 of them are rounding-size and could be
    covered by one written convention per file; the other 122 need a measurement written next to them.
    The measurements are written as comments next to the bounds (the standard's question 1, settled
