@@ -130,7 +130,7 @@ const CLOSURES: { id: string; pick: (k: number) => boolean; tol: number; bound: 
   { id: "suvakov-li-liao", pick: () => true, tol: 1e-12, bound: 5e-7, why: "10 digits: 5e-11 … 7e-8" },
   { id: "hristov-2022-trivial-choreographies", pick: (k) => k % 25 === 0, tol: 1e-14, bound: 2e-7, why: "180 digits, long periods: ≤ 9e-8 at tol 1e-14" },
   { id: "hristov-2024-nontrivial-choreographies", pick: (k) => k === 0 || k === 4 || k === 11, tol: 1e-14, bound: 1e-8, why: "the best-behaved three (#1, #5, #12): 1.4e-9; most have close encounters doubles cannot follow" },
-  { id: "simo-choreographies", pick: (k) => k === 48 || k === 49 || k === 40, tol: 1e-14, bound: 2e-6, why: "the best three (#41, #49, #50): ≤ 5e-7; most are unstable and their data is good to ~1e-6" },
+  { id: "simo-choreographies", pick: (k) => k === 48 || k === 49 || k === 40, tol: 1e-14, bound: 2e-6, why: "the best three (#41, #49, #50): ≤ 5.2e-7; most are unstable and their data is good to ~1e-6" },
   { id: "li-li-liao-2020-unequal-masses", pick: () => true, tol: 1e-12, bound: 1e-6, why: "10 and 15 digits: ≤ 1.1e-7" },
   { id: "li-liao-2020-bhh-satellites", pick: () => true, tol: 1e-12, bound: 5e-8, why: "15 digits, relative: ≤ 3.9e-9" },
   { id: "liao-li-yang-2022-bhh-satellites", pick: () => true, tol: 1e-12, bound: 2e-9, why: "16 digits, relative: ≤ 1.5e-10" },
