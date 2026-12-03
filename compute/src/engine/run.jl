@@ -13,7 +13,8 @@
 #   advance!(leg) -> Bool                   take one accepted step; false if the method gave up
 #   elapsed(leg)                            the independent variable reached (a plain number)
 #   current(leg)                            the state reached (read only; valid until the next advance!)
-#   flow(method, f!, y0, Δ, tol)            the state after exactly Δ of the independent variable
+#   flow(method, f!, y0, Δ, tol)            the state after exactly Δ of the independent variable, or
+#                                           nothing if the method could not get there
 #
 # Optional: reopen!(leg, method, f!, y0, tol) starts a new leg reusing an old leg's storage. It must return
 # a leg of the same kind and behave exactly as open_leg would; by default it simply calls open_leg.
@@ -55,7 +56,8 @@ Integrate the start y0 of the plain equations `plain` to the time `tend`, throug
 `SwitchingLeviCivita` a centre of mass at rest at the origin, and throws an ArgumentError if it is not).
 Returns (status, y, t, steps, legs, chart_steps); status is :ok, :stopped (by `observe`), :method_failed,
 :landing_failed or :too_many_steps;
-y is the state in the plain chart at time t, with any derivative parts taken at fixed time.
+y is the state in the plain chart at time t, with any derivative parts taken at fixed time: at the end
+time, where the observer stopped, or, if the run failed or hit its step limit, at the last accepted step.
 `fixed_time = false` leaves out the fixed-time correction of the derivative parts; it exists so that a
 test can show the correction matters.
 """
@@ -87,11 +89,13 @@ function plain_leg!(st::RunState{NT,B}, leg, method, eq, reg, chart, tend::B, to
     resize!(st.previous, length(st.y)); copyto!(st.previous, st.y)
     t0 = st.t; tprev = st.t
     while true
-        advance!(leg) || return (:method_failed, chart)
+        advance!(leg) || (copyto!(st.y, st.previous); st.t = tprev; return (:method_failed, chart))
         st.steps += 1
         tnow = t0 + elapsed(leg)
         if tnow >= tend
-            st.y = flow(method, eq, st.previous, tend - tprev, tol); st.t = tend
+            y = flow(method, eq, st.previous, tend - tprev, tol)
+            y === nothing && (copyto!(st.y, st.previous); st.t = tprev; return (:landing_failed, chart))
+            st.y = y; st.t = tend
             return (:ok, chart)
         end
         cur = current(leg)
@@ -116,14 +120,20 @@ end
 function chart_leg!(st::RunState{NT,B}, leg, method, eq, w0, reg, chart, plain, tend::B, tol, fixed_time, maxsteps, observe::O) where {NT,B,O}
     resize!(st.previous, length(w0)); copyto!(st.previous, w0)
     τprev = zero(B)
+    # on failure: the last accepted state, in the plain chart
+    function last_accepted!()
+        cartesian!(st.y, eq, st.previous)
+        fixed_time && fix_time!(st.y, clock(eq, st.previous), plain, st.values, st.rate)
+        st.t = value(clock(eq, st.previous))
+    end
     while true
-        advance!(leg) || return (:method_failed, chart)
+        advance!(leg) || (last_accepted!(); return (:method_failed, chart))
         st.steps += 1; st.chart_steps += 1
         cur = current(leg); τ = elapsed(leg)
         tnow = value(clock(eq, cur))
         if tnow >= tend
             w = land_in_chart(method, eq, st.previous, τ - τprev, tnow, tend, tol)
-            w === nothing && return (:landing_failed, chart)
+            w === nothing && (last_accepted!(); return (:landing_failed, chart))
             cartesian!(st.y, eq, w)
             fixed_time && fix_time!(st.y, clock(eq, w), plain, st.values, st.rate)
             st.t = tend
@@ -169,6 +179,7 @@ function land_in_chart(method, eq, prev::Vector{NT}, Δstep, tstep, tend, tol) w
     Δ = hi * (tend - tprev) / (tstep - tprev)
     for _ in 1:200
         w = flow(method, eq, prev, Δ, tol)
+        w === nothing && return nothing
         miss = value(clock(eq, w)) - tend
         abs(miss) <= 16 * eps(B) * max(one(B), abs(tend)) && return w
         miss < 0 ? (lo = Δ) : (hi = Δ)

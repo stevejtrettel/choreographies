@@ -24,17 +24,31 @@ function reopen!(i::SciMLBase.DEIntegrator, m::CommonMethod, f!, y0, tol)
     SciMLBase.reinit!(i, y0; erase_sol = true, reset_dt = true)
     i
 end
+# A package that gives up inside a step may throw an ErrorException instead of setting a return code (the
+# Taylor package, on a NaN step length, at a collision of the plain equations: 2026-12-03). Such a failure
+# is reported as a failed step, so that a run ends with a status. The cost: an ErrorException from a bug
+# in the equations themselves is reported the same way, as :method_failed, not as a crash.
 function advance!(i::SciMLBase.DEIntegrator)
     before = i.t
-    SciMLBase.step!(i)
+    try
+        SciMLBase.step!(i)
+    catch ex
+        ex isa ErrorException || rethrow()
+        return false
+    end
     i.t > before || return false             # a step that goes nowhere: the method has stalled
     i.sol.retcode == SciMLBase.ReturnCode.Default || SciMLBase.successful_retcode(i.sol.retcode)
 end
 elapsed(i::SciMLBase.DEIntegrator) = i.t
 current(i::SciMLBase.DEIntegrator) = i.u
 function flow(m::CommonMethod, f!, y0, Δ, tol)
-    sol = SciMLBase.solve(SciMLBase.ODEProblem(wrap(f!), copy(y0), (zero(Δ), Δ)), m.alg; abstol = tol, reltol = tol,
-                          save_everystep = false, save_start = false, maxiters = 10^8)
-    sol.t[end] == Δ || error("flow stopped at $(sol.t[end]) of $Δ ($(sol.retcode))")
+    sol = try
+        SciMLBase.solve(SciMLBase.ODEProblem(wrap(f!), copy(y0), (zero(Δ), Δ)), m.alg; abstol = tol, reltol = tol,
+                        save_everystep = false, save_start = false, maxiters = 10^8)
+    catch ex
+        ex isa ErrorException || rethrow()
+        return nothing                                  # as in advance!
+    end
+    sol.t[end] == Δ || return nothing
     sol.u[end]
 end

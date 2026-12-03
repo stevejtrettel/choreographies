@@ -27,6 +27,7 @@ try
             include("fast/taylorchanges.jl")
             include("fast/loop.jl")
             include("fast/collision.jl")
+            include("fast/failures.jl")
             include("fast/invariance.jl")
             include("fast/crosslanguage.jl")
         end

@@ -71,7 +71,12 @@ open_leg(m::TaylorSeriesMethod, f!, y0, tol) = taylor_integrator(m, f!, y0, 1e12
 reopen!(i::SciMLBase.DEIntegrator, m::TaylorSeriesMethod, f!, y0, tol) = open_leg(m, f!, y0, tol)
 function flow(m::TaylorSeriesMethod, f!, y0, Δ, tol)
     i = taylor_integrator(m, f!, y0, Δ, tol)
-    SciMLBase.solve!(i)
-    i.t == Δ || error("Taylor flow stopped at $(i.t) of $Δ")
+    try
+        SciMLBase.solve!(i)
+    catch ex
+        ex isa ErrorException || rethrow()
+        return nothing                                  # as in advance! (common.jl)
+    end
+    i.t == Δ || return nothing
     copy(i.u)
 end
