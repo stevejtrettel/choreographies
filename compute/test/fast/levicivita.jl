@@ -1,4 +1,12 @@
 # The Levi-Civita chart, tested without any integrator.
+#
+# Bounds: rounding, in units of ε of the number type (u). Measured 2026-12-03, double; double-double:
+#   row 1: a square root and a few products and sums each way, so 16u. Measured z² 2.5u; 2.3u, back 2.0u; 1.1u.
+#   row 3: the chart rates take many more operations (the forces, then the push back), and there is no
+#          short count; bound 256u, about 10× the measured 21u; 3.2u.
+#   row 3, clock: the test's |z|² and the chart's take two squares and a sum each, so 4u. Measured 0; 1u.
+#   row 4: 4ε relative to the largest |r| component, 4 (written 4eps() * 4). Measured 0: these roots are exact.
+#   row 5: a handful of operations, relative to |expected| + 1, so 8ε. Measured 0.09ε.
 
 using Test, DoubleFloats
 using ThreeBody
@@ -38,9 +46,9 @@ biggest(v) = maximum(abs(Float64(x)) for x in v)
             worst_clock = max(worst_clock, abs(Float64(dw[9] - r)))
         end
         u = eps(T)
-        @test record("lc 1", "$T: z² against the separation, 300 random states", worst_square, 64u)
-        @test record("lc 1", "$T: into the chart and back, 300 random states", worst_back, 256u)
-        @test record("lc 3", "$T: chart rates against plain rates (relative), 300 random states", worst_rates, 1e5u)
+        @test record("lc 1", "$T: z² against the separation, 300 random states", worst_square, 16u)
+        @test record("lc 1", "$T: into the chart and back, 300 random states", worst_back, 16u)
+        @test record("lc 3", "$T: chart rates against plain rates (relative), 300 random states", worst_rates, 256u)
         @test record("lc 3", "$T: the clock's rate is |z|²", worst_clock, 4u)
     end
 
