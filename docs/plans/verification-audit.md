@@ -26,7 +26,7 @@ time, in the order Steve chooses; each row is updated when its gap is filled.
 | `regularize/levi-civita-pair.ts` | regularization | round trip; agrees with plain; through collisions | `levi-civita-pair`: round trip, pair energy, constraint; every pair matches plain DOP853 on the figure-eight; isosceles head-on collisions go through; tidal ratio | — |
 | `regularize/lemaitre.ts` | regularization | the same; rhs against an independent form | `lemaitre`: round trip; K = τ(H − h); rhs = Hamilton's equations by differences of K; figure-eight against plain; head-on collisions; against switching Levi-Civita | — |
 | `regularize/physical-time.ts` | driver | interface contract | `lemaitre` (as a Stepper: landing, interpolation, rewind, moving centre of mass); its functions are also used inside `RegularizedStepper` and so run in `switching` | No test of its own. `CenterOfMassMotion` is checked with Lemaître only. |
-| `regularize/switching.ts` | regularization | agrees with plain; through collisions; interface | `switching`: ρ and chart choice with hysteresis; Pythagorean problem against plain DOP853; head-on collisions; forward through a collision and back; interpolation and rewind | No run with a moving centre of mass (every switching test, and the cross-language fixture, has zero momentum). |
+| `regularize/switching.ts` | regularization | agrees with plain; through collisions; interface | `switching`: ρ and chart choice with hysteresis; Pythagorean problem against plain DOP853; head-on collisions; forward through a collision and back; interpolation and rewind | — (moving centre of mass added 2026-12-03) |
 | `refine/brake-orbit.ts` | Newton | converges; finds known orbits | `brake-orbit`: least squares; Li–Liao orbits move only by their printed rounding; converges from 0.002 off to the same orbit; residual same with and without charts; rest returns | — |
 | `sections/figure-eight.ts` | section | events; counts and fixed points on a known orbit | `sections` (added 2026-12-02): the start has energy h and J = 0; Simó's E and H3 are fixed points of the map (6 passages) over 10 iterates | — |
 | `sections/brake-342.ts` | section | the same | `sections` (added 2026-12-02): the section point at a rest is the start; its velocity part is the rate of its position part (central differences); the periodic brake orbit and Ivan's H1, H2 return after 1, 14, 16 crossings over 3 periods; switching and Lemaître give the same points | — |
@@ -88,7 +88,10 @@ the test applies (and passes).
      5.2e-7), and Hristov 2022's "≤ 9e-8" (the whole set; the subset tested measures 7.4e-9).
    - Bounds within about 1 unit in the last place: "λ = U at rest" (`model-nbody`) and "exact
      solutions start at y0" (`ode-problems`, measured exactly 1 ulp). They pass, with no room.
-3. `RegularizedStepper` is never run with a moving centre of mass.
+3. ~~`RegularizedStepper` is never run with a moving centre of mass.~~ Filled 2026-12-03: the Pythagorean
+   start moving and started at t0 = 3, against plain DOP853 and against the start at rest carried along.
+   Three one-line breaks of the centre-of-mass handling (in `switching.ts` and `physical-time.ts`) are
+   each caught by it and by no other test.
 4. Small: momentum along a run and translation invariance in `model-nbody`; `physical-time` has no
    test file of its own (covered through Lemaître and switching).
 

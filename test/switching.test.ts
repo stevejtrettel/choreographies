@@ -136,3 +136,48 @@ test("interpolate inside regularized steps matches plain DOP853 sampled at the s
   // tolerance 2e-13).
   assert.ok(maxDiff(reg.y, yMid) < 5e-15, `landed state vs dense output: ${maxDiff(reg.y, yMid)}`);
 });
+
+test("a moving center of mass: matches plain DOP853, and the motion is the one at rest carried along (Galilean)", () => {
+  // The Pythagorean start, shifted by D and moving with velocity V, started at t0 = 3 (the center of
+  // mass is carried from t0). Truths: plain DOP853 on the same moving start, which knows nothing of
+  // frames (t0 + 10 is before the closest approach), and the start at rest, shifted by D + V (t − t0),
+  // through the closest approach (t0 + 20). Measured (tolerance 1e-13; 2e-13 in brackets): landed
+  // against plain, positions 3.7e-10 (3.4e-10), velocities 1.0e-9 (8.8e-10); inside regularized steps,
+  // positions 1.7e-9 (1.8e-9) over 52 samples; Galilean, positions 2.7e-13 (3.6e-13), velocities
+  // 7.5e-13 (8.8e-13); center of mass 4.4e-16 (rounding of values ~8). 8 chart changes by t0 + 10.
+  const sys = new NBodySystem({ masses: PYTHAGOREAN.masses }), D = [2, 1], V = [0.3, -0.1], t0 = 3;
+  // y with every position shifted by (dx, dy) and every velocity by (vx, vy)
+  const shifted = (y: Float64Array, dx: number, dy: number, vx: number, vy: number) =>
+    y.map((x, k) => x + (k < 6 ? (k % 2 === 0 ? dx : dy) : (k % 2 === 0 ? vx : vy)));
+  const moving = shifted(PYTHAGOREAN.y0, D[0]!, D[1]!, V[0]!, V[1]!);
+  const reg = new RegularizedStepper(sys, { rtol: 1e-13, atol: 1e-13 }), plain = new Dop853(sys, { rtol: 1e-13, atol: 1e-13 });
+  reg.reset(t0, moving);
+  plain.reset(t0, moving);
+  const y = new Float64Array(12), z = new Float64Array(12);
+  let samples = 0;
+  while (reg.t < t0 + 10) {
+    assert.equal(reg.step(t0 + 10), "ok");
+    if (reg.lastChart !== null) {
+      const t = 0.5 * (reg.tPrev + reg.t);
+      reg.interpolate(t, y);
+      assert.equal(sampleAt(plain, t, z), "ok");
+      assert.ok(maxDiff(y, z, 6) < 2e-8, `t = ${t}: max position difference ${maxDiff(y, z, 6)}`);
+      samples += 1;
+    }
+  }
+  assert.ok(reg.switches > 0 && samples > 20, `${reg.switches} switches, ${samples} regularized steps sampled`);
+  runTo(plain, t0 + 10);
+  assert.ok(maxDiff(reg.y, plain.y) < 1e-8, `t0 + 10: max difference ${maxDiff(reg.y, plain.y)}`);
+
+  const atRest = new RegularizedStepper(sys, { rtol: 1e-13, atol: 1e-13 });
+  atRest.reset(t0, PYTHAGOREAN.y0);
+  runTo(reg, t0 + 20);
+  runTo(atRest, t0 + 20);
+  const carried = shifted(atRest.y, D[0]! + V[0]! * 20, D[1]! + V[1]! * 20, V[0]!, V[1]!);
+  assert.ok(maxDiff(reg.y, carried) < 1e-11, `t0 + 20: max difference from the carried rest motion ${maxDiff(reg.y, carried)}`);
+  const c = new Float64Array(2), c0 = new Float64Array(2);
+  sys.centerOfMass(reg.y.subarray(0, 6), c);
+  sys.centerOfMass(moving.subarray(0, 6), c0);
+  close(c[0]!, c0[0]! + V[0]! * 20, 1e-14, "center of mass x");
+  close(c[1]!, c0[1]! + V[1]! * 20, 1e-14, "center of mass y");
+});
