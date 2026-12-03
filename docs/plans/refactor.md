@@ -104,7 +104,7 @@ scope, interfaces, integrators, numbers, conventions, layout, open questions.
 
 ### 4. Verification standard (medium)
 
-1. Write it down (a decision): what a numerical module must be tested for. Candidates:
+1. (✅ 2026-12-02, [decision](../decisions/2026-12-02-verification-standard.md)) Write it down (a decision): what a numerical module must be tested for. Candidates:
    convergence order of integrators; conservation of energy, momentum and angular momentum;
    time reversibility; agreement between formulations (Cartesian vs regularized); known orbits
    (e.g. the figure-eight's period and symmetries); consistency of derivatives with finite
