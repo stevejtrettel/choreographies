@@ -7,7 +7,7 @@ separate folders, and the run loop takes the equations and the regularization as
 the equations are written once, in the restricted form, and Taylor's copies are deleted (part 4, §4
 "One set of equations"); Taylor carries the changes T1–T3, each with a test that fails without it
 (part 5, §4 "Done (part 5)"); one derivative type, ForwardDiff (step 3.4, §5); output under
-`output/compute/` (step 3.5, §7). Not yet done: everything else below that differs from the code. Once the open questions
+`output/compute/` (step 3.5, §7); tests across the two languages (step 3.6, §7). Not yet done: everything else below that differs from the code. Once the open questions
 (§8) are answered, the settled parts become a decision record and this file becomes the library's
 README.
 
@@ -403,6 +403,16 @@ promoted out of `slop/` (none yet). Not changed: the scripts in `slop/escape-eng
 write to `output/escape-engine/` and `output/escape-maps/` (pinned to commit `d91c8a7`), and the first
 line of the escape runner's result files (`# escape-engine run: …`), which the runner compares exactly
 when it resumes a file, so renaming it would stop existing files from resuming.
+
+**Tests across the two languages (step 3.6, 2026-12-02).** The TypeScript library integrates four starts
+(the figure-eight; Li–Liao F1, unequal masses; Li–Liao F10, 16 chart changes; the run-loop tests' start,
+through close approaches) and writes the final states to `test/fixtures/cross-language.txt`, with the
+start states, so both sides begin from the same bits. `test/fast/crosslanguage.jl` checks them, and
+Julia's own double run, against a double-double reference, each start with its own bound (measured
+errors 4e-12 to 5e-9; bounds about 10× those). They compare solutions, not algorithms. The fixture is
+written by `node scripts/cross-language-fixture.ts`; `test/cross-language.test.ts` fails when the file is
+not what the script writes now, so a change on the TypeScript side cannot pass unnoticed: when it is
+meant, run the script, then the Julia test.
 
 **Cross-language tests.** TypeScript (`src/`, DOP853) integrates a few initial conditions and saves the
 states as a fixture; the Julia core reproduces them to a stated tolerance. They compare *solutions*, so

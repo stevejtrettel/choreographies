@@ -99,7 +99,7 @@ scope, interfaces, integrators, numbers, conventions, layout, open questions.
    is reproducible: compute/README.md §5.)
 5. (✅ 2026-12-02) Results written by drivers go to `output/compute/`, not `../../output` relative paths.
    (Only the test logs wrote to a fixed place; they moved. The rule is in compute/README.md §7.)
-6. **Cross-language tests:** TS integrates a few initial conditions and saves the states as a
+6. (✅ 2026-12-02) **Cross-language tests:** TS integrates a few initial conditions and saves the states as a
    fixture; Julia reproduces them to a stated tolerance. They compare solutions, not algorithms.
 
 ### 4. Verification standard (medium)
