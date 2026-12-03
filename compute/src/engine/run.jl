@@ -51,7 +51,8 @@ mutable struct RunState{NT,B}
 end
 
 """
-Integrate the start y0 of the plain equations `plain` to the time `tend`, through the charts the
+Integrate the start y0 of the plain equations `plain` from time 0 forward to the time `tend` ≥ 0 (an
+ArgumentError otherwise), through the charts the
 `regularization` asks for (`NoRegularization()` for none; a regularization may require more of y0, e.g.
 `SwitchingLeviCivita` a centre of mass at rest at the origin, and throws an ArgumentError if it is not).
 Returns (status, y, t, steps, legs, chart_steps); status is :ok, :stopped (by `observe`), :method_failed,
@@ -64,23 +65,41 @@ test can show the correction matters.
 function run_to(method, y0::Vector{NT}, plain, tend::Real, tol::Float64; regularization, observe = nothing,
                 fixed_time::Bool = true, maxsteps::Int = 5_000_000) where {NT}
     B = basetype(NT); tend = B(tend)
+    tend >= 0 || throw(ArgumentError("a run goes forward from time 0; the end time is $tend"))
     reg = regularization
     check_start(reg, y0, plain)
     st = RunState{NT,B}(copy(y0), zero(B), 0, 0, 0, copy(y0), copy(y0), zeros(B, length(y0)), zeros(B, length(y0)))
-    chart = select(reg, st.y, plain_chart(reg))
+    chart = select(reg, st.y, plain_chart(reg), plain)
     plain_leg = nothing; chart_leg = nothing
     while true
         st.legs += 1
         if chart == plain_chart(reg)
-            plain_leg = plain_leg === nothing ? open_leg(method, plain, st.y, tol) : reopen!(plain_leg, method, plain, st.y, tol)
-            status, chart = plain_leg!(st, plain_leg, method, plain, reg, chart, tend, tol, maxsteps, observe)
+            plain_leg = opened(plain_leg, method, plain, st.y, tol)
+            status, chart = plain_leg === nothing ? (:method_failed, chart) :
+                plain_leg!(st, plain_leg, method, plain, reg, chart, tend, tol, maxsteps, observe)
         else
             eq, w0 = chart_equations(reg, chart, st.y, st.t, plain)
-            chart_leg = chart_leg === nothing ? open_leg(method, eq, w0, tol) : reopen!(chart_leg, method, eq, w0, tol)
-            status, chart = chart_leg!(st, chart_leg, method, eq, w0, reg, chart, plain, tend, tol, fixed_time, maxsteps, observe)
+            chart_leg = opened(chart_leg, method, eq, w0, tol)
+            status, chart = chart_leg === nothing ? (:method_failed, chart) :
+                chart_leg!(st, chart_leg, method, eq, w0, reg, chart, plain, tend, tol, fixed_time, maxsteps, observe)
         end
         status === :continue ||
             return (; status, y = st.y, t = st.t, steps = st.steps, legs = st.legs, chart_steps = st.chart_steps)
+    end
+end
+
+"""
+Open a leg from y0, reusing the storage of the leg `old` if there is one; nothing if the method gave up
+while opening it. As in a step (integrators/common.jl), a package that gives up may throw an
+ErrorException (the Taylor package, choosing its first step from a start at a collision: 2026-12-03), and
+the run then ends :method_failed, at the start of the leg.
+"""
+function opened(old, method, f!, y0, tol)
+    try
+        old === nothing ? open_leg(method, f!, y0, tol) : reopen!(old, method, f!, y0, tol)
+    catch ex
+        ex isa ErrorException || rethrow()
+        nothing
     end
 end
 
@@ -103,7 +122,7 @@ function plain_leg!(st::RunState{NT,B}, leg, method, eq, reg, chart, tend::B, to
             copyto!(st.y, cur); st.t = tnow
             return (:stopped, chart)
         end
-        next = select(reg, cur, chart)
+        next = select(reg, cur, chart, eq)
         if next != chart
             copyto!(st.y, cur); st.t = tnow
             return (:continue, next)
@@ -149,7 +168,7 @@ function chart_leg!(st::RunState{NT,B}, leg, method, eq, w0, reg, chart, plain, 
                 return (:stopped, chart)
             end
         end
-        next = select(reg, st.scratch, chart)
+        next = select(reg, st.scratch, chart, plain)
         if next != chart
             fixed_time && !corrected && fix_time!(st.scratch, clock(eq, cur), plain, st.values, st.rate)
             copyto!(st.y, st.scratch); st.t = tnow
@@ -157,6 +176,7 @@ function chart_leg!(st::RunState{NT,B}, leg, method, eq, w0, reg, chart, plain, 
         end
         copyto!(st.previous, cur); τprev = τ
         if st.steps >= maxsteps
+            fixed_time && !corrected && fix_time!(st.scratch, clock(eq, cur), plain, st.values, st.rate)
             copyto!(st.y, st.scratch); st.t = tnow
             return (:too_many_steps, chart)
         end

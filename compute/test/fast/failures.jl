@@ -7,6 +7,9 @@
 # whose steps fail after the n-th of a leg. Their last accepted state is compared, bit for bit, with a
 # run stopped by an observer at that same step.
 #
+# Rows 4–7 (2026-12-03, from the reading pass, docs/plans/reading-pass.md §7): the step limit inside a
+# chart with derivatives, a start at a collision, a massless body near a massive one, a negative end time.
+#
 # Before 2026-12-03: the Taylor package threw at the collision in double; `flow` threw instead of
 # reporting; and a failed run reported the state at the start of its leg (here t = 0).
 #
@@ -16,6 +19,7 @@
 
 using Test, DoubleFloats
 using ThreeBody
+import ForwardDiff
 import ThreeBody: open_leg, advance!, elapsed, current, flow
 
 "Vern9, but `flow` never gets there."
@@ -87,5 +91,46 @@ flow(::FailAfter, f!, y0, Δ, tol) = flow(Vern9Method(), f!, y0, Δ, tol)
         ref = stopped_at(5)
         @test record("fail 3", "$where: steps fail after the 5th: status :method_failed after 5 steps", r.status === :method_failed && r.steps == 5)
         @test record("fail 3", "$where: it reports the 5th step, as a run stopped there does (bitwise)", r.t == ref.t && r.y == ref.y && ref.status === :stopped)
+    end
+
+    # row 4: the step limit reached inside a chart, with derivatives. The start of reference.jl, equal
+    # masses, to t = 6.5: 164 steps over 5 legs; its 115th step is in a chart (the smallest side then 0.0999).
+    # The run reports that step with derivative parts at fixed time, as an observer is given them; before
+    # 2026-12-03, without an observer, it reported them at fixed chart clock, off by 7.4.
+    yd = three_body_start(0.0, 0.0, Float64; derivatives = true); three = PlainEquations((1.0, 1.0, 1.0))
+    limited(n; observe = nothing) = run_to(Vern9Method(), yd, three, 6.5, 1e-12; regularization = SwitchingLeviCivita(), maxsteps = n, observe)
+    a = limited(115); b = limited(115; observe = (t, y) -> false)
+    @test record("fail 4", "step limit 115: status :too_many_steps, its last step in a chart", a.status === :too_many_steps && a.chart_steps > limited(114).chart_steps)
+    @test record("fail 4", "it reports the state an observer is given there, derivative parts included (bitwise)",
+                 a.t == b.t && ForwardDiff.value.(a.y) == ForwardDiff.value.(b.y) && ForwardDiff.partials.(a.y) == ForwardDiff.partials.(b.y))
+
+    # row 5: a start at a collision (bodies 1 and 2 at the same point): every method fails at once, and its
+    # flow reports that it cannot get anywhere. Before 2026-12-03 Taylor in double threw from both: the
+    # error came while opening a leg or a flow, outside the catch of advance! and flow.
+    yc = [0.0, 0.0, 0.0, 0.0, 5.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    for (name, method) in (("Vern9", Vern9Method()), ("Taylor", TaylorSeriesMethod(28))), T in (Float64, Double64)
+        eq = PlainEquations(T.(two))
+        r = try run_to(method, T.(yc), eq, T(1), 1e-12; regularization = NoRegularization()) catch ex; (; status = Symbol("threw ", nameof(typeof(ex)))) end
+        @test record("fail 5", "$name $T: a start at a collision: status :method_failed at t = 0 (got $(r.status))", r.status === :method_failed && r.t == 0 && r.y == T.(yc))
+        f = try flow(method, eq, T.(yc), T(0.1), 1e-12) catch ex; ex end
+        @test record("fail 5", "$name $T: its flow returns nothing (got $(f === nothing ? "nothing" : typeof(f)))", f === nothing)
+    end
+
+    # row 6: a massless body passing 0.05 from a massive one. Its pair has no chart (the chart divides by
+    # the pair's reduced mass), so switching keeps it in the plain chart: the run is the plain run, bitwise.
+    # Before 2026-12-03 switching put the pair in a chart, and Vern9 failed at t = 0 while Taylor threw.
+    ym = [-0.5, 0.0, 0.5, 0.0, -0.5, 0.05, 0.0, 0.0, 0.0, 0.0, 3.0, 0.0]
+    for (name, method) in (("Vern9", Vern9Method()), ("Taylor", TaylorSeriesMethod(28)))
+        go(reg) = try run_to(method, ym, PlainEquations((1.0, 1.0, 0.0)), 0.05, 1e-12; regularization = reg) catch ex; (; status = Symbol("threw ", nameof(typeof(ex)))) end
+        p = go(NoRegularization()); s = go(SwitchingLeviCivita())
+        @test record("fail 6", "$name: massless body near a massive one: switching runs, ok, as the plain run does, bitwise (got $(s.status))",
+                     p.status === :ok && s.status === :ok && s.legs == 1 && s.y == p.y && s.t == p.t)
+    end
+
+    # row 7: a run goes forward in time; a negative end time is refused. Before 2026-12-03 it was run, and
+    # with switching it ended :ok, wrong by 0.57 at t = −3 (the chart landing assumes time increases).
+    for reg in (NoRegularization(), SwitchingLeviCivita())
+        refused = try run_to(Vern9Method(), Float64.(y0), PlainEquations(Float64.(two)), -1.0, 1e-12; regularization = reg); false catch ex; ex isa ArgumentError end
+        @test record("fail 7", "$(nameof(typeof(reg))): end time −1 refused (ArgumentError)", refused)
     end
 end

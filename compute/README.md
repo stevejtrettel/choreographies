@@ -67,7 +67,7 @@ chart's equations and conversions:
 
 ```
 plain_chart(reg)                            the chart named "plain" (Cartesian, time as variable)
-select(reg, y, current)                     the chart the Cartesian state y should be in
+select(reg, y, current, plain)              the chart the Cartesian state y should be in
 chart_equations(reg, chart, y, t, masses)   -> (eq, w0)
 cartesian!(y, eq, w)   clock(eq, w)   clock_rate(eq, w)
 ```

@@ -129,13 +129,16 @@ const CARTESIAN = (0, 0)
 """
 Which chart a Cartesian state y should be in, given the current one. ρ_ij = r_ij / min(r_ik, r_jk).
 A pair's chart is kept while its ρ ≤ ρ_out; otherwise the pair with the smallest ρ is taken if its
-ρ < ρ_in, and the Cartesian chart if not.
+ρ < ρ_in, and the Cartesian chart if not. A pair with a zero mass has no chart (its equations divide by
+the pair's reduced mass) and is never taken: a massless body near a massive one stays in the Cartesian
+chart, as in the plain equations (before 2026-12-03 it was taken, and the run failed or threw).
 """
-function select_chart(y::Vector, current::Tuple{Int,Int} = CARTESIAN; ρ_in = 0.1, ρ_out = 0.2)
+function select_chart(y::Vector, current::Tuple{Int,Int} = CARTESIAN; ρ_in = 0.1, ρ_out = 0.2, masses = (1, 1, 1))
     side(i, j) = (dx = value(y[2j-1]) - value(y[2i-1]); dy = value(y[2j]) - value(y[2i]); sqrt(dx * dx + dy * dy))
     r12 = side(1, 2); r13 = side(1, 3); r23 = side(2, 3)
     pairs = ((1, 2), (1, 3), (2, 3))
-    ρ = (r12 / min(r13, r23), r13 / min(r12, r23), r23 / min(r12, r13))
+    charted(i, j) = !iszero(masses[i]) && !iszero(masses[j])
+    ρ = (charted(1, 2) ? r12 / min(r13, r23) : Inf, charted(1, 3) ? r13 / min(r12, r23) : Inf, charted(2, 3) ? r23 / min(r12, r13) : Inf)
     for n in 1:3
         pairs[n] == current && ρ[n] <= ρ_out && return current
     end
@@ -154,22 +157,25 @@ struct SwitchingLeviCivita
 end
 SwitchingLeviCivita() = SwitchingLeviCivita(0.1, 0.2)
 plain_chart(::SwitchingLeviCivita) = CARTESIAN
-select(r::SwitchingLeviCivita, y, current) = select_chart(y, current; ρ_in = r.ρ_in, ρ_out = r.ρ_out)
+select(r::SwitchingLeviCivita, y, current, plain::PlainEquations) = select_chart(y, current; ρ_in = r.ρ_in, ρ_out = r.ρ_out, masses = plain.m)
 
 """
 The chart equations assume the centre of mass at rest at the origin; given a start that is not, a run
 would return wrong states with status :ok (off by 4.5 in a test of 2026-12-03). So the start is checked:
-Σ m q and Σ m v must be within 64 ε of Σ m|q| and Σ m|v|, per coordinate, on the values (not the
-derivative parts). A start centred in its own arithmetic is within a few ε (the escape study's starts:
-at most 1.4 ε, measured 2026-12-03).
+Σ m q and Σ m v must be within 64 ε of Σ m|q| and Σ m|v|, per coordinate, on the values and on each
+derivative part (a derivative that moves the centre of mass came back off by m1/M, ok, before
+2026-12-03). A start centred in its own arithmetic is within a few ε (the escape study's starts: at most
+1.4 ε, measured 2026-12-03).
 """
 function check_start(::SwitchingLeviCivita, y0::AbstractVector{NT}, plain::PlainEquations) where {NT}
     B = basetype(NT); m = B.(plain.m)
-    for (off, what) in ((0, "is at"), (6, "moves at")), d in 1:2
-        s = sum(m[b] * value(y0[off+2b-2+d]) for b in 1:3)
-        size = sum(m[b] * abs(value(y0[off+2b-2+d])) for b in 1:3)
+    parts = (value, (x -> derivs(x)[n] for n in 1:length(derivs(y0[1])))...)
+    for (p, part) in enumerate(parts), (off, what) in ((0, "is at"), (6, "moves at")), d in 1:2
+        s = sum(m[b] * part(y0[off+2b-2+d]) for b in 1:3)
+        size = sum(m[b] * abs(part(y0[off+2b-2+d])) for b in 1:3)
         abs(s) <= 64 * eps(B) * size ||
-            throw(ArgumentError("SwitchingLeviCivita needs the centre of mass at rest at the origin; the start's $what $(s / sum(m)) in coordinate $d"))
+            throw(ArgumentError("SwitchingLeviCivita needs the centre of mass at rest at the origin; the start's " *
+                                (p == 1 ? "" : "derivative part $(p - 1) of the ") * "$what $(s / sum(m)) in coordinate $d"))
     end
     nothing
 end

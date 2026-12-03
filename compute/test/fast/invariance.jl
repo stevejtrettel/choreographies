@@ -17,6 +17,7 @@
 
 using Test, DoubleFloats
 using ThreeBody
+import ForwardDiff
 
 @testset "invariance" begin
     setprecision(BigFloat, 256)
@@ -102,5 +103,13 @@ using ThreeBody
         @test record("invariance 5", "$tag: switching refuses the start shifted by (2, 1), the start moving at (0.3, −0.1), and the start shifted by 1e-12",
                      refused(boost(y00, D, (big(0.0), big(0.0)), 0)) && refused(boost(y00, (big(0.0), big(0.0)), V, 0)) &&
                      refused(boost(y00, (big(1e-12), big(0.0)), (big(0.0), big(0.0)), 0)))
+
+        # row 6: the same for the derivative parts: a derivative that moves the centre of mass (along q1x,
+        # along v1x) is refused, one that keeps it (q1x by m2, q2x by −m1) is not. Before 2026-12-03 only the
+        # values were checked, and the charts returned such derivatives ok, off by m1/M.
+        seeded(k, d) = [ForwardDiff.Dual{Nothing}(T(y00[n]), T(get(Dict(zip(k, d)), n, 0))) for n in 1:12]
+        check(y) = try check_start(SwitchingLeviCivita(), y, PlainEquations(T.(masses))); true catch ex; ex isa ArgumentError ? false : rethrow() end
+        @test record("invariance 6", "$tag: switching refuses derivatives moving the centre of mass (∂/∂q1x, ∂/∂v1x), and accepts one keeping it",
+                     !check(seeded((1,), (1,))) && !check(seeded((7,), (1,))) && check(seeded((1, 3), (masses[2], -masses[1]))))
     end
 end

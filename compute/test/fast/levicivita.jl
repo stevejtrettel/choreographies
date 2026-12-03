@@ -91,4 +91,9 @@ biggest(v) = maximum(abs(Float64(x)) for x in v)
     other = state((0.025, sqrt(1 - 0.025^2)), (0.0, 0.0), (0.05, 0.0))      # r₁₂ = r₁₃ = 1, r₂₃ = 0.05
     @test record("lc 6", "inside (1,2) while (2,3) is at ρ = 0.05: change to (2,3)", select_chart(other, (1, 2)) == (2, 3))
     @test record("lc 6", "a pair that is not the current one is not kept", select_chart(close15, (1, 3)) == CARTESIAN)
+    # a pair with a zero mass has no chart: never entered, never kept (2026-12-03; the run: failures.jl row 6)
+    near = state((0.0, 0.0), (0.0, 1.0), (0.05, 0.0))                       # body 3 at ρ₁₃ = 0.05 from body 1
+    @test record("lc 6", "massless body 3 at ρ = 0.05 from body 1: the pair (1,3) with masses (1,1,1), Cartesian with (1,1,0)",
+                 select_chart(near) == (1, 3) && select_chart(near; masses = (1, 1, 0)) == CARTESIAN)
+    @test record("lc 6", "inside (1,3), body 3 massless: leave it", select_chart(near, (1, 3); masses = (1, 1, 0)) == CARTESIAN)
 end

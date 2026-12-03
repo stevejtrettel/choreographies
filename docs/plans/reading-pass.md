@@ -361,7 +361,8 @@ The test suites are strong (section 4.3 of the audit). The findings are at the e
 derivatives, masses, and the sign of tend.
 
 ### Findings, ranked
-All four bugs were demonstrated, and each demonstration was rerun independently.
+All four bugs were demonstrated, and each demonstration was rerun independently. **All four are fixed
+(2026-12-03), each with a test that failed before the fix; see verification-audit.md, end of step 4.3.**
 
 | # | Finding | Where | How known |
 |---|---|---|---|
@@ -426,7 +427,7 @@ example Taylor in BigFloat.
   landing trial, about 60–100 KB each. Minor. [ran]
 
 ### Decisions for Steve (Julia)
-9. Fix J1–J4 as one sub-step, each with a test that fails before the fix?
+9. ~~Fix J1–J4 as one sub-step, each with a test that fails before the fix?~~ Done 2026-12-03.
    - J1: correct at the step limit.
    - J2: `check_start` checks the partials.
    - J3: refuse a zero-mass pair in a chart, and bring the leg opening and the landing start inside the

@@ -171,3 +171,16 @@ difference truth itself (6.7e-12, row 4's first line), so that bound is set by t
      start of its leg, not its last accepted step.
 
 **Step 4.3's gaps are all filled (2026-12-03).**
+
+Later, from the reading pass (docs/plans/reading-pass.md §7), four flaws at the edges of the contract,
+each fixed with a test that failed before the fix (2026-12-03):
+- J1: a run stopped by its step limit inside a chart, without an observer, reported its derivative parts
+  at fixed chart clock, not fixed time (off by 7.4). `failures.jl` row 4.
+- J2: `check_start` checked only the values; a derivative part that moves the centre of mass came back
+  off by m1/M, ok. It now checks each derivative part too. `invariance.jl` row 6.
+- J3: a pair with a zero mass was put in a chart, which divides by its reduced mass (Vern9 failed at
+  t = 0, Taylor threw); such a pair now has no chart (`select_chart`, so `select` now receives the plain
+  equations). And an ErrorException while opening a leg, or a Taylor flow, escaped the run; it now ends
+  :method_failed. `failures.jl` rows 5 and 6, `levicivita.jl` row 6.
+- J4: a negative end time was run, and with charts ended ok and wrong (0.57 at t = −3); it is now refused.
+  `failures.jl` row 7.

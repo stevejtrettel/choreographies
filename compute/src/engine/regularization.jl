@@ -4,7 +4,8 @@
 # the state. Nothing here is particular to any system.
 #
 #   plain_chart(reg)                              the value that names the plain chart
-#   select(reg, y, current)                       the chart the plain-chart state y should be in
+#   select(reg, y, current, plain)                the chart the plain-chart state y should be in, for the
+#                                                 plain equations `plain`
 #   chart_equations(reg, chart, y, t, plain)      -> (eq, w0): the chart's equations and starting state,
 #                                                 for the plain equations `plain` at the state y, time t
 #   check_start(reg, y0, plain)                   throws an ArgumentError if the regularization cannot
@@ -29,4 +30,4 @@ check_start(reg, y0, plain) = nothing
 "No regularization: the plain equations throughout."
 struct NoRegularization end
 plain_chart(::NoRegularization) = nothing
-select(::NoRegularization, y, current) = nothing
+select(::NoRegularization, y, current, plain) = nothing

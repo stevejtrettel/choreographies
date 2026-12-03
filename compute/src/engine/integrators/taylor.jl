@@ -70,9 +70,11 @@ end
 open_leg(m::TaylorSeriesMethod, f!, y0, tol) = taylor_integrator(m, f!, y0, 1e12, tol)
 reopen!(i::SciMLBase.DEIntegrator, m::TaylorSeriesMethod, f!, y0, tol) = open_leg(m, f!, y0, tol)
 function flow(m::TaylorSeriesMethod, f!, y0, Δ, tol)
-    i = taylor_integrator(m, f!, y0, Δ, tol)
-    try
-        SciMLBase.solve!(i)
+    # (choosing the first step can fail too: from a start at a collision, 2026-12-03)
+    i = try
+        integrator = taylor_integrator(m, f!, y0, Δ, tol)
+        SciMLBase.solve!(integrator)
+        integrator
     catch ex
         ex isa ErrorException || rethrow()
         return nothing                                  # as in advance! (common.jl)
