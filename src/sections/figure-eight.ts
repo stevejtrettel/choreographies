@@ -10,7 +10,10 @@
 // ẏ2 = ½ẏ3, but E and his fig. 5 have ẏ2 = −½ẏ3.) Then c = 0 forces the Euler configuration:
 // m3 at the origin, m1, m2 at ∓a, with a from the energy.
 
-import { EventLocator, NBodySystem, RegularizedStepper, signedArea, signedAreaRate } from "../index.ts";
+import { signedArea, signedAreaRate } from "../coords/syzygy.ts";
+import { EventLocator } from "../integrate/events.ts";
+import { NBodySystem } from "../model/nbody.ts";
+import { RegularizedStepper } from "../regularize/switching.ts";
 
 export const MASSES = [1 / 3, 1 / 3, 1 / 3];
 export const ENERGY = -0.5;
