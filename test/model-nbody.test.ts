@@ -216,13 +216,13 @@ test("scaleToEnergy: hits the target energy; brake states scale by U; solutions 
   const y = Float64Array.of(0.3, -0.7, 1.1, 0.4, -0.5, 0.9, 0.2, 0.1, -0.3, 0.5, 0.7, -0.2), out = new Float64Array(12);
   const H = sys.energy(y.subarray(0, 6), y.subarray(6));
   const lambda = sys.scaleToEnergy(y, -1, out);
-  // Measured: 0, except the energy at a = 2, 4.4e-16. λ = U = 4.3 is held to 1e-15, about one unit
-  // in its last place (8.9e-16).
+  // Measured: 0, except the energy at a = 2, 4.4e-16. λ = U = 4.3 is held to 4ε|U| = 3.8e-15,
+  // about 4 units in its last place (8.9e-16).
   close(sys.energy(out.subarray(0, 6), out.subarray(6)), -1, 1e-14, "energy −1");
   close(lambda, H / -1, 1e-14, "λ = H / E for the Newtonian force");
   // At rest, λ = U: the free-fall triangle scaled to E = −1.
   const rest = Float64Array.of(-0.5, 0, 0.5, 0, 0.25, 0.4, 0, 0, 0, 0, 0, 0), U = new NBodySystem({ masses: [1, 1, 1] }).forceFunction(rest.subarray(0, 6));
-  close(new NBodySystem({ masses: [1, 1, 1] }).scaleToEnergy(rest, -1, rest), U, 1e-15, "λ = U at rest");
+  close(new NBodySystem({ masses: [1, 1, 1] }).scaleToEnergy(rest, -1, rest), U, 4 * Number.EPSILON * U, "λ = U at rest");
   close(rest[4]!, 0.25 * U, 1e-15, "positions multiplied by U");
   // Strong force (a = 2): H scales by λ^−2.
   const strong = new NBodySystem({ masses: [1, 2, 3], exponent: 2 });

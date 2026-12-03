@@ -18,12 +18,12 @@ const withExact: OdeProblem[] = [
 const sampleTimes = (p: OdeProblem) => (p.name.startsWith("blow-up") ? [0.1, 0.5, 0.9] : [0.3, 1.7, 4.1, 9.2]);
 
 test("exact solutions start at y0", () => {
-  // Measured: 0, except 8.9e-16 on Kepler e = 0.9's v = 4.36: one unit in its last place, close to
-  // the bound.
+  // Measured: 0, except 8.9e-16 on Kepler e = 0.9's v = 4.36: one unit in its last place. Bound: 4ε
+  // relative (ε = 2.2e-16), 2 to 4 units in the last place of each component.
   for (const p of withExact) {
     const out = new Float64Array(p.system.dimension);
     p.exact!(p.t0, out);
-    for (let i = 0; i < out.length; i++) assert.ok(Math.abs(out[i]! - p.y0[i]!) < 1e-15, `${p.name}[${i}]`);
+    for (let i = 0; i < out.length; i++) assert.ok(Math.abs(out[i]! - p.y0[i]!) <= 4 * Number.EPSILON * Math.max(1, Math.abs(p.y0[i]!)), `${p.name}[${i}]`);
   }
 });
 
