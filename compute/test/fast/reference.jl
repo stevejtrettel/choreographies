@@ -5,16 +5,21 @@ setprecision(BigFloat, 256)
 "The test bound for integrate-and-compare rows: (100 tol + 16 ulp) × steps × Γ."
 bnd(tol, ::Type{T}, steps, Γ) where {T} = (100 * big(tol) + 16 * big(eps(T))) * steps * Γ
 
-"Solve Kepler's equation E − e sin E = M."
-function eccentric_anomaly(e::BigFloat, M::BigFloat)
-    E = M + e * sin(M)
-    for _ in 1:200
-        dE = (E - e * sin(E) - M) / (1 - e * cos(E) + big(1e-70))
-        E -= dE
-        abs(dE) < big(10.0)^-70 && break
+"""
+The root of an increasing function f on [lo, hi] (f(lo) ≤ 0 ≤ f(hi)), by bisection to the last bit.
+Not Newton's method: at a collision these functions flatten to a triple root, where Newton crawls or
+jumps away (it gave separations of 0.92 and 0.59 where the truth is 2e-11 and 1e-5; 2026-12-03).
+"""
+function increasing_root(f, lo::BigFloat, hi::BigFloat)
+    while true
+        mid = (lo + hi) / 2
+        (mid == lo || mid == hi) && return mid
+        f(mid) < 0 ? (lo = mid) : (hi = mid)
     end
-    E
 end
+
+"Solve Kepler's equation E − e sin E = M, for 0 ≤ e ≤ 1 (the left side increases with E)."
+eccentric_anomaly(e::BigFloat, M::BigFloat) = increasing_root(E -> E - e * sin(E) - M, M - e, M + e)
 
 """
 The relative vector of a two-body orbit (attracting mass μ, semi-major axis a, eccentricity e, major axis
@@ -63,12 +68,7 @@ end
 function radial_fall(r0, μ, t)
     r0, μ, t = big(r0), big(μ), big(t)
     k = sqrt(r0^3 / (8 * μ))                      # t = k (η + sin η), r = r0 (1 + cos η) / 2
-    η = big(1.0)
-    for _ in 1:200
-        dη = (k * (η + sin(η)) - t) / (k * (1 + cos(η)))
-        η -= dη
-        abs(dη) < big(10.0)^-70 && break
-    end
+    η = increasing_root(η -> k * (η + sin(η)) - t, t / k - 1, t / k + 1)
     r0 * (1 + cos(η)) / 2
 end
 radial_fall_time(r0, μ) = big(pi) / 2 * big(r0)^(big(3) / 2) / sqrt(2 * big(μ))
