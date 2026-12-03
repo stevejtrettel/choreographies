@@ -1,3 +1,11 @@
+// Tests for the N-body model (src/model/nbody.ts).
+//
+// Bounds (measured 2026-12-02). Identities, invariances and round trips: rounding, a few units in the
+// last place of the values involved: 1e-15 and 1e-14 on values near 1 (unit 2.2e-16), 1e-14 and 1e-13
+// on forces, U, H, J and I up to 17 (unit 3.6e-15). Finite differences: truncation and rounding,
+// written with the test. Literature constants: the precision of the source. Integrated values, at
+// tolerance 1e-12: about 10× the error measured.
+
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -21,6 +29,8 @@ test("forces are the gradient of the force function (a = 1 and a = 2, unequal ma
     const sys = new NBodySystem({ masses: [1, 2.5, 0.7, 1.3], exponent });
     const q = config(4, 7), F = new Float64Array(8), qp = Float64Array.from(q), qm = Float64Array.from(q);
     sys.forces(q, F);
+    // Central difference, step 1e-6: truncation h²|U‴|/6 ≈ 1e-13 (closest pair 1.5 apart), rounding
+    // ε|U|/h ≈ 1.5e-9 (|U| ≤ 7). Measured ≤ 4.5e-10.
     const h = 1e-6;
     for (let k = 0; k < 8; k++) {
       qp[k] = q[k]! + h; qm[k] = q[k]! - h;
@@ -39,6 +49,7 @@ test("forceFunctionAndForces agrees with the separate calls; accelerations = for
   sys.accelerations(q, A);
   assert.equal(U, sys.forceFunction(q));
   assert.deepEqual([...F1], [...F2]);
+  // Measured ≤ 2.2e-16.
   for (let i = 0; i < 3; i++) for (let c = 0; c < 2; c++) close(A[2 * i + c]!, F1[2 * i + c]! / sys.masses[i]!, 1e-14, `body ${i}`);
 });
 
@@ -47,8 +58,9 @@ test("Newton's third law: the forces sum to zero", () => {
   sys.forces(config(5, 3), F);
   let fx = 0, fy = 0;
   for (let i = 0; i < 5; i++) { fx += F[2 * i]!; fy += F[2 * i + 1]!; }
-  close(fx, 0, 1e-12, "Σ Fx");
-  close(fy, 0, 1e-12, "Σ Fy");
+  // Forces up to 8.2 (unit 1.8e-15). Measured: 0 and 8.9e-16.
+  close(fx, 0, 1e-14, "Σ Fx");
+  close(fy, 0, 1e-14, "Σ Fy");
 });
 
 test("central configurations: Û = √I·U matches known constants and q̈ = −(U/I) q", () => {
@@ -63,6 +75,7 @@ test("central configurations: Û = √I·U matches known constants and q̈ = −
     { name: "equilateral + center", masses: [1, 1, 1, 1], Uhat: 3 + 3 * Math.sqrt(3),
       q: [0, 1, -Math.sqrt(3) / 2, -0.5, Math.sqrt(3) / 2, -0.5, 0, 0].map((x) => x / Math.sqrt(3)) },
   ];
+  // Measured: I ≤ 2.2e-16, Û ≤ 1.8e-15 (Û up to 8.2), CC equation ≤ 8.9e-16.
   for (const c of cases) {
     const sys = new NBodySystem({ masses: c.masses }), q = Float64Array.from(c.q);
     const I = sys.momentOfInertia(q), U = sys.forceFunction(q), A = new Float64Array(q.length);
@@ -93,10 +106,11 @@ test("U, H, J, I are unchanged by rotating the configuration", () => {
     return out;
   };
   const qr = rot(q), vr = rot(v);
+  // U = 8.0, H = 5.9, J = 11.9, I = 17.4. Measured: J 1.8e-15, the others 0.
   close(sys.forceFunction(qr), sys.forceFunction(q), 1e-13, "U");
-  close(sys.energy(qr, vr), sys.energy(q, v), 1e-12, "H");
-  close(sys.angularMomentum(qr, vr), sys.angularMomentum(q, v), 1e-12, "J");
-  close(sys.momentOfInertia(qr), sys.momentOfInertia(q), 1e-12, "I");
+  close(sys.energy(qr, vr), sys.energy(q, v), 1e-13, "H");
+  close(sys.angularMomentum(qr, vr), sys.angularMomentum(q, v), 1e-13, "J");
+  close(sys.momentOfInertia(qr), sys.momentOfInertia(q), 1e-13, "I");
 });
 
 test("rhs matches the test-only figure-eight right-hand side exactly", () => {
@@ -105,6 +119,7 @@ test("rhs matches the test-only figure-eight right-hand side exactly", () => {
   sys.rhs(0, ref.y0, a);
   ref.system.rhs(0, ref.y0, b);
   assert.equal(sys.dimension, 12);
+  // Measured 0.
   for (let k = 0; k < 12; k++) close(a[k]!, b[k]!, 1e-15, `component ${k}`);
 });
 
@@ -114,12 +129,13 @@ test("energy and angular momentum are conserved along the figure-eight", () => {
   const H = (y: Float64Array) => sys.energy(y.subarray(0, 6), y.subarray(6));
   const J = (y: Float64Array) => sys.angularMomentum(y.subarray(0, 6), y.subarray(6));
   const H0 = H(ref.y0), J0 = J(ref.y0);
-  close(H0, -1.292970857122, 1e-11, "figure-eight energy (literature.md §5)");
+  // The literature value has 12 decimals (±5e-13). Measured 9.5e-14.
+  close(H0, -1.292970857122, 1e-12, "figure-eight energy (literature.md §5)");
   stepper.reset(0, ref.y0);
   while (stepper.t !== ref.period!) assert.equal(stepper.step(ref.period!), "ok");
-  // Energy error ~10 × tol per period (measured 1.1e-11 here, as for Kepler).
+  // Energy error ~10 × tol per period (measured 1.1e-11 here, as for Kepler). J: measured 4.3e-13.
   close(H(stepper.y), H0, 1e-10, "H after one period");
-  close(J(stepper.y), J0, 1e-10, "J after one period");
+  close(J(stepper.y), J0, 5e-12, "J after one period");
 });
 
 test("center of mass and momentum", () => {
@@ -137,6 +153,7 @@ test("toCenterOfMassFrame: zero center of mass and momentum, same relative posit
   const c = new Float64Array(2), P = new Float64Array(2);
   sys.centerOfMass(out.subarray(0, 6), c);
   sys.linearMomentum(out.subarray(6), P);
+  // Measured: center of mass and momentum ≤ 2.2e-16, relative x 1.1e-16, relative vy 0.
   for (const v of [...c, ...P]) close(v, 0, 1e-15, "center of mass / momentum");
   close(out[0]! - out[2]!, y[0]! - y[2]!, 1e-15, "relative x");
   close(out[7]! - out[9]!, y[7]! - y[9]!, 1e-15, "relative vy");
@@ -152,6 +169,8 @@ test("rotateAboutCenterOfMass: keeps the center of mass, momentum, E and J; rota
   const c0 = new Float64Array(2), c1 = new Float64Array(2), P0 = new Float64Array(2), P1 = new Float64Array(2);
   sys.centerOfMass(y.subarray(0, 6), c0); sys.centerOfMass(out.subarray(0, 6), c1);
   sys.linearMomentum(y.subarray(6), P0); sys.linearMomentum(out.subarray(6), P1);
+  // Measured: center of mass 0, momentum 2.2e-16, E 8.9e-16 (E = −5.6), relative vectors 2.2e-16,
+  // J 3.3e-16, round trip 1.7e-16.
   for (let k = 0; k < 2; k++) { close(c1[k]!, c0[k]!, 1e-15, "center of mass"); close(P1[k]!, P0[k]!, 1e-15, "momentum"); }
   close(sys.energy(out.subarray(0, 6), out.subarray(6)), sys.energy(y.subarray(0, 6), y.subarray(6)), 1e-14, "E");
   // Relative positions turn by a: (q1 − q0) → R(a)(q1 − q0).
@@ -171,6 +190,8 @@ test("scaleToEnergy: hits the target energy; brake states scale by U; solutions 
   const y = Float64Array.of(0.3, -0.7, 1.1, 0.4, -0.5, 0.9, 0.2, 0.1, -0.3, 0.5, 0.7, -0.2), out = new Float64Array(12);
   const H = sys.energy(y.subarray(0, 6), y.subarray(6));
   const lambda = sys.scaleToEnergy(y, -1, out);
+  // Measured: 0, except the energy at a = 2, 4.4e-16. λ = U = 4.3 is held to 1e-15, about one unit
+  // in its last place (8.9e-16).
   close(sys.energy(out.subarray(0, 6), out.subarray(6)), -1, 1e-14, "energy −1");
   close(lambda, H / -1, 1e-14, "λ = H / E for the Newtonian force");
   // At rest, λ = U: the free-fall triangle scaled to E = −1.
@@ -180,7 +201,7 @@ test("scaleToEnergy: hits the target energy; brake states scale by U; solutions 
   // Strong force (a = 2): H scales by λ^−2.
   const strong = new NBodySystem({ masses: [1, 2, 3], exponent: 2 });
   strong.scaleToEnergy(y, -1, out);
-  close(strong.energy(out.subarray(0, 6), out.subarray(6)), -1, 1e-13, "energy −1, a = 2");
+  close(strong.energy(out.subarray(0, 6), out.subarray(6)), -1, 1e-14, "energy −1, a = 2");
   assert.throws(() => sys.scaleToEnergy(y, 1, out), RangeError, "a bound state cannot be scaled to positive energy");
 });
 
