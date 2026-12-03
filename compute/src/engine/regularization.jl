@@ -1,12 +1,14 @@
 # What the run loop asks of a regularization. A regularization decides which chart a state should be
-# integrated in, and provides each chart's equations and conversions. The plain chart (Cartesian state,
-# time as the independent variable) always exists; other charts carry their own clock in the state.
+# integrated in, and provides each chart's equations and conversions. The plain chart (the state of the
+# plain equations, time as the independent variable) always exists; other charts carry their own clock in
+# the state. Nothing here is particular to any system.
 #
 #   plain_chart(reg)                              the value that names the plain chart
-#   select(reg, y, current)                       the chart the Cartesian state y should be in
-#   chart_equations(reg, chart, y, t, masses)     -> (eq, w0): the chart's equations and starting state
+#   select(reg, y, current)                       the chart the plain-chart state y should be in
+#   chart_equations(reg, chart, y, t, plain)      -> (eq, w0): the chart's equations and starting state,
+#                                                 for the plain equations `plain` at the state y, time t
 # and of the equations `eq` of a chart (which are also its right-hand side, eq(dw, w)):
-#   cartesian!(y, eq, w)                          the Cartesian state of the chart state w, written into y
+#   cartesian!(y, eq, w)                          the plain-chart state of the chart state w, written into y
 #   clock(eq, w)                                  the time, as carried in w (with any derivative parts)
 #   clock_rate(eq, w)                             d(time)/d(independent variable) at w, a plain number
 #

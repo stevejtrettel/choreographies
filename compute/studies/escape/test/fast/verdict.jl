@@ -16,7 +16,7 @@ using ThreeBody, Escape
     @test record("verdict 1", "calm start: time of the call against the recorded 6.186", abs(r.t - 6.18602367037402), 1e-9)
     @test record("verdict 1", "calm start: largest stretch against the recorded 340.64 (relative)", abs(r.largest_stretch - 340.6428601325935) / 340.64, 1e-9)
     # the record is consistent with the rule and with the formulas
-    y = run_to(method, with(calm), M, r.t, tol).y
+    y = run_to(method, with(calm), PlainEquations(Float64.(M)), r.t, tol; regularization = SwitchingLeviCivita()).y
     p = escape_quantities(ThreeBody.value.(y), M, r.body)
     @test record("verdict 1", "the recorded Λ, ε, E* are those of the state at the call (relative)",
                  max(abs(p.Λ - r.Λ) / r.Λ, abs(p.ε - r.ε) / r.ε, abs(p.E_star - r.E_star) / abs(r.E_star)), 1e-6)

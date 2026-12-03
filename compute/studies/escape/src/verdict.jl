@@ -43,8 +43,10 @@ mutable struct Watcher{B,M,I}
     largest::Float64
     over::Bool
     itinerary::I                 # nothing, or the syzygies of the run (src/labels.jl)
+    closest::Float64             # the smallest distance between two bodies seen at the end of any step
 end
 function (w::Watcher)(t, y)
+    w.closest = min(w.closest, Float64(smallest_side(y)))
     for n in eachindex(w.values)
         w.values[n] = value(y[n])
     end
@@ -77,8 +79,8 @@ function decide(method, y0::Vector{NT}, masses::Tuple{Real,Real,Real}, tol::Floa
                 regularization = SwitchingLeviCivita(), maxsteps::Int = 5_000_000, label::Bool = false) where {NT}
     B = basetype(NT); carries = NT !== B && length(derivs(y0[1])) == 2
     itinerary = label ? Itinerary([value(x) for x in y0]) : nothing
-    w = Watcher(rule, masses, zeros(B, length(y0)), carries, 0, 0.0, false, itinerary)
-    r = run_to(method, y0, masses, rule.tmax, tol; regularization, observe = w, maxsteps)
+    w = Watcher(rule, masses, zeros(B, length(y0)), carries, 0, 0.0, false, itinerary, Inf)
+    r = run_to(method, y0, PlainEquations(B.(masses)), rule.tmax, tol; regularization, observe = w, maxsteps)
     outcome = r.status === :stopped ? (w.over ? :uncertain : :escaped) : r.status === :ok ? :undecided : :failed
 
     σ1 = NaN; σ2 = NaN; σside = NaN
@@ -96,7 +98,7 @@ function decide(method, y0::Vector{NT}, masses::Tuple{Real,Real,Real}, tol::Floa
         carries && (dE_star = (Float64(derivs(p.E_star)[1]), Float64(derivs(p.E_star)[2])))
     end
     (; outcome, body = outcome === :escaped ? w.body : 0, t = Float64(r.t), status = r.status, steps = r.steps, legs = r.legs,
-     chart_steps = r.chart_steps, closest = r.closest, stretch = σ1, stretch_small = σ2, sideways = σside,
+     chart_steps = r.chart_steps, closest = w.closest, stretch = σ1, stretch_small = σ2, sideways = σside,
      largest_stretch = carries ? w.largest : NaN, Λ, ε, E_star, dE_star, a_pair, e_pair,
      syzygies = label ? length(itinerary.middles) : -1,
      label = label ? label_text(pair_tokens(itinerary.middles), outcome === :escaped ? w.body : 0) : "")

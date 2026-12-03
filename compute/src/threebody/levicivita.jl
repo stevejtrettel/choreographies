@@ -16,7 +16,7 @@
 # The equations are regular at r = 0. They assume the centre of mass at rest at the origin.
 # The third mass may be zero; the masses of the pair may not.
 
-export LCPair, to_chart, from_chart, from_chart!, lc_rhs!, lc_monitor, select_chart, smallest_side, CARTESIAN, ChartEquations, SwitchingLeviCivita
+export LCPair, to_chart, from_chart, from_chart!, lc_rhs!, lc_monitor, select_chart, CARTESIAN, ChartEquations, SwitchingLeviCivita
 
 "The constants of one pair's chart: masses in the base type, the total energy in the number type."
 struct LCPair{B,NT}
@@ -121,12 +121,6 @@ function lc_monitor(w::Vector{NT}, c::LCPair) where {NT}
     2 * (w[3] * w[3] + w[4] * w[4]) - χ * r - c.Mp
 end
 
-"The smallest of the three distances between bodies in a Cartesian state (as a plain number)."
-function smallest_side(y::AbstractVector)
-    side(i, j) = (dx = value(y[2j-1]) - value(y[2i-1]); dy = value(y[2j]) - value(y[2i]); sqrt(dx * dx + dy * dy))
-    min(side(1, 2), side(1, 3), side(2, 3))
-end
-
 "The Cartesian chart, as a value of the chart selection."
 const CARTESIAN = (0, 0)
 
@@ -149,7 +143,8 @@ end
 
 """
 The regularization in use: the Levi-Civita chart of a close pair, entered when the pair's ρ falls below
-ρ_in and left when it rises above ρ_out (see `select_chart`).
+ρ_in and left when it rises above ρ_out (see `select_chart`). For the plain equations `PlainEquations`
+only; the states must have the centre of mass at rest at the origin (the chart equations assume it).
 """
 struct SwitchingLeviCivita
     ρ_in::Float64
@@ -158,7 +153,8 @@ end
 SwitchingLeviCivita() = SwitchingLeviCivita(0.1, 0.2)
 plain_chart(::SwitchingLeviCivita) = CARTESIAN
 select(r::SwitchingLeviCivita, y, current) = select_chart(y, current; ρ_in = r.ρ_in, ρ_out = r.ρ_out)
-function chart_equations(::SwitchingLeviCivita, chart::Tuple{Int,Int}, y, t, masses)
+function chart_equations(::SwitchingLeviCivita, chart::Tuple{Int,Int}, y, t, plain::PlainEquations)
+    masses = plain.m
     c = LCPair(chart, masses, energy(y, masses))
     ChartEquations(c), to_chart(y, t, c)
 end

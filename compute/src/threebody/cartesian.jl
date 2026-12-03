@@ -4,7 +4,7 @@
 #   dq_i/dt = q̇_i,     dq̇_i/dt = Σ_{j≠i} m_j (q_j − q_i) / r_ij³.
 # A mass may be zero (a test particle), which is how two-body motion is tested.
 
-export cartesian_rhs!, energy, force_function, PlainEquations
+export cartesian_rhs!, energy, force_function, smallest_side, PlainEquations
 
 "The right-hand side for masses m (a tuple of three numbers of the base type)."
 function cartesian_rhs!(dy::AbstractVector{NT}, y::AbstractVector{NT}, m) where {NT}
@@ -46,4 +46,10 @@ function force_function(y::AbstractVector{NT}, m) where {NT}
         U += (m[i] * m[j]) / sqrt(dx * dx + dy * dy)
     end
     U
+end
+
+"The smallest of the three distances between bodies in a Cartesian state (as a plain number)."
+function smallest_side(y::AbstractVector)
+    side(i, j) = (dx = value(y[2j-1]) - value(y[2i-1]); dy = value(y[2j]) - value(y[2i]); sqrt(dx * dx + dy * dy))
+    min(side(1, 2), side(1, 3), side(2, 3))
 end

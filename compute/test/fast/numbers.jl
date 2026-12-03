@@ -151,7 +151,7 @@ ulp(::Type{T}) where {T} = Float64(eps(T))
     # --- row 5: the source uses nothing that could change results between runs or hide a complex type ----
     @testset "source search" begin
         src = joinpath(@__DIR__, "..", "..", "src")
-        text = join(read(joinpath(src, f), String) for f in readdir(src) if endswith(f, ".jl"))
+        text = join(read(joinpath(d, f), String) for (d, _, fs) in walkdir(src) for f in fs if endswith(f, ".jl"))
         code = join(filter(l -> !startswith(strip(l), "#"), split(text, "\n")), "\n")
         for word in ("muladd", "@fastmath", "@simd", "Complex", "fma(")
             @test record("numbers 5", "source does not contain $word", !occursin(word, code))

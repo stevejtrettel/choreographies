@@ -2,7 +2,10 @@
 
 **Status: design, being carried out (refactor plan, step 3).** Done (2026-12-02): the package is
 `ThreeBody`, and the escape-map code is its own package `Escape` in `compute/studies/escape/` (step
-3.3, part 1); the home-rolled DOP853 is removed (part 2). Not yet done: everything else below that differs from the code. Once the open questions
+3.3, part 1); the home-rolled DOP853 is removed (part 2); the engine and the three-body model are in
+separate folders, and the run loop takes the equations and the regularization as arguments (part 3;
+one tie remains: `engine/integrators/taylor.jl` keeps its own copy of the equations until parts 4–5).
+Not yet done: everything else below that differs from the code. Once the open questions
 (§8) are answered, the settled parts become a decision record and this file becomes the library's
 README.
 
@@ -289,7 +292,10 @@ mathematics unchanged:
 ```
 compute/
   Project.toml          package ThreeBody (the library)
-  src/                  equations, charts, run loop, integrators, numbers
+  src/
+    engine/             knows no particular system: numbers, the regularization interface, the run
+                        loop, the fixed-time correction, derivatives, integrators/
+    threebody/          the model: the plain equations (cartesian.jl), Levi-Civita charts (levicivita.jl)
   test/                 fast/ (every change), slow/ (end of each step)
   studies/escape/       one use of the library (the first of many), depending on it by path
     Project.toml  src/  test/

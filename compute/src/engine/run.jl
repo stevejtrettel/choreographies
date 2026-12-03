@@ -1,8 +1,12 @@
 # The run loop: one start, from time 0 to a given time, through whatever charts the regularization asks for.
 # No integrator and no particular regularization in this file.
 #
+# The run loop knows no particular system. It is given the plain equations `plain` (an autonomous
+# right-hand side `plain(dy, y)`, in the plain chart, with time as the independent variable) and a
+# regularization (regularization.jl), which provides the other charts and their equations from `plain`.
+#
 # A method (an integrator) is anything for which these five functions are defined, where f!(dy, y) is an
-# autonomous right-hand side (a PlainEquations or a chart's equations, which a method may recognise and
+# autonomous right-hand side (the plain equations or a chart's equations, which a method may recognise and
 # replace by its own form of the same equations) and the independent variable of a leg starts at 0:
 #
 #   leg = open_leg(method, f!, y0, tol)     start integrating from y0
@@ -39,7 +43,6 @@ mutable struct RunState{NT,B}
     steps::Int
     legs::Int
     chart_steps::Int
-    closest::Float64
     previous::Vector{NT}      # the state one step back, in the current leg's variables
     scratch::Vector{NT}       # a Cartesian state, for the chart rule inside a chart
     values::Vector{B}         # work arrays for the fixed-time correction
@@ -47,21 +50,20 @@ mutable struct RunState{NT,B}
 end
 
 """
-Integrate the start y0 (centre of mass at rest at the origin) to the time `tend`.
-Returns (status, y, t, steps, legs, chart_steps, closest): `closest` is the smallest distance between two
-bodies seen at the end of any step; status is :ok, :stopped (by `observe`), :method_failed, :landing_failed
-or :too_many_steps;
-y is the Cartesian state at time t, with any derivative parts taken at fixed time.
+Integrate the start y0 of the plain equations `plain` to the time `tend`, through the charts the
+`regularization` asks for (`NoRegularization()` for none; a regularization may require more of y0, e.g.
+`SwitchingLeviCivita` a centre of mass at rest at the origin).
+Returns (status, y, t, steps, legs, chart_steps); status is :ok, :stopped (by `observe`), :method_failed,
+:landing_failed or :too_many_steps;
+y is the state in the plain chart at time t, with any derivative parts taken at fixed time.
 `fixed_time = false` leaves out the fixed-time correction of the derivative parts; it exists so that a
 test can show the correction matters.
 """
-function run_to(method, y0::Vector{NT}, masses::Tuple{Real,Real,Real}, tend::Real, tol::Float64;
-                regularization = SwitchingLeviCivita(), observe = nothing, fixed_time::Bool = true,
-                maxsteps::Int = 5_000_000) where {NT}
-    B = basetype(NT); m = B.(masses); tend = B(tend)
+function run_to(method, y0::Vector{NT}, plain, tend::Real, tol::Float64; regularization, observe = nothing,
+                fixed_time::Bool = true, maxsteps::Int = 5_000_000) where {NT}
+    B = basetype(NT); tend = B(tend)
     reg = regularization
-    st = RunState{NT,B}(copy(y0), zero(B), 0, 0, 0, Inf, copy(y0), copy(y0), zeros(B, length(y0)), zeros(B, length(y0)))
-    plain = PlainEquations(m)
+    st = RunState{NT,B}(copy(y0), zero(B), 0, 0, 0, copy(y0), copy(y0), zeros(B, length(y0)), zeros(B, length(y0)))
     chart = select(reg, st.y, plain_chart(reg))
     plain_leg = nothing; chart_leg = nothing
     while true
@@ -70,12 +72,12 @@ function run_to(method, y0::Vector{NT}, masses::Tuple{Real,Real,Real}, tend::Rea
             plain_leg = plain_leg === nothing ? open_leg(method, plain, st.y, tol) : reopen!(plain_leg, method, plain, st.y, tol)
             status, chart = plain_leg!(st, plain_leg, method, plain, reg, chart, tend, tol, maxsteps, observe)
         else
-            eq, w0 = chart_equations(reg, chart, st.y, st.t, masses)
+            eq, w0 = chart_equations(reg, chart, st.y, st.t, plain)
             chart_leg = chart_leg === nothing ? open_leg(method, eq, w0, tol) : reopen!(chart_leg, method, eq, w0, tol)
-            status, chart = chart_leg!(st, chart_leg, method, eq, w0, reg, chart, m, tend, tol, fixed_time, maxsteps, observe)
+            status, chart = chart_leg!(st, chart_leg, method, eq, w0, reg, chart, plain, tend, tol, fixed_time, maxsteps, observe)
         end
         status === :continue ||
-            return (; status, y = st.y, t = st.t, steps = st.steps, legs = st.legs, chart_steps = st.chart_steps, closest = st.closest)
+            return (; status, y = st.y, t = st.t, steps = st.steps, legs = st.legs, chart_steps = st.chart_steps)
     end
 end
 
@@ -92,7 +94,6 @@ function plain_leg!(st::RunState{NT,B}, leg, method, eq, reg, chart, tend::B, to
             return (:ok, chart)
         end
         cur = current(leg)
-        st.closest = min(st.closest, Float64(smallest_side(cur)))
         if observe !== nothing && observe(tnow, cur)
             copyto!(st.y, cur); st.t = tnow
             return (:stopped, chart)
@@ -111,7 +112,7 @@ function plain_leg!(st::RunState{NT,B}, leg, method, eq, reg, chart, tend::B, to
 end
 
 "One leg in a chart that carries its own clock. Returns (status, chart) as plain_leg! does."
-function chart_leg!(st::RunState{NT,B}, leg, method, eq, w0, reg, chart, m, tend::B, tol, fixed_time, maxsteps, observe::O) where {NT,B,O}
+function chart_leg!(st::RunState{NT,B}, leg, method, eq, w0, reg, chart, plain, tend::B, tol, fixed_time, maxsteps, observe::O) where {NT,B,O}
     resize!(st.previous, length(w0)); copyto!(st.previous, w0)
     τprev = zero(B)
     while true
@@ -123,15 +124,14 @@ function chart_leg!(st::RunState{NT,B}, leg, method, eq, w0, reg, chart, m, tend
             w = land_in_chart(method, eq, st.previous, τ - τprev, tnow, tend, tol)
             w === nothing && return (:landing_failed, chart)
             cartesian!(st.y, eq, w)
-            fixed_time && fix_time!(st.y, clock(eq, w), m, st.values, st.rate)
+            fixed_time && fix_time!(st.y, clock(eq, w), plain, st.values, st.rate)
             st.t = tend
             return (:ok, chart)
         end
         cartesian!(st.scratch, eq, cur)
-        st.closest = min(st.closest, Float64(smallest_side(st.scratch)))
         corrected = false
         if observe !== nothing
-            fixed_time && fix_time!(st.scratch, clock(eq, cur), m, st.values, st.rate)
+            fixed_time && fix_time!(st.scratch, clock(eq, cur), plain, st.values, st.rate)
             corrected = true
             if observe(tnow, st.scratch)
                 copyto!(st.y, st.scratch); st.t = tnow
@@ -140,7 +140,7 @@ function chart_leg!(st::RunState{NT,B}, leg, method, eq, w0, reg, chart, m, tend
         end
         next = select(reg, st.scratch, chart)
         if next != chart
-            fixed_time && !corrected && fix_time!(st.scratch, clock(eq, cur), m, st.values, st.rate)
+            fixed_time && !corrected && fix_time!(st.scratch, clock(eq, cur), plain, st.values, st.rate)
             copyto!(st.y, st.scratch); st.t = tnow
             return (:continue, next)
         end
