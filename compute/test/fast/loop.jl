@@ -1,5 +1,7 @@
 # A small check of the run loop with the main configuration (Vern9, double), against Kepler's equation.
 # The full set, for both integrators in both number types and with derivatives, is test/slow/run.jl.
+#
+# Bounds (measured 2026-12-03): about 10× the measured position error, as in test/slow/run.jl.
 
 using Test
 using ThreeBody
@@ -13,8 +15,9 @@ using ThreeBody
         q1, q2 = two_body_truth(a, e, 1, 1, big(pi), big(tend), 0)
         truth = (real(q1), imag(q1), real(q2), imag(q2))
         r = run_to(Vern9Method(), y0, PlainEquations(Float64.(two)), tend, tol; regularization = SwitchingLeviCivita())
+        bound = legs == 1 ? 1e-12 : 1e-11                          # measured 8.8e-14 inside, 6.9e-13 in and out
         @test record("loop 1", "Vern9 double: two bodies, $case: status ok and $legs leg(s)", r.status === :ok && r.legs == legs)
-        @test record("loop 1", "Vern9 double: two bodies, $case: position error", maximum(abs(big(r.y[k]) - truth[k]) for k in 1:4), 100 * tol)
+        @test record("loop 1", "Vern9 double: two bodies, $case: position error", maximum(abs(big(r.y[k]) - truth[k]) for k in 1:4), bound)
     end
 
     # watching a run: three bodies through chart changes (three_body_start in reference.jl)
