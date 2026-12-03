@@ -1,3 +1,8 @@
+// Tests for drawing samples spaced by distance (src/integrate/trace.ts).
+//
+// Bounds (measured 2026-12-02). Spacing: at most ds by construction. Sample error, at tolerance
+// 1e-10: about 10× the largest error measured. dtMax: rounding on times up to 10 (unit 1.8e-15).
+
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -31,7 +36,8 @@ test("samples are spaced by distance, including through pericentre (Kepler e = 0
     assert.ok(samples[k]!.t > samples[k - 1]!.t, "times increase");
     worst = Math.max(worst, gap(samples[k]!.y, samples[k - 1]!.y));
   }
-  assert.ok(worst <= 1.2 * ds, `largest gap ${worst} (ds = ${ds})`);
+  // Every piece is halved until it moves at most ds. Measured 0.9995 ds.
+  assert.ok(worst <= ds, `largest gap ${worst} (ds = ${ds})`);
 });
 
 test("samples are accurate and the steps are unchanged (bitwise)", () => {
@@ -42,7 +48,7 @@ test("samples are accurate and the steps are unchanged (bitwise)", () => {
     p.exact!(s.t, exact);
     for (let i = 0; i < 4; i++) worst = Math.max(worst, Math.abs(s.y[i]! - exact[i]!));
   }
-  assert.ok(worst < 1e-7, `worst sample error ${worst}`);
+  assert.ok(worst < 1e-7, `worst sample error ${worst}`); // measured 7.3e-9
   assert.equal(onSteps, stepper.stats.accepted, "onStep once per accepted step");
   const plain = new Dop853(p.system, { rtol: 1e-10, atol: 1e-10 });
   plain.reset(p.t0, p.y0);
@@ -57,6 +63,7 @@ test("dtMax bounds the time between samples when nothing moves", () => {
   const state = new TraceState(1), times: number[] = [0];
   state.begin(0, p.y0);
   assert.equal(traceTo(stepper, 10, state, (t) => times.push(t), { ds: 1, dtMax: 0.25, positions: 1 }), "ok");
-  for (let k = 1; k < times.length; k++) assert.ok(times[k]! - times[k - 1]! <= 0.25 + 1e-12, `gap ${times[k]! - times[k - 1]!}`);
+  // Measured: largest gap 0.2494.
+  for (let k = 1; k < times.length; k++) assert.ok(times[k]! - times[k - 1]! <= 0.25 + 1e-14, `gap ${times[k]! - times[k - 1]!}`);
   assert.equal(times[times.length - 1], 10);
 });
