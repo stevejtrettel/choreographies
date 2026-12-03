@@ -24,11 +24,18 @@ function image(x: number, y: number, perm: readonly number[], mirror: boolean): 
   return [X, mirror ? -Y : Y];
 }
 
+/** Deterministic pseudo-random numbers in [0, 1) (Park–Miller, as in model-nbody.test.ts; no Math.random in tests). */
+function uniform(seed: number): () => number {
+  let s = seed;
+  return () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+}
+
 test("folding lands in the census triangle, and is the identity there", () => {
-  // Measured: no folded point outside the triangle at all (20 runs of 2000); the identity is off by
-  // up to 5.6e-17.
+  // Measured: no folded point outside the triangle at all (these 2000 points, and 20 runs of 2000
+  // random ones); the identity is off by up to 5.6e-17.
+  const rand = uniform(20261203);
   for (let i = 0; i < 2000; i++) {
-    const x = 6 * Math.random() - 3, y = 6 * Math.random() - 3, f = foldFreeFall(x, y);
+    const x = 6 * rand() - 3, y = 6 * rand() - 3, f = foldFreeFall(x, y);
     assert.ok(inTriangle(f.x, f.y), `(${x}, ${y}) folds to (${f.x}, ${f.y})`);
   }
   for (const [x, y] of [[0.1, 0.2], [0.37, 0.21], [0.02, 0.8], [0.45, 0.3]] as const) {
