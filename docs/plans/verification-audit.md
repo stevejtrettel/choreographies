@@ -142,7 +142,16 @@ difference truth itself (6.7e-12, row 4's first line), so that bound is set by t
    rounding counts (16u), row 3's rates about 10× measured (256u); `loop` 1e-12 and 1e-11; `numbers`
    2e-13 and 2e-29. The table above records the state before.
 2. ~~`energy` and `force_function` have no independent check.~~ Filled 2026-12-03: `test/fast/cartesian.jl`.
-3. No run through an exact collision.
+3. ~~No run through an exact collision.~~ Filled 2026-12-03: `test/fast/collision.jl`, the straight fall
+   through a collision, landing at 13 times about it and after five collisions. It found a bug:
+   `land_in_chart` (plain Newton, 20 trials) failed or threw on 10 of 52 landings within 0.01 of the
+   collision, where the clock flattens to a triple root; it now keeps the root bracketed. The two truths
+   it needed, Kepler at e = 1 and the cycloid, had the same flaw (separations of 0.92 and 0.59 where the
+   truth is 2e-11 and 1e-5); they now bisect, checked in `test/fast/truths.jl`. The TypeScript stepper
+   was run on the same fall: every landing hits its clock to 5.6e-16 (its `sAtTime` was already
+   bracketed); no change.
 4. Momentum and angular momentum along a three-body run; invariances.
 5. Small: the statuses `:method_failed` and `:landing_failed` are never produced; the test truths are not
-   checked themselves, and three reference functions are unused.
+   checked themselves, and three reference functions are unused. (2026-12-03: Kepler's equation and the
+   cycloid are now checked, in `truths.jl`, and `radial_fall` and `radial_fall_time` are used; `bnd` is
+   still unused. `:landing_failed` was produced before the landing fix, and no test produces it now.)
