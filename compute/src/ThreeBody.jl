@@ -2,8 +2,6 @@
 # switching Levi-Civita regularization. See compute/README.md.
 module ThreeBody
 include("numbers.jl")
-include("tableau.jl")
-include("dop853.jl")
 include("cartesian.jl")
 include("regularization.jl")
 include("levicivita.jl")

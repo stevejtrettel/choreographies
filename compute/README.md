@@ -2,7 +2,7 @@
 
 **Status: design, being carried out (refactor plan, step 3).** Done (2026-12-02): the package is
 `ThreeBody`, and the escape-map code is its own package `Escape` in `compute/studies/escape/` (step
-3.3, part 1). Not yet done: everything else below that differs from the code. Once the open questions
+3.3, part 1); the home-rolled DOP853 is removed (part 2). Not yet done: everything else below that differs from the code. Once the open questions
 (§8) are answered, the settled parts become a decision record and this file becomes the library's
 README.
 
@@ -46,7 +46,7 @@ The escape-map code is the first, and only that: one early use.
 | `integrators/common.jl`, `integrators/vern9.jl` | core | library integrators behind the method interface |
 | `integrators/taylor.jl` | core, rewritten | the library Taylor with three documented changes, T1–T3 (§4) |
 | `numbers.jl`, `forwarddiff.jl` | core, merged | derivative-carrying numbers (§5) |
-| `tableau.jl`, `dop853.jl`, `data/dop853.txt` | **removed** | home-rolled DOP853; no run path uses it (§4) |
+| `tableau.jl`, `dop853.jl`, `data/dop853.txt` | **removed** (2026-12-02) | home-rolled DOP853; no run path used it (§4) |
 | `startmap.jl` | `studies/escape/` for now | shape disk → triangle at rest; may become core initial conditions (§8) |
 | `names.jl`, `escape.jl` (now `escape_quantities.jl`), `stretch.jl`, `labels.jl`, `verdict.jl`, `runner.jl`, `refine.jl` | `studies/escape/` | lattice names, escape detection, verdicts, the runner, subdivision |
 
@@ -103,9 +103,10 @@ The methods:
 | double-double and above | **Taylor** (TaylorIntegration's `TaylorMethod`, with changes T1–T3) | the main method at high precision (R2, R3): its order grows with the digits, ~30 at 1e-28 and ~70 at 1e-60, where a fixed-order method's step count blows up |
 | double-double | **Feagin12** (OrdinaryDiffEq, same adapter) | independent cross-check of Taylor; within ~1.5× of it in the 2026-11-23 pilot |
 
-**Removed:** the home-rolled DOP853 (`dop853.jl`, `tableau.jl`, `data/dop853.txt`, its coefficient
-test). It ties the library's in double, is ~5× slower than Taylor in double-double, and no run path
-uses it. It stays in history.
+**Removed (2026-12-02):** the home-rolled DOP853 (`dop853.jl`, `tableau.jl`, `data/dop853.txt`, its
+coefficient test, and `cartesian_system`, the right-hand side in the form its stepper took). It tied the
+library's in double, was ~5× slower than Taylor in double-double, and no run path used it. It stays in
+history: the last commit with it is `bc3f91e`.
 
 ### Taylor: the library, with three documented changes
 

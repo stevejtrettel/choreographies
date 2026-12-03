@@ -4,7 +4,7 @@
 #   dq_i/dt = q̇_i,     dq̇_i/dt = Σ_{j≠i} m_j (q_j − q_i) / r_ij³.
 # A mass may be zero (a test particle), which is how two-body motion is tested.
 
-export cartesian_rhs!, cartesian_system, energy, force_function, PlainEquations
+export cartesian_rhs!, energy, force_function, PlainEquations
 
 "The right-hand side for masses m (a tuple of three numbers of the base type)."
 function cartesian_rhs!(dy::AbstractVector{NT}, y::AbstractVector{NT}, m) where {NT}
@@ -27,12 +27,6 @@ struct PlainEquations{M}
     m::M
 end
 (eq::PlainEquations)(dy, y) = cartesian_rhs!(dy, y, eq.m)
-
-"A right-hand side `f!(dy, t, y)` for the stepper, with the masses converted to the base type T."
-function cartesian_system(masses::Tuple{Real,Real,Real}, ::Type{T}) where {T}
-    m = T.(masses)
-    (dy, t, y) -> cartesian_rhs!(dy, y, m)
-end
 
 "The total energy H = K − U of a state."
 function energy(y::Vector{NT}, masses::Tuple{Real,Real,Real}) where {NT}

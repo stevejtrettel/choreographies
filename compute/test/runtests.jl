@@ -20,7 +20,6 @@ try
         @testset "fast" begin
             include("fast/numbers.jl")
             include("fast/reference.jl")
-            include("fast/tableau.jl")
             include("fast/levicivita.jl")
             include("fast/loop.jl")
         end
