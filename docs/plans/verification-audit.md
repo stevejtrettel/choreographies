@@ -72,10 +72,21 @@ the test applies (and passes).
 
 1. ~~`sections/` has no tests (both files).~~ Filled 2026-12-02: `test/sections.test.ts`, six tests; each
    was shown to fail when the code it checks is broken (one changed line each).
-2. **Rule 2: 177 of 222 bounds have no stated reason.** 55 of them are rounding-size and could be
-   covered by one written convention per file; the other 122 need a measurement written next to them.
-   The measurements are written as comments next to the bounds (the standard's question 1, settled
-   2026-12-02).
+2. ~~**Rule 2: 177 of 222 bounds have no stated reason.**~~ Filled 2026-12-02/03: every bound in the 17
+   files now has its reason (rounding, theory, source precision, or its measurement beside it), one
+   commit per file. Bounds far from about 10× their measurement were moved to it; most were looser
+   (up to 13000×), a few tighter (Alex's orbit closing at 1.6×, RK4's backward retrace at 2.3×). Found
+   on the way, not yet acted on:
+   - **A bug in `integrate/trace.ts`:** `traceTo` can leave more than `dtMax` between samples. After a
+     step shorter than `dtMax` emits nothing, the next step's pieces are counted from the last sample
+     but placed from the step's start. Measured: gap 0.30 with `dtMax` 0.25 (exponential decay,
+     DOP853 with `hmax` 0.2). The test misses it because DOP853's steps there are longer than `dtMax`.
+   - `free-fall-symmetry` draws its points with `Math.random`, so it is not reproducible (the other
+     tests use a fixed generator, as `model-nbody` says they should). 150 runs all passed.
+   - Two test names state a measured value that is out of date: Simó's closing "≤ 5e-7" (measured
+     5.2e-7), and Hristov 2022's "≤ 9e-8" (the whole set; the subset tested measures 7.4e-9).
+   - Bounds within about 1 unit in the last place: "λ = U at rest" (`model-nbody`) and "exact
+     solutions start at y0" (`ode-problems`, measured exactly 1 ulp). They pass, with no room.
 3. `RegularizedStepper` is never run with a moving centre of mass.
 4. Small: momentum along a run and translation invariance in `model-nbody`; `physical-time` has no
    test file of its own (covered through Lemaître and switching).
