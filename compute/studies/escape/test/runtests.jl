@@ -9,7 +9,7 @@ using Test
 const LIBRARY_TEST = joinpath(@__DIR__, "..", "..", "..", "test")
 include(joinpath(LIBRARY_TEST, "results.jl"))
 
-open_results("escape-fast")
+open_results("fast"; folder = joinpath("escape", "tests"))
 try
     @testset "escape (fast)" begin
         include(joinpath(LIBRARY_TEST, "fast", "reference.jl"))

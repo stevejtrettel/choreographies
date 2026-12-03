@@ -6,7 +6,8 @@
 separate folders, and the run loop takes the equations and the regularization as arguments (part 3);
 the equations are written once, in the restricted form, and Taylor's copies are deleted (part 4, §4
 "One set of equations"); Taylor carries the changes T1–T3, each with a test that fails without it
-(part 5, §4 "Done (part 5)"); one derivative type, ForwardDiff (step 3.4, §5). Not yet done: everything else below that differs from the code. Once the open questions
+(part 5, §4 "Done (part 5)"); one derivative type, ForwardDiff (step 3.4, §5); output under
+`output/compute/` (step 3.5, §7). Not yet done: everything else below that differs from the code. Once the open questions
 (§8) are answered, the settled parts become a decision record and this file becomes the library's
 README.
 
@@ -387,6 +388,21 @@ npm run test:julia                                         # fast tests (part of
 julia --project=compute compute/test/runtests.jl slow    # slow tests: the full integrator matrix
 julia --project=compute/studies/escape -e 'using Pkg; Pkg.instantiate()'   # once, for the escape study
 ```
+
+**Where results go (step 3.5, 2026-12-02).** Everything the Julia side writes goes under `output/compute/`
+(git ignores `output/`):
+
+- `output/compute/tests/`: the library's test logs (`fast.txt`, `slow.txt`), one line per case with
+  the measured value and its bound;
+- `output/compute/<study>/`: a study's results; its test logs in `output/compute/<study>/tests/`
+  (the escape study: `output/compute/escape/tests/fast.txt`).
+
+The library itself writes nothing, and the escape runner writes where its caller says. A study's driver
+scripts write under their study's folder; a helper that gives that path is added with the first driver
+promoted out of `slop/` (none yet). Not changed: the scripts in `slop/escape-engine-experiments/`, which
+write to `output/escape-engine/` and `output/escape-maps/` (pinned to commit `d91c8a7`), and the first
+line of the escape runner's result files (`# escape-engine run: …`), which the runner compares exactly
+when it resumes a file, so renaming it would stop existing files from resuming.
 
 **Cross-language tests.** TypeScript (`src/`, DOP853) integrates a few initial conditions and saves the
 states as a fixture; the Julia core reproduces them to a stated tolerance. They compare *solutions*, so

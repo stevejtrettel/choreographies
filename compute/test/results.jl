@@ -1,12 +1,14 @@
 # Every test row writes what it measured and the bound it was held to, one line per case, to
-# output/escape-engine/tests/<file>.txt, so results can be read later without rerunning.
+# output/compute/<folder>/<name>.txt, so results can be read later without rerunning: the library's tests
+# to output/compute/tests/, a study's to output/compute/<study>/tests/ (compute/README.md §7).
 
-const RESULTS_DIR = normpath(joinpath(@__DIR__, "..", "..", "output", "escape-engine", "tests"))
+const OUTPUT_COMPUTE = normpath(joinpath(@__DIR__, "..", "..", "output", "compute"))
 const RESULTS = Ref{IO}(devnull)
 
-function open_results(name::AbstractString)
-    mkpath(RESULTS_DIR)
-    RESULTS[] = open(joinpath(RESULTS_DIR, name * ".txt"), "w")
+function open_results(name::AbstractString; folder::AbstractString = "tests")
+    dir = joinpath(OUTPUT_COMPUTE, folder)
+    mkpath(dir)
+    RESULTS[] = open(joinpath(dir, name * ".txt"), "w")
 end
 close_results() = (close(RESULTS[]); RESULTS[] = devnull)
 

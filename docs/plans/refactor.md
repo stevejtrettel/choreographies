@@ -97,7 +97,8 @@ scope, interfaces, integrators, numbers, conventions, layout, open questions.
 4. (✅ 2026-12-02) One derivative type (ForwardDiff), after checking whether anything depends on the home-made
    `Dual`'s bit-identical values. (Nothing did; the escape tests that pinned one run's bits now test what
    is reproducible: compute/README.md §5.)
-5. Results written by drivers go to `output/compute/`, not `../../output` relative paths.
+5. (✅ 2026-12-02) Results written by drivers go to `output/compute/`, not `../../output` relative paths.
+   (Only the test logs wrote to a fixed place; they moved. The rule is in compute/README.md §7.)
 6. **Cross-language tests:** TS integrates a few initial conditions and saves the states as a
    fixture; Julia reproduces them to a stated tolerance. They compare solutions, not algorithms.
 
