@@ -15,7 +15,7 @@ time, in the order Steve chooses; each row is updated when its gap is filled.
 | `integrate/rk4.ts` | integrator we implement | the same | `rk4`: order 4; stage times; landing; dense output order; rewind; overflow; forward then backward; figure-eight closes with error ∝ h⁴ | — |
 | `integrate/events.ts` | events | located times against a closed form | `events`: zeros of cos t to dense-output accuracy; zero at a step end; double crossing with the slope | — |
 | `integrate/sample.ts`, `trace.ts` | drivers | interface contract | `sample`, `trace`: against exact solutions; never change the steps (bitwise); failure status | — |
-| `model/nbody.ts` | equations of motion | rhs against an independent form; E, P, J conserved; invariances | `model-nbody`: forces = gradient of U by differences (a = 1, 2, unequal masses); rhs = a separate hand-written figure-eight rhs; third law; central configurations against known constants; invariance under rotation; E and J conserved along the figure-eight; frame changes and `scaleToEnergy` | Momentum is not checked along a run (the third-law test shows why it is conserved; the figure-eight's is zero). Translation invariance is not tested. |
+| `model/nbody.ts` | equations of motion | rhs against an independent form; E, P, J conserved; invariances | `model-nbody`: forces = gradient of U by differences (a = 1, 2, unequal masses); rhs = a separate hand-written figure-eight rhs; third law; central configurations against known constants; invariance under rotation; E and J conserved along the figure-eight; frame changes and `scaleToEnergy` | — (momentum along a run and translation invariance added 2026-12-03) |
 | `coords/shape.ts` | change of coordinates | round trip; invariances | `shape`: Hopf map identities; invariance under translation, rotation, scaling, reflection; `configuration(s, I)` back to s; special points and Û against the literature | — |
 | `coords/syzygy.ts` | events | located times; counts on a known orbit | `syzygy`: area rate against a difference; line angle; figure-eight: 6 syzygies per period, T/6 apart, word (abc)(abc); Šuvakov words repeat | — |
 | `ics/initial-conditions.ts` | known orbits and data | what each source states | `initial-conditions`: every file parses, sources and links; orbit types; each entry kind; E, J, momentum per paper; listed orbits close after one period, each with a stated bound | — |
@@ -82,18 +82,19 @@ the test applies (and passes).
      step shorter than `dtMax` emits nothing, the next step's pieces are counted from the last sample
      but placed from the step's start. Measured: gap 0.30 with `dtMax` 0.25 (exponential decay,
      DOP853 with `hmax` 0.2). The test misses it because DOP853's steps there are longer than `dtMax`.
-   - `free-fall-symmetry` draws its points with `Math.random`, so it is not reproducible (the other
-     tests use a fixed generator, as `model-nbody` says they should). 150 runs all passed.
-   - Two test names state a measured value that is out of date: Simó's closing "≤ 5e-7" (measured
-     5.2e-7), and Hristov 2022's "≤ 9e-8" (the whole set; the subset tested measures 7.4e-9).
-   - Bounds within about 1 unit in the last place: "λ = U at rest" (`model-nbody`) and "exact
-     solutions start at y0" (`ode-problems`, measured exactly 1 ulp). They pass, with no room.
+   - ~~`free-fall-symmetry` draws its points with `Math.random`~~ Fixed 2026-12-03: a fixed generator.
+   - ~~Simó's closing test name "≤ 5e-7"~~ Fixed 2026-12-03: 5.2e-7. (Hristov 2022's "≤ 9e-8" was right:
+     those values are over the whole set, as the table's comment says.)
+   - ~~Two bounds at about 1 unit in the last place~~ Fixed 2026-12-03: both now 4ε relative.
 3. ~~`RegularizedStepper` is never run with a moving centre of mass.~~ Filled 2026-12-03: the Pythagorean
    start moving and started at t0 = 3, against plain DOP853 and against the start at rest carried along.
    Three one-line breaks of the centre-of-mass handling (in `switching.ts` and `physical-time.ts`) are
    each caught by it and by no other test.
-4. Small: momentum along a run and translation invariance in `model-nbody`; `physical-time` has no
-   test file of its own (covered through Lemaître and switching).
+4. ~~Small: momentum along a run and translation invariance in `model-nbody`~~ Filled 2026-12-03.
+   Left as it is: `physical-time` has no test file of its own; it is covered through the Lemaître and
+   switching tests, including the moving centre of mass from a start time other than 0.
+
+**Step 4.2 is complete (2026-12-03).**
 
 ## Julia (`compute/src/`), step 4.3
 
