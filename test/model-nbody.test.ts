@@ -113,6 +113,32 @@ test("U, H, J, I are unchanged by rotating the configuration", () => {
   close(sys.momentOfInertia(qr), sys.momentOfInertia(q), 1e-13, "I");
 });
 
+test("U, forces and H are unchanged by translating the configuration", () => {
+  const sys = new NBodySystem({ masses: [1, 2, 3] }), q = config(3, 5), v = config(3, 9);
+  const qt = q.map((x, k) => x + (k % 2 === 0 ? 3.7 : -1.9)), F = new Float64Array(6), Ft = new Float64Array(6);
+  sys.forces(q, F);
+  sys.forces(qt, Ft);
+  // U = 8.0, forces up to 6.4, H = 5.9. Measured: U 3.6e-15, forces 6.2e-15, H 3.6e-15 (rounding of
+  // the shifted positions, a few units in the last place).
+  close(sys.forceFunction(qt), sys.forceFunction(q), 1e-13, "U");
+  for (let k = 0; k < 6; k++) close(Ft[k]!, F[k]!, 1e-13, `force ${k}`);
+  close(sys.energy(qt, v), sys.energy(q, v), 1e-13, "H");
+});
+
+test("momentum is conserved along a run (unequal masses, momentum not zero)", () => {
+  // A Runge–Kutta method keeps linear invariants exactly, so only rounding moves P: measured 9.0e-15
+  // over 886 steps to t = 10 (|P| = 2.1). The energy, which DOP853 does not keep, moves by 1.1e-10.
+  const sys = new NBodySystem({ masses: [1, 2, 3] }), y0 = new Float64Array(12);
+  y0.set(config(3, 5));
+  y0.set(config(3, 9).map((x) => x / 2), 6);
+  const P0 = new Float64Array(2), P = new Float64Array(2), stepper = new Dop853(sys, { rtol: 1e-12, atol: 1e-12 });
+  sys.linearMomentum(y0.subarray(6), P0);
+  stepper.reset(0, y0);
+  while (stepper.t !== 10) assert.equal(stepper.step(10), "ok");
+  sys.linearMomentum(stepper.y.subarray(6), P);
+  for (let k = 0; k < 2; k++) close(P[k]!, P0[k]!, 1e-13, `momentum ${k}`);
+});
+
 test("rhs matches the test-only figure-eight right-hand side exactly", () => {
   const sys = new NBodySystem({ masses: [1, 1, 1] }), ref = figureEight();
   const a = new Float64Array(12), b = new Float64Array(12);
