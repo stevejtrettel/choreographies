@@ -39,7 +39,7 @@ No finding below changes a published or plotted result. The problems are of thre
 | # | Finding | Where | How known | Used today? |
 |---|---|---|---|---|
 | 1 | `configuration(s, I)` returns the wrong I near the 1–2 collision: I − 1 = 1.1e-4 at 1+s1 = 1e-12, 2.3e-2 at 5e-15. So `brakeState`'s I is wrong there; its energy is right. | src/coords/shape.ts:76–96 | [rerun] | yes, via `brakeState` in slop/escape-* |
-| 2 | `landAtTime` can return "ok" with t past tLimit. Its 4 Newton corrections are not enough when Lemaître's step in s is long. The miss of 1.4e-11 exceeds `landedAt`'s 1e-12, so the step counts as short, and its t is after tLimit. | src/regularize/physical-time.ts:65–82 | [rerun] at tol 1e-4; [ran] 0 of about 54 000 landings at tol 1e-12, 1e-13 | latent at the project's tolerances |
+| 2 | `landAtTime` can return "ok" with t past tLimit. Its 4 Newton corrections are not enough when Lemaître's step in s is long. The miss of 1.4e-11 exceeds `landedAt`'s 1e-12, so the step counts as short, and its t is after tLimit. | src/regularize/physical-time.ts:65–82 | [rerun] at tol 1e-4; [ran] 0 of about 54 000 landings at tol 1e-12, 1e-13 | latent at the project's tolerances. **Fixed 2026-12-03, and found to be worse than this: see decision 2.** |
 | 3 | `EventLocator` misses double crossings when integrating backward: the golden-section loop assumes a < b. | src/integrate/events.ts:131 | [rerun] | latent: every user integrates forward |
 | 4 | The DOP853 step-size controller is barely tested. 9 of 12 one-line mutations to it pass all 156 tests; the other 3 are caught only by measured closing bounds downstream. Those bounds detect change, not error. | src/integrate/dop853.ts | [ran] | — |
 | 5 | After `step(tLimit)` with tLimit close ahead, DOP853's next h is at most 6× the clipped step. One ulp ahead, the next step returns `stepTooSmall`. | src/integrate/dop853.ts:240–245 | [rerun] | affects every exact landing, mildly (extra steps) |
@@ -55,9 +55,24 @@ numbered 9–11 there.
 
 1. **Finding 1:** fix `configuration` near B12 now, with a test near the collision? The fix is to compute
    |Z2| = √(½ I (1 − s1)) directly, not as |w| s2 / Z1. [read]
-2. **Finding 2:** make `landAtTime` keep the bracket from `sAtTime` and iterate until it converges, with
+2. ~~**Finding 2:** make `landAtTime` keep the bracket from `sAtTime` and iterate until it converges, with
    one landing threshold instead of two (4ε and 1e-12)? Otherwise, if it cannot land, report a genuine
-   short step before tLimit.
+   short step before tLimit.~~ Done 2026-12-03.
+   - The finding was not latent. A later check landed at limits around an exact collision (where the
+     rate t′ is 0): at tolerances 1e-12 and 1e-13 the switching stepper returned "reachedLimit" about
+     1e-4 short of the limit, on every later call too (a Newton correction went to before the start of
+     the step), and Lemaître at 1e-12 ended steps past the limit by up to 7e-8. In all, 394 of 2900
+     landings failed. The 54 000 landings above had none this close to a collision.
+   - `landAtTime` now keeps the root bracketed and bisects when Newton leaves the bracket or stalls,
+     as `land_in_chart` does in Julia. It returns whether it landed, so there is one landing test (4ε,
+     or the bracket at rounding); `landedAt` is removed.
+   - `test/physical-time.test.ts`: the 2900 landings (both steppers, forward and backward, five
+     tolerances), and the landed state against plain DOP853 and between the two regularizations. Its
+     first two tests fail on the old code. The cross-language fixture is unchanged, bit for bit.
+   - Cost: away from a collision, 2 retaken steps per landing at tolerances 1e-12 and 1e-13, as before;
+     within 5e-14 of a collision time, up to 23.
+   - The two users in `slop/` (`langbench/exact/switching.ts`, `prototypes/floquet/variational.ts`) were
+     changed only to read the new result.
 3. **Finding 3:** fix the direction in `extremum`, and add the backward test and a narrow double crossing
    (the present test passes with 0 search iterations)?
 4. **Finding 4:** write the independent truth that docs/plans/dop853.md §7 proposed: with compensation off,
@@ -202,7 +217,8 @@ central differences of K, and the motion against plain DOP853.
 
 ### physical-time.ts
 - `sAtTime`: a bracketed, safeguarded Newton on the dense output. [read]
-- `landAtTime`: finding 2. [rerun]
+- `landAtTime`: finding 2. [rerun] (Rewritten 2026-12-03, see decision 2; the next two points describe
+  the code before that.)
   - The rerun trace: misses of 6.8e-5, −5.5e-6, −2.5e-8, then 1.4e-11 at the cap.
   - A 5th and 6th correction reach −8e-15 and 0: it converges quadratically, it is just cut off.
 - **Two landing thresholds:** `landAtTime` stops at 4ε; `landedAt` accepts 1e-12. A landing between the

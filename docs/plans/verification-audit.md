@@ -25,7 +25,7 @@ time, in the order Steve chooses; each row is updated when its gap is filled.
 | `regularize/levi-civita.ts` | regularization | round trip; known solutions | `levi-civita`: round trip in every quadrant; an eccentric ellipse closes after one period; head-on collision through q = 0 on schedule | — |
 | `regularize/levi-civita-pair.ts` | regularization | round trip; agrees with plain; through collisions | `levi-civita-pair`: round trip, pair energy, constraint; every pair matches plain DOP853 on the figure-eight; isosceles head-on collisions go through; tidal ratio | — |
 | `regularize/lemaitre.ts` | regularization | the same; rhs against an independent form | `lemaitre`: round trip; K = τ(H − h); rhs = Hamilton's equations by differences of K; figure-eight against plain; head-on collisions; against switching Levi-Civita | — |
-| `regularize/physical-time.ts` | driver | interface contract | `lemaitre` (as a Stepper: landing, interpolation, rewind, moving centre of mass); its functions are also used inside `RegularizedStepper` and so run in `switching` | No test of its own. `CenterOfMassMotion` is checked with Lemaître only. |
+| `regularize/physical-time.ts` | driver | interface contract | `physical-time` (added 2026-12-03): landing at limits at and around a collision, forward and backward, both steppers; the landed state against plain DOP853 and between the two regularizations. `lemaitre` (as a Stepper: landing, interpolation, rewind, moving centre of mass); its functions are also used inside `RegularizedStepper` and so run in `switching` | — |
 | `regularize/switching.ts` | regularization | agrees with plain; through collisions; interface | `switching`: ρ and chart choice with hysteresis; Pythagorean problem against plain DOP853; head-on collisions; forward through a collision and back; interpolation and rewind | — (moving centre of mass added 2026-12-03) |
 | `refine/brake-orbit.ts` | Newton | converges; finds known orbits | `brake-orbit`: least squares; Li–Liao orbits move only by their printed rounding; converges from 0.002 off to the same orbit; residual same with and without charts; rest returns | — |
 | `sections/figure-eight.ts` | section | events; counts and fixed points on a known orbit | `sections` (added 2026-12-02): the start has energy h and J = 0; Simó's E and H3 are fixed points of the map (6 passages) over 10 iterates | — |
@@ -91,8 +91,9 @@ the test applies (and passes).
    Three one-line breaks of the centre-of-mass handling (in `switching.ts` and `physical-time.ts`) are
    each caught by it and by no other test.
 4. ~~Small: momentum along a run and translation invariance in `model-nbody`~~ Filled 2026-12-03.
-   Left as it is: `physical-time` has no test file of its own; it is covered through the Lemaître and
-   switching tests, including the moving centre of mass from a start time other than 0.
+   Left as it was: `physical-time` had no test file of its own; it was covered through the Lemaître and
+   switching tests, including the moving centre of mass from a start time other than 0. (It has one
+   since 2026-12-03, for the landing: see the end of this file.)
 
 **Step 4.2 is complete (2026-12-03).**
 
@@ -149,7 +150,8 @@ difference truth itself (6.7e-12, row 4's first line), so that bound is set by t
    it needed, Kepler at e = 1 and the cycloid, had the same flaw (separations of 0.92 and 0.59 where the
    truth is 2e-11 and 1e-5); they now bisect, checked in `test/fast/truths.jl`. The TypeScript stepper
    was run on the same fall: every landing hits its clock to 5.6e-16 (its `sAtTime` was already
-   bracketed); no change.
+   bracketed); no change. (Not so at limits within 3e-13 of a collision time, which that run did not
+   try: see the end of this file.)
 4. ~~Momentum and angular momentum along a three-body run; invariances.~~ Filled 2026-12-03:
    `test/fast/invariance.jl`, a three-body run with unequal masses and angular momentum through 5 legs,
    four configurations: momentum and centre of mass at rounding, J and H drift about tol, rotation,
@@ -184,3 +186,10 @@ each fixed with a test that failed before the fix (2026-12-03):
   :method_failed. `failures.jl` rows 5 and 6, `levicivita.jl` row 6.
 - J4: a negative end time was run, and with charts ended ok and wrong (0.57 at t = −3); it is now refused.
   `failures.jl` row 7.
+
+Later still (2026-12-03), the same flaw as step 4.3's gap 3, in TypeScript:
+- `landAtTime` (`src/regularize/physical-time.ts`) corrected a landing by plain Newton, 4 times. At
+  limits around an exact collision, 394 of 2900 landings failed: the switching stepper returned
+  "reachedLimit" short of the limit (tolerances 1e-12, 1e-13), or a step ended past the limit (Lemaître
+  at 1e-12 by up to 7e-8; both steppers at looser tolerances). It now keeps the root bracketed, and
+  itself says whether it landed. `test/physical-time.test.ts`; details in reading-pass.md, decision 2.

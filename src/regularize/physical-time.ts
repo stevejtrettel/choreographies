@@ -56,29 +56,49 @@ export function sAtTime(stepper: Stepper, system: RegularizedSystem, t: number, 
 }
 
 /**
- * The step just taken by `stepper` went past physical time tLimit: retake it
- * to end at the s with t(s) = tLimit, correcting s by Newton's method on the
- * retaken endpoint (which differs from the dense output by about the
- * tolerance). Returns the status of the retaken step; on "ok" the step ends at
- * tLimit to rounding, unless the stepper took a shorter step (short of tLimit).
+ * How a landing ended: "landed", the step now ends at tLimit; "short", the stepper took a shorter step,
+ * which ends before tLimit; or the status of a failed step (the stepper is then back at the step's start).
  */
-export function landAtTime(stepper: Stepper, system: RegularizedSystem, tLimit: number, scratch: Float64Array): StepStatus {
-  const ti = system.timeIndex;
+export type Landing = "landed" | "short" | Exclude<StepStatus, "ok" | "reachedLimit">;
+
+/**
+ * The step just taken by `stepper` went past physical time tLimit: retake it to end at the s with
+ * t(s) = tLimit.
+ *
+ * The dense output gives a first s (sAtTime), good to about the tolerance. Each retaken step's end is
+ * then corrected by Newton's method on its own clock, kept inside a bracket: t increases with s, so
+ * the s sought lies between the step's start and its old end, and each retake narrows that. A
+ * correction that would leave the bracket, or that follows one which did not halve the miss, bisects
+ * the bracket instead. Plain Newton is not enough: at a collision the rate t′ is 0 and t(s) flattens
+ * to a triple root, where a correction can land before the start of the step
+ * (test/physical-time.test.ts).
+ *
+ * Landed means the clock is within 4 ε of tLimit, or the bracket has shrunk to rounding in s (the
+ * clock cannot be brought closer). This is the only test of having landed: the caller then takes the
+ * time to be tLimit exactly.
+ */
+export function landAtTime(stepper: Stepper, system: RegularizedSystem, tLimit: number, scratch: Float64Array): Landing {
+  const ti = system.timeIndex, sStart = stepper.tPrev, forward = stepper.t > sStart;
+  // t(lo) < tLimit < t(hi): the step's two ends, in increasing s.
+  let lo = Math.min(sStart, stepper.t), hi = Math.max(sStart, stepper.t);
   let s = sAtTime(stepper, system, tLimit, scratch);
-  for (let it = 0; it < 4; it++) {
+  if (!(s > lo && s < hi)) s = 0.5 * (lo + hi);
+  let missBefore = Infinity; // |miss| of the retake before, if a Newton correction followed it
+  for (;;) {
     stepper.rewind();
     const status = stepper.step(s);
-    if (status !== "ok" || stepper.t !== s) return status;
-    const miss = stepper.y[ti]! - tLimit, rate = system.timeRate(stepper.y);
-    if (Math.abs(miss) <= 4 * EPS * Math.max(1, Math.abs(tLimit)) || !(rate > 0)) break;
-    s -= miss / rate;
+    if (status === "reachedLimit") throw new Error("landAtTime: a trial at the start of the step");
+    if (status !== "ok") return status;
+    const sEnd = stepper.t, miss = stepper.y[ti]! - tLimit;
+    if (Math.abs(miss) <= 4 * EPS * Math.max(1, Math.abs(tLimit))) return "landed";
+    // A shorter step than asked for, ending before the limit, is an ordinary step.
+    if (sEnd !== s && (miss < 0) === forward) return "short";
+    if (miss < 0) lo = sEnd; else hi = sEnd;
+    if (hi - lo <= 4 * EPS * Math.max(Math.abs(lo), Math.abs(hi))) return "landed";
+    s = sEnd - miss / system.timeRate(stepper.y);
+    if (s > lo && s < hi && Math.abs(miss) <= 0.5 * missBefore) missBefore = Math.abs(miss);
+    else { s = 0.5 * (lo + hi); missBefore = Infinity; }
   }
-  return "ok";
-}
-
-/** Whether a landed step really ends at tLimit (to rounding, as landAtTime promises). */
-export function landedAt(t: number, tLimit: number): boolean {
-  return Math.abs(t - tLimit) <= 1e-12 * Math.max(1, Math.abs(tLimit));
 }
 
 /**
@@ -190,8 +210,9 @@ export class PhysicalTimeStepper<S extends RegularizedSystem = RegularizedSystem
     if (tLimit !== undefined && (tLimit - this.tCur) * dir <= 0) return "reachedLimit";
     let status = inner.step(), landed = false;
     if (status === "ok" && tLimit !== undefined && (inner.y[ti]! - tLimit) * dir > 0) {
-      status = landAtTime(inner, reg, tLimit, this.scratch);
-      landed = status === "ok" && landedAt(inner.y[ti]!, tLimit);
+      const landing = landAtTime(inner, reg, tLimit, this.scratch);
+      landed = landing === "landed";
+      status = landing === "landed" || landing === "short" ? "ok" : landing;
     }
     if (status !== "ok") return status;
     this.yPrev.set(this.yCur);

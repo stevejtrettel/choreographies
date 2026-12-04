@@ -206,7 +206,7 @@ export function monodromyLemaitre(system: NBodySystem, y0: Float64Array, T: numb
     if (status !== "ok") throw new Error(`monodromyLemaitre: ${status} at s = ${st.t}, t = ${st.y[8]}`);
     if (st.y[8]! >= T) {
       const landed = landAtTime(st, sys, T, scratch);
-      if (landed !== "ok") throw new Error(`monodromyLemaitre: landing ${landed}`);
+      if (landed !== "landed") throw new Error(`monodromyLemaitre: landing ${landed}`);
       break;
     }
   }
