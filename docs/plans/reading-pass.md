@@ -40,7 +40,7 @@ No finding below changes a published or plotted result. The problems are of thre
 |---|---|---|---|---|
 | 1 | `configuration(s, I)` returns the wrong I near the 1–2 collision: I − 1 = 1.1e-4 at 1+s1 = 1e-12, 2.3e-2 at 5e-15. So `brakeState`'s I is wrong there; its energy is right. | src/coords/shape.ts:76–96 | [rerun] | yes, via `brakeState` in slop/escape-*. **Fixed 2026-12-03: see decision 1.** |
 | 2 | `landAtTime` can return "ok" with t past tLimit. Its 4 Newton corrections are not enough when Lemaître's step in s is long. The miss of 1.4e-11 exceeds `landedAt`'s 1e-12, so the step counts as short, and its t is after tLimit. | src/regularize/physical-time.ts:65–82 | [rerun] at tol 1e-4; [ran] 0 of about 54 000 landings at tol 1e-12, 1e-13 | latent at the project's tolerances. **Fixed 2026-12-03, and found to be worse than this: see decision 2.** |
-| 3 | `EventLocator` misses double crossings when integrating backward: the golden-section loop assumes a < b. | src/integrate/events.ts:131 | [rerun] | latent: every user integrates forward |
+| 3 | `EventLocator` misses double crossings when integrating backward: the golden-section loop assumes a < b. | src/integrate/events.ts:131 | [rerun] | latent: every user integrates forward. **Fixed 2026-12-03: see decision 3.** |
 | 4 | The DOP853 step-size controller is barely tested. 9 of 12 one-line mutations to it pass all 156 tests; the other 3 are caught only by measured closing bounds downstream. Those bounds detect change, not error. | src/integrate/dop853.ts | [ran] | — |
 | 5 | After `step(tLimit)` with tLimit close ahead, DOP853's next h is at most 6× the clipped step. One ulp ahead, the next step returns `stepTooSmall`. | src/integrate/dop853.ts:240–245 | [rerun] | affects every exact landing, mildly (extra steps) |
 | 6 | The Anosova-domain geometry is in about 7 places across src, viz, figures, examples and test. All copies agree numerically. src has no membership predicate or boundary, which is why the copies exist. | §8 | [ran] | — |
@@ -83,8 +83,18 @@ numbered 9–11 there.
      within 5e-14 of a collision time, up to 23.
    - The two users in `slop/` (`langbench/exact/switching.ts`, `prototypes/floquet/variational.ts`) were
      changed only to read the new result.
-3. **Finding 3:** fix the direction in `extremum`, and add the backward test and a narrow double crossing
-   (the present test passes with 0 search iterations)?
+3. ~~**Finding 3:** fix the direction in `extremum`, and add the backward test and a narrow double crossing
+   (the present test passes with 0 search iterations)?~~ Done 2026-12-03.
+   - There were two places, not one. The test on the slopes (events.ts:91) also assumed t increases
+     along the step, so going backward the search was never reached. With that fixed alone, a wide
+     double crossing is found (the search's first two points are already across) and narrow ones are
+     not; with both fixed, all are.
+   - `test/events.test.ts`: the step [6.0, 6.6] around 2π taken from either end, levels 0.99, 0.9999
+     and 0.999999. It fails on the old code at the first backward case.
+   - Now written down, not changed: crossings come in the order the integration passes them, and
+     `direction` is the sign change as the integration sees it. Going backward, that is the opposite
+     of the change with increasing t; a caller that reads −1 as "a maximum" (`brake-342`,
+     `brake-orbit`) would have to flip it. No caller integrates backward today.
 4. **Finding 4:** write the independent truth that docs/plans/dop853.md §7 proposed: with compensation off,
    step and evaluation counts should match Hairer's Fortran exactly. This needs the Fortran built locally.
    Alternatively, accept "tested by downstream measured bounds" and say so in the audit.

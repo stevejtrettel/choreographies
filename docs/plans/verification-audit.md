@@ -13,7 +13,7 @@ time, in the order Steve chooses; each row is updated when its gap is filled.
 | `integrate/dop853-coefficients.ts` | integrator we implement | order conditions | `dop853-coefficients`: rooted-tree counts; row sums; b order 8, estimators order 5 and 3, dense output order 7; the checker catches a 1e-12 error | — |
 | `integrate/dop853.ts` | integrator we implement | order; interface contract; forward–backward | `dop853`: fixed-step order 8; stage nodes; landing; dense output (order, ends exact, C¹, doesn't change the run); rewind; failures (blow-up, NaN, oversized first step); forward then backward | — |
 | `integrate/rk4.ts` | integrator we implement | the same | `rk4`: order 4; stage times; landing; dense output order; rewind; overflow; forward then backward; figure-eight closes with error ∝ h⁴ | — |
-| `integrate/events.ts` | events | located times against a closed form | `events`: zeros of cos t to dense-output accuracy; zero at a step end; double crossing with the slope | — |
+| `integrate/events.ts` | events | located times against a closed form | `events`: zeros of cos t to dense-output accuracy; zero at a step end; double crossing with the slope, wide and narrow, forward and backward (added 2026-12-03) | — |
 | `integrate/sample.ts`, `trace.ts` | drivers | interface contract | `sample`, `trace`: against exact solutions; never change the steps (bitwise); failure status | — |
 | `model/nbody.ts` | equations of motion | rhs against an independent form; E, P, J conserved; invariances | `model-nbody`: forces = gradient of U by differences (a = 1, 2, unequal masses); rhs = a separate hand-written figure-eight rhs; third law; central configurations against known constants; invariance under rotation; E and J conserved along the figure-eight; frame changes and `scaleToEnergy` | — (momentum along a run and translation invariance added 2026-12-03) |
 | `coords/shape.ts` | change of coordinates | round trip; invariances | `shape`: Hopf map identities; invariance under translation, rotation, scaling, reflection; `configuration(s, I)` back to s, and near the 1–2 collision down to the collision itself (added 2026-12-03, with `brakeState` there); special points and Û against the literature | — |
@@ -198,3 +198,6 @@ And three more from the reading pass's ranked findings (2026-12-03), each with a
 - Finding 1: `configuration(s, I)` (`src/coords/shape.ts`) took 1 + s1 from s1 near the 1–2 collision,
   where it cancels: I off by 5.2e-9 at angle 1e-4 from the collision point, 2.4e-2 at 1e-7, and the
   collision itself returned below 1.5e-8. It now takes the small part from s2 and s3. `shape`, two tests.
+- Finding 3: `EventLocator` (`src/integrate/events.ts`) found no double crossing going backward: both
+  the test on the slopes and the search for the extremum assumed t increases along the step. `events`,
+  one test.
