@@ -171,7 +171,8 @@ test("as a Stepper in physical time: lands on tLimit, interpolates, rewinds, and
   const lem = lemaitreStepper(masses), plain = new Dop853(nbody, { rtol: 1e-13, atol: 1e-13 });
   lem.reset(0, y0);
   plain.reset(0, y0);
-  // Measured: 6.6e-14, 1.5e-11, 1.1e-10 at t = 1, 2.5, 4 (1.4e-10 at t = 4 at tolerance 2e-13).
+  // Measured 2026-12-03 (after DOP853 began keeping its proposed step past a limit): 6.6e-14, 1.3e-11,
+  // 9.2e-11 at t = 1, 2.5, 4 (2.2e-11 at t = 4 at tolerance 2e-13).
   for (const T of [1, 2.5, 4]) {
     while (lem.t !== T) assert.equal(lem.step(T), "ok");
     while (plain.t !== T) assert.equal(plain.step(T), "ok");
@@ -184,7 +185,7 @@ test("as a Stepper in physical time: lands on tLimit, interpolates, rewinds, and
   lem.rewind();
   assert.equal(lem.step(tMid), "ok");
   assert.equal(lem.t, tMid);
-  // Measured: 4.4e-15 (2.4e-14 at tolerance 2e-13).
+  // Measured 2026-12-03: 5.4e-15 (2.3e-14 at tolerance 2e-13).
   for (let k = 0; k < 12; k++) close(lem.y[k]!, yMid[k]!, 2e-13, `landed vs dense output, component ${k}`);
   // The center of mass moves uniformly: at t it is (2 + 0.3 t, 1 − 0.1 t). Rounding: measured ≤ 4.4e-16,
   // one unit in the last place of 2.

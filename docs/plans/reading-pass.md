@@ -111,8 +111,14 @@ numbered 9–11 there.
      unchanged, bit for bit (its runs are cut once, at their end).
    - This is a difference from Hairer's code (docs/plans/dop853.md §6), which returns after its cut
      step. For finding 4: a run to one end time still takes Hairer's steps.
-   - The measured values written beside tests that land more than once (`sample`, `trace`, the
-     regularized steppers) are from before this change and were not measured again; every bound holds.
+   - ~~The measured values written beside tests that land more than once (`sample`, `trace`, the
+     regularized steppers) are from before this change and were not measured again; every bound holds.~~
+     Measured again 2026-12-03: every bound in the test files (830 values at 192 assertions) printed
+     with the DOP853 from before this change and with today's. Apart from this change's own two tests,
+     only one test's values moved: `lemaitre`, "as a Stepper in physical time", which lands at
+     t = 1, 2.5 and 4 in one run (1.5e-11 → 1.3e-11 at t = 2.5, 1.1e-10 → 9.2e-11 at t = 4; landed
+     against dense output 4.4e-15 → 5.4e-15). Its comments are updated. `sample`, `trace`, `switching`
+     and `physical-time` did not move in any digit.
 6. ~~**Finding 6:** build `src/coords/anosova.ts` (§8) and move the copies onto it? This is the consolidation
    that step 5 names.~~ Done 2026-12-03.
    - `src/ics/free-fall-symmetry.ts` moved to `src/coords/anosova.ts` (its test with it) and now also
