@@ -38,7 +38,7 @@ No finding below changes a published or plotted result. The problems are of thre
 
 | # | Finding | Where | How known | Used today? |
 |---|---|---|---|---|
-| 1 | `configuration(s, I)` returns the wrong I near the 1–2 collision: I − 1 = 1.1e-4 at 1+s1 = 1e-12, 2.3e-2 at 5e-15. So `brakeState`'s I is wrong there; its energy is right. | src/coords/shape.ts:76–96 | [rerun] | yes, via `brakeState` in slop/escape-* |
+| 1 | `configuration(s, I)` returns the wrong I near the 1–2 collision: I − 1 = 1.1e-4 at 1+s1 = 1e-12, 2.3e-2 at 5e-15. So `brakeState`'s I is wrong there; its energy is right. | src/coords/shape.ts:76–96 | [rerun] | yes, via `brakeState` in slop/escape-*. **Fixed 2026-12-03: see decision 1.** |
 | 2 | `landAtTime` can return "ok" with t past tLimit. Its 4 Newton corrections are not enough when Lemaître's step in s is long. The miss of 1.4e-11 exceeds `landedAt`'s 1e-12, so the step counts as short, and its t is after tLimit. | src/regularize/physical-time.ts:65–82 | [rerun] at tol 1e-4; [ran] 0 of about 54 000 landings at tol 1e-12, 1e-13 | latent at the project's tolerances. **Fixed 2026-12-03, and found to be worse than this: see decision 2.** |
 | 3 | `EventLocator` misses double crossings when integrating backward: the golden-section loop assumes a < b. | src/integrate/events.ts:131 | [rerun] | latent: every user integrates forward |
 | 4 | The DOP853 step-size controller is barely tested. 9 of 12 one-line mutations to it pass all 156 tests; the other 3 are caught only by measured closing bounds downstream. Those bounds detect change, not error. | src/integrate/dop853.ts | [ran] | — |
@@ -53,8 +53,18 @@ numbered 9–11 there.
 
 ### Decisions for Steve
 
-1. **Finding 1:** fix `configuration` near B12 now, with a test near the collision? The fix is to compute
-   |Z2| = √(½ I (1 − s1)) directly, not as |w| s2 / Z1. [read]
+1. ~~**Finding 1:** fix `configuration` near B12 now, with a test near the collision? The fix is to compute
+   |Z2| = √(½ I (1 − s1)) directly, not as |w| s2 / Z1. [read]~~ Done 2026-12-03.
+   - On the side s1 < 0, |Z2| is now √(½ I (1 − s1)), and |Z1| is taken from s2 and s3: 1 + s1 =
+     (s2² + s3²)/(1 − s1), which does not cancel. The second part was not in the finding: with |Z2|
+     alone I is right but r12 is not (it was off by half as much as I, and 0 for 1 + s1 below 1e-15).
+     The side s1 ≥ 0 is unchanged, bit for bit, and so is the cross-language fixture.
+   - `test/shape.test.ts`, two tests that fail on the old code: shapes at angles 1e-1 to 1e-13 from B12
+     (I, the shape back through `hopf`, r12 against its closed form, the centre of mass, three sets of
+     masses) and the collision itself; and `brakeState` there (the I returned is the state's).
+   - What is left is the representation: positions are rounded at size √I, so r12 read back from them
+     (as `shapePotential` and `forceFunction` do) is good to 1e-16 √I and no better. At angle e from B12
+     that is a relative error of about 1e-16/e in the largest term of Û. Not changed.
 2. ~~**Finding 2:** make `landAtTime` keep the bracket from `sAtTime` and iterate until it converges, with
    one landing threshold instead of two (4ε and 1e-12)? Otherwise, if it cannot land, report a genuine
    short step before tLimit.~~ Done 2026-12-03.

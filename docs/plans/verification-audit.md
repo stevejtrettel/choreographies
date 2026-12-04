@@ -16,7 +16,7 @@ time, in the order Steve chooses; each row is updated when its gap is filled.
 | `integrate/events.ts` | events | located times against a closed form | `events`: zeros of cos t to dense-output accuracy; zero at a step end; double crossing with the slope | — |
 | `integrate/sample.ts`, `trace.ts` | drivers | interface contract | `sample`, `trace`: against exact solutions; never change the steps (bitwise); failure status | — |
 | `model/nbody.ts` | equations of motion | rhs against an independent form; E, P, J conserved; invariances | `model-nbody`: forces = gradient of U by differences (a = 1, 2, unequal masses); rhs = a separate hand-written figure-eight rhs; third law; central configurations against known constants; invariance under rotation; E and J conserved along the figure-eight; frame changes and `scaleToEnergy` | — (momentum along a run and translation invariance added 2026-12-03) |
-| `coords/shape.ts` | change of coordinates | round trip; invariances | `shape`: Hopf map identities; invariance under translation, rotation, scaling, reflection; `configuration(s, I)` back to s; special points and Û against the literature | — |
+| `coords/shape.ts` | change of coordinates | round trip; invariances | `shape`: Hopf map identities; invariance under translation, rotation, scaling, reflection; `configuration(s, I)` back to s, and near the 1–2 collision down to the collision itself (added 2026-12-03, with `brakeState` there); special points and Û against the literature | — |
 | `coords/syzygy.ts` | events | located times; counts on a known orbit | `syzygy`: area rate against a difference; line angle; figure-eight: 6 syzygies per period, T/6 apart, word (abc)(abc); Šuvakov words repeat | — |
 | `ics/initial-conditions.ts` | known orbits and data | what each source states | `initial-conditions`: every file parses, sources and links; orbit types; each entry kind; E, J, momentum per paper; listed orbits close after one period, each with a stated bound | — |
 | `ics/free-fall.ts` | data | — | `initial-conditions`: at rest, centre at the origin, E = −1, same shape; the λ^{3/2} time scaling is used by `brake-orbit` (Li–Liao orbits refine only by their printed rounding) | — |
@@ -193,3 +193,8 @@ Later still (2026-12-03), the same flaw as step 4.3's gap 3, in TypeScript:
   "reachedLimit" short of the limit (tolerances 1e-12, 1e-13), or a step ended past the limit (Lemaître
   at 1e-12 by up to 7e-8; both steppers at looser tolerances). It now keeps the root bracketed, and
   itself says whether it landed. `test/physical-time.test.ts`; details in reading-pass.md, decision 2.
+
+And three more from the reading pass's ranked findings (2026-12-03), each with a test that failed before:
+- Finding 1: `configuration(s, I)` (`src/coords/shape.ts`) took 1 + s1 from s1 near the 1–2 collision,
+  where it cancels: I off by 5.2e-9 at angle 1e-4 from the collision point, 2.4e-2 at 1e-7, and the
+  collision itself returned below 1.5e-8. It now takes the small part from s2 and s3. `shape`, two tests.

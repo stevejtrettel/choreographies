@@ -76,6 +76,64 @@ test("configuration(s, I) has shape s, moment of inertia I, center of mass 0, sa
   }
 });
 
+test("configuration(s, I) near the 1–2 collision: I, the shape and the separation, down to the collision itself", () => {
+  // The shape at angle e from the collision point B12 = (−1, 0, 0), in the direction φ:
+  // s = (−cos e, sin e cos φ, sin e sin φ). There 1 + s1 = 2 sin²(e/2), which a double s1 near −1 no
+  // longer holds (below e = 1.5e-8, s1 is −1 exactly): the shape is in s2 and s3. Truths: the Hopf map
+  // (`hopf`, the other direction, tested above), and r12² = I (1 + s1)/(2 μ1) with 1 + s1 written as
+  // 2 sin²(e/2). Before 2026-12-03 `configuration` took 1 + s1 from s1 itself and returned I off by
+  // 5.2e-9 at e = 1e-4, 8.9e-5 at e = 1e-6 and 2.4e-2 at e = 1e-7, with r12 off by half as much; at
+  // e = 1e-8 and below it returned the collision itself.
+  //
+  // The positions are of size √I and rounded as such, so r12 and (s2, s3), which are read back from
+  // differences of positions, are right to a rounding of the positions and no better: the errors
+  // below are absolute (r12 in units of √I), not relative to the small quantity.
+  let worstI = 0, worstShape = 0, worstR = 0, worstCom = 0;
+  for (const m of MASSES) {
+    const shape = new ThreeBodyShape(m), sys = new NBodySystem({ masses: m }), mu1 = (m[0]! * m[1]!) / (m[0]! + m[1]!);
+    const q = new Float64Array(6), w: Vec3 = [0, 0, 0], com = new Float64Array(2);
+    for (const I of [1, 7.3]) for (const e of [1e-1, 1e-2, 1e-4, 1e-6, 1e-7, 1e-8, 1e-10, 1e-13]) for (let k = 0; k < 12; k++) {
+      const phi = 0.2 + (k * Math.PI) / 6, s: Vec3 = [-Math.cos(e), Math.sin(e) * Math.cos(phi), Math.sin(e) * Math.sin(phi)];
+      shape.configuration(s, I, q);
+      worstI = Math.max(worstI, Math.abs(shape.hopf(q, w) / I - 1));
+      worstShape = Math.max(worstShape, Math.hypot((2 * w[1]) / I - s[1], (2 * w[2]) / I - s[2]));
+      worstR = Math.max(worstR, Math.abs(dist(q, 0, 1) - Math.sqrt(I / mu1) * Math.sin(e / 2)) / Math.sqrt(I));
+      sys.centerOfMass(q, com);
+      worstCom = Math.max(worstCom, Math.hypot(com[0]!, com[1]!) / Math.sqrt(I));
+    }
+  }
+  // Rounding. Measured: I 8.9e-16, (s2, s3) 1.3e-16, r12 8.3e-17, centre of mass 3.8e-17.
+  // (Before the fix: I 2.4e-2, (s2, s3) 1.0e-8, r12 7.1e-9.)
+  assert.ok(worstI < 1e-14, `I: relative error ${worstI}`);
+  assert.ok(worstShape < 2e-15, `(s2, s3): error ${worstShape}`);
+  assert.ok(worstR < 1e-15, `r12: error in units of √I ${worstR}`);
+  assert.ok(worstCom < 5e-16, `centre of mass ${worstCom}`);
+
+  // At the collision itself: bodies 1 and 2 together, I as asked.
+  const shape = new ThreeBodyShape([1, 2, 10]), q = new Float64Array(6), w: Vec3 = [0, 0, 0];
+  shape.configuration([-1, 0, 0], 2.5, q);
+  assert.equal(dist(q, 0, 1), 0);
+  close(shape.hopf(q, w), 2.5, 1e-14, "I at the collision");
+});
+
+test("brake states near the 1–2 collision: the I returned is the state's", () => {
+  // Before 2026-12-03 the I returned was off by what `configuration` was (the test above): 2.4e-2 at
+  // e = 1e-7. The energy was right then too, to what the positions hold: at energy −1 bodies 1 and 2
+  // are about 1 apart and body 3 is √I away (1e7 at e = 1e-7), so r12 is a difference of positions of
+  // that size and U = 1 is known to their rounding. The bound on the energy is that: 4 units of
+  // rounding of √I (measured 2026-12-03: at most 0.30 of one; 0.12 before the fix).
+  const sys = new NBodySystem({ masses: [1, 1, 1] }), shape = new ThreeBodyShape([1, 1, 1]), y = new Float64Array(12);
+  let worstI = 0, worstE = 0;
+  for (const e of [1e-2, 1e-4, 1e-6, 1e-7]) for (const phi of [0.3, 1.9, 4.1]) {
+    const I = brakeState(sys, shape, [-Math.cos(e), Math.sin(e) * Math.cos(phi), Math.sin(e) * Math.sin(phi)], -1, y);
+    worstI = Math.max(worstI, Math.abs(sys.momentOfInertia(y.subarray(0, 6)) / I - 1));
+    worstE = Math.max(worstE, Math.abs(sys.energy(y.subarray(0, 6), y.subarray(6)) + 1) / (Number.EPSILON * Math.sqrt(I)));
+  }
+  // Measured: I 6.7e-16.
+  assert.ok(worstI < 1e-14, `I: relative error ${worstI}`);
+  assert.ok(worstE < 4, `energy error, in roundings of √I: ${worstE}`);
+});
+
 test("equal masses: special points are where the plan says", () => {
   const sp = new ThreeBodyShape([1, 1, 1]).specialPoints(), h = Math.sqrt(3) / 2;
   // Measured: 2.2e-16 (L±), 1.1e-16 (collisions; Euler points, whose bisection runs to the last bit).
