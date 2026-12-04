@@ -41,7 +41,7 @@ No finding below changes a published or plotted result. The problems are of thre
 | 1 | `configuration(s, I)` returns the wrong I near the 1–2 collision: I − 1 = 1.1e-4 at 1+s1 = 1e-12, 2.3e-2 at 5e-15. So `brakeState`'s I is wrong there; its energy is right. | src/coords/shape.ts:76–96 | [rerun] | yes, via `brakeState` in slop/escape-*. **Fixed 2026-12-03: see decision 1.** |
 | 2 | `landAtTime` can return "ok" with t past tLimit. Its 4 Newton corrections are not enough when Lemaître's step in s is long. The miss of 1.4e-11 exceeds `landedAt`'s 1e-12, so the step counts as short, and its t is after tLimit. | src/regularize/physical-time.ts:65–82 | [rerun] at tol 1e-4; [ran] 0 of about 54 000 landings at tol 1e-12, 1e-13 | latent at the project's tolerances. **Fixed 2026-12-03, and found to be worse than this: see decision 2.** |
 | 3 | `EventLocator` misses double crossings when integrating backward: the golden-section loop assumes a < b. | src/integrate/events.ts:131 | [rerun] | latent: every user integrates forward. **Fixed 2026-12-03: see decision 3.** |
-| 4 | The DOP853 step-size controller is barely tested. 9 of 12 one-line mutations to it pass all 156 tests; the other 3 are caught only by measured closing bounds downstream. Those bounds detect change, not error. | src/integrate/dop853.ts | [ran] | — |
+| 4 | The DOP853 step-size controller is barely tested. ~~9 of 12 one-line mutations to it pass all 156 tests; the other 3 are caught only by measured closing bounds downstream.~~ **Corrected 2026-12-03, rerun on today's 170 tests (§2 lists them):** of the 9 mutations listed, 4 pass every test. The other 5 fail one test only, `cross-language fixture is up to date`, which compares a run bit for bit with a stored one; one of the 5 also trips a measured bound in `physical-time`. So no test would tell a wrong controller from a changed one: these checks detect change, not error. The finding stands. | src/integrate/dop853.ts | [rerun] the 9 listed; the other 3 of the 12 were not written down | — |
 | 5 | After `step(tLimit)` with tLimit close ahead, DOP853's next h is at most 6× the clipped step. One ulp ahead, the next step returns `stepTooSmall`. | src/integrate/dop853.ts:240–245 | [rerun] | affects every exact landing, mildly (extra steps). **Fixed 2026-12-03: see decision 5.** |
 | 6 | The Anosova-domain geometry is in about 7 places across src, viz, figures, examples and test. All copies agree numerically. src has no membership predicate or boundary, which is why the copies exist. | §8 | [ran] | **Done 2026-12-03: see decision 6.** |
 | 7 | Code that works but is never tested: the collinear Newton mode of `refineBrakeOrbit`, unequal-mass exact collisions, backward `PhysicalTimeStepper`, landing next to a collision, `sectionCoords` at a rotated line, `scaleToEnergy` mapping solutions to solutions. | various | [ran] each works | yes |
@@ -182,16 +182,21 @@ numbered 9–11 there.
   - After a failure the state is the last accepted step, but that step can no longer be interpolated or
     rewound. RK4 still allows both; the `Stepper` contract doesn't say which is right. [rerun]
 - **Tests:** the interface is well covered: order, landing (also backward), dense output, rewind, hmax,
-  NaN. The controller is not covered (finding 4). Mutations that pass every test [ran]:
+  NaN. The controller is not covered (finding 4). ~~Mutations that pass every test [ran]:~~ Corrected
+  2026-12-03 [rerun, 170 tests]. Mutations that pass every test:
+  - remove the facOld update (dead anyway at β = 0);
+  - remove the `stepTooSmall` test;
+  - the 1.01 stretch → 1.0;
+  - `rewind` forgets `rejectedLast`.
+
+  Mutations that fail only `cross-language fixture is up to date` (a stored run compared bit for bit:
+  it shows that the steps changed, not that they are wrong):
   - remove no-growth-after-rejection;
   - maxFactor 6 → 10;
   - the scale from |y| only;
   - compensation off;
-  - remove the facOld update (dead anyway at β = 0);
-  - `hinit` exponent 1/8 → 1/5;
-  - remove the `stepTooSmall` test;
-  - the 1.01 stretch → 1.0;
-  - `rewind` forgets `rejectedLast`.
+  - `hinit` exponent 1/8 → 1/5 (this one also moves the collision time `physical-time.test.ts` checks
+    before its tests, past its measured bound).
 - **Doubts:**
   - Finding 5. [rerun]
   - Finding 8. [rerun]
