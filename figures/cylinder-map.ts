@@ -19,7 +19,7 @@ import { Census, S } from "./lib/census.ts";
 import { coarsen, connectedParts, dataUrl, roomiestSpots } from "./lib/raster.ts";
 import { done, writeFigure } from "./lib/render.ts";
 import { colorOfName, FONT, INK, INK_SOFT, PAPER, PAPER_NAME, rgb, TEXT_WIDTH, tint } from "./lib/style.ts";
-import { attrs, label, n, svgDocument } from "./lib/svg.ts";
+import { attrs, domainPath, label, n, svgDocument } from "./lib/svg.ts";
 import { anosovaWindow, wordMap, zoomFor, type WordMap } from "./lib/word-map.ts";
 
 const args = process.argv.slice(2);
@@ -76,8 +76,7 @@ const W = TEXT_WIDTH, H = TOP + MAIN_H + 11;
   out.push(`<image${attrs({ x: LEFT, y: TOP, width: MAIN_W, height: MAIN_H, preserveAspectRatio: "none", "clip-path": "url(#domain)" })} href="${dataUrl(map.image)}"/>`);
 
   // The outline: two straight sides and the arc of the unit circle about (−1/2, 0).
-  const r = MAIN_W / 0.5;
-  out.push(`<path d="M${n(X(0))},${n(Y(0))} L${n(X(0.5))},${n(Y(0))} A${n(r)},${n(r)} 0 0 0 ${n(X(0))},${n(Y(S))} Z"${attrs({ fill: "none", stroke: INK, "stroke-width": 0.7, "stroke-linejoin": "round" })}/>`);
+  out.push(`<path d="${domainPath(X, Y, MAIN_W / 0.5)}"${attrs({ fill: "none", stroke: INK, "stroke-width": 0.7, "stroke-linejoin": "round" })}/>`);
 
   // The 4-letter words, on every connected part of a 4-cylinder set with room for one.
   const K = 4, mw = map.image.width, mh = map.image.height;

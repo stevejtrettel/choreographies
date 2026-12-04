@@ -20,7 +20,7 @@ time, in the order Steve chooses; each row is updated when its gap is filled.
 | `coords/syzygy.ts` | events | located times; counts on a known orbit | `syzygy`: area rate against a difference; line angle; figure-eight: 6 syzygies per period, T/6 apart, word (abc)(abc); Šuvakov words repeat | — |
 | `ics/initial-conditions.ts` | known orbits and data | what each source states | `initial-conditions`: every file parses, sources and links; orbit types; each entry kind; E, J, momentum per paper; listed orbits close after one period, each with a stated bound | — |
 | `ics/free-fall.ts` | data | — | `initial-conditions`: at rest, centre at the origin, E = −1, same shape; the λ^{3/2} time scaling is used by `brake-orbit` (Li–Liao orbits refine only by their printed rounding) | — |
-| `ics/free-fall-symmetry.ts` | symmetry | — | `free-fall-symmetry`: folding, its inverse, the 12 copies tile the plane; the syzygy word of a point is the relabeled word of its folded point (a check on the dynamics) | — |
+| `coords/anosova.ts` (until 2026-12-03 `ics/free-fall-symmetry.ts`) | symmetry, and the geometry of the domain | — | `anosova`: folding, its inverse, the 12 copies tile the plane; the syzygy word of a point is the relabeled word of its folded point (a check on the dynamics). Added 2026-12-03: membership against the ordering of the sides; the boundary; the edge distance against a polyline; the clamp; a triangle's point z against its side ratios and orientation, under similarities; the fold of any triangle; the relabelings' numbering; s against the sides, and back | — |
 | `ics/brake.ts` | data | — | `shape`: brake states at rest, on the Hill boundary, energy −h, J = 0; from the Lagrange point it collapses homothetically on schedule | — (tested in `shape.test.ts`; no file of its own) |
 | `regularize/levi-civita.ts` | regularization | round trip; known solutions | `levi-civita`: round trip in every quadrant; an eccentric ellipse closes after one period; head-on collision through q = 0 on schedule | — |
 | `regularize/levi-civita-pair.ts` | regularization | round trip; agrees with plain; through collisions | `levi-civita-pair`: round trip, pair energy, constraint; every pair matches plain DOP853 on the figure-eight; isosceles head-on collisions go through; tidal ratio | — |
@@ -46,7 +46,7 @@ each file; a sample of the "none" cases checked by hand.)
 | dop853-coefficients | 5 | 0 | 4 | 0 | 1 |
 | dop853 | 19 | 2 | 9 | 0 | 8 (1) |
 | events | 6 | 1 | 2 | 0 | 3 |
-| free-fall-symmetry | 5 | 0 | 0 | 0 | 5 (1) |
+| anosova (then free-fall-symmetry; five tests added since this count) | 5 | 0 | 0 | 0 | 5 (1) |
 | initial-conditions | 26 | 1 | 11 | 0 | 14 (7) |
 | lemaitre | 21 | 0 | 2 | 0 | 19 (2) |
 | levi-civita-pair | 12 | 0 | 0 | 0 | 12 (3) |
@@ -82,7 +82,7 @@ the test applies (and passes).
      step shorter than `dtMax` emits nothing, the next step's pieces are counted from the last sample
      but placed from the step's start. Measured: gap 0.30 with `dtMax` 0.25 (exponential decay,
      DOP853 with `hmax` 0.2). The test misses it because DOP853's steps there are longer than `dtMax`.
-   - ~~`free-fall-symmetry` draws its points with `Math.random`~~ Fixed 2026-12-03: a fixed generator.
+   - ~~`free-fall-symmetry` (now `anosova`) draws its points with `Math.random`~~ Fixed 2026-12-03: a fixed generator.
    - ~~Simó's closing test name "≤ 5e-7"~~ Fixed 2026-12-03: 5.2e-7. (Hristov 2022's "≤ 9e-8" was right:
      those values are over the whole set, as the table's comment says.)
    - ~~Two bounds at about 1 unit in the last place~~ Fixed 2026-12-03: both now 4ε relative.
@@ -204,3 +204,8 @@ And three more from the reading pass's ranked findings (2026-12-03), each with a
 - Finding 5: after a step cut short by `tLimit`, DOP853 (`src/integrate/dop853.ts`) proposed the next
   step from the cut one: up to 8 extra steps per landing, and `stepTooSmall` after a limit one ulp
   ahead. It now keeps the step proposed before the cut. `dop853`, two tests.
+
+And the consolidation the reading pass named (finding 6, 2026-12-03): the geometry of the Anosova domain is
+one module, `src/coords/anosova.ts`, with five more tests in `anosova`. Each new function was compared
+with the copy it replaced before replacing it (identical to the last bit, except the figures' fold: 5.6e-16),
+and the figures that use it came out the same files byte for byte. Details in reading-pass.md, decision 6.

@@ -13,17 +13,17 @@
 //
 //   node figures/shape-space.ts
 
-import { ThreeBodyShape } from "../src/index.ts";
+import { DOMAIN_HEIGHT, ThreeBodyShape } from "../src/index.ts";
 import { done, writeFigure } from "./lib/render.ts";
 import { paperSphere } from "./lib/shape-disc.ts";
 import { sphereView, type Vec3 } from "./lib/sphere.ts";
 import { colorOfName, FONT, INK, INK_SOFT, PAPER, PAPER_NAME, STROKE, TEXT_WIDTH } from "./lib/style.ts";
-import { attrs, label, n, svgDocument } from "./lib/svg.ts";
+import { attrs, domainPath, label, n, svgDocument } from "./lib/svg.ts";
 
 const W = TEXT_WIDTH, H = 150;
 const TILE = "#dddcd5"; // the shaded tile, in both panels
 const out: string[] = [];
-const S3 = Math.sqrt(3) / 2;
+const S3 = DOMAIN_HEIGHT;
 
 // The code's index (0, 1, 2) of the body the paper calls 1, 2, 3.
 const index = (name: number): number => PAPER_NAME.indexOf(name);
@@ -37,7 +37,7 @@ const PAIRS = [[1, 2], [1, 3], [2, 3]] as const;
   const dot = (x: number, y: number, fill: string, r = 1.7) => `<circle${attrs({ cx: X(x), cy: Y(y), r, fill, stroke: PAPER, "stroke-width": 0.5 })}/>`;
 
   // The Anosova domain: x ≥ 0, y ≥ 0, inside the unit circle about m2 = (−1/2, 0).
-  out.push(`<path d="M${n(X(0))},${n(Y(0))} L${n(X(0.5))},${n(Y(0))} A${n(scale)},${n(scale)} 0 0 0 ${n(X(0))},${n(Y(S3))} Z" fill="${TILE}"/>`);
+  out.push(`<path d="${domainPath(X, Y, scale)}" fill="${TILE}"/>`);
 
   // The isosceles triangles: the line x = 0 and the upper halves of the two unit circles.
   const thin = { fill: "none", stroke: INK_SOFT, "stroke-width": STROKE.guide };

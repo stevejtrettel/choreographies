@@ -8,7 +8,7 @@
 // which fetches the tiles the frame wanted. The tiles arrive later (onLoad), so a frame
 // drawn while `busy` may use coarser tiles in places: draw again when it isn't.
 
-import type { Fold } from "../src/coords/anosova.ts";
+import { clampInside, permIndex, PERMUTATIONS, type Fold } from "../src/coords/anosova.ts";
 import { beginningsOf, wordColor, type Beginnings, type Census, type RGB } from "./census-map.ts";
 import { CensusTiles, type Tile } from "./census-tiles.ts";
 import type { Theme } from "./theme.ts";
@@ -22,24 +22,12 @@ export type PlaneColoring = "true" | "census" | "blend";
 
 /** Coarse tiles (zoom ≤ this) are always wanted, as a fallback while finer ones load. */
 const FALLBACK = 2;
-/** 0 for the identity relabeling; the others 1–5. */
-export const permIndex = (p: readonly number[]) => 2 * p[0]! + (p[1]! > p[2]! ? 1 : 0);
-/** The permutation with permIndex k. */
-const PERMS = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]] as const;
 export const pack = (c: RGB, a = 255) => ((a << 24) | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0;
 export const hex = (s: string): RGB => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
 
-/**
- * (x, y) moved at least m inside the census triangle. The tiles have no starts in a
- * band of half a pixel along its edges (a pixel is cleared when its center is outside
- * the region), and the edges are where the copies meet: read just inside instead.
- */
-function inside(x: number, y: number, m: number): [number, number] {
-  x = Math.max(x, m); y = Math.max(y, m);
-  const r = Math.hypot(x + 0.5, y);
-  if (r > 1 - m) { const k = (1 - m) / r; x = -0.5 + (x + 0.5) * k; y *= k; }
-  return [x, y];
-}
+// Tiles are read at (x, y) moved inside the census triangle by ¾ of a pixel (clampInside):
+// the tiles have no starts in a band of half a pixel along its edges (a pixel is cleared
+// when its center is outside the region), and the edges are where the copies meet.
 
 // sRGB ↔ OKLab (Björn Ottosson's matrices), for blending colors the way they look.
 type Lab = [number, number, number];
@@ -132,7 +120,7 @@ export class CensusColoring {
    * doesn't trust weigh in as the untrusted grey.
    */
   private blendColor(wi: number, k: number): RGB {
-    const [word, r] = this.census.words[wi]!, perm = PERMS[k]!, trusted = r === 0 ? this.census.letters : word.length;
+    const [word, r] = this.census.words[wi]!, perm = PERMUTATIONS[k]!, trusted = r === 0 ? this.census.letters : word.length;
     const grey = oklab(this.untrusted);
     let w = 1, total = 0, L = 0, C = 0, a = 0, b = 0;
     for (let i = 0; i < this.L; i++) {
@@ -172,7 +160,7 @@ export class CensusColoring {
     const T = this.census.tile, S = this.census.S;
     let deepest = true;
     for (let zz = z; zz >= 0; zz--) {
-      const p = this.store.pixel(zz), [x, y] = inside(x0, y0, 0.75 * p), tx = Math.floor(x / (T * p)), ty = Math.floor((S - y) / (T * p));
+      const p = this.store.pixel(zz), [x, y] = clampInside(x0, y0, 0.75 * p), tx = Math.floor(x / (T * p)), ty = Math.floor((S - y) / (T * p));
       if (!this.store.exists(zz, tx, ty)) continue;
       const key = `${zz}/${tx}_${ty}`;
       let t: Tile | undefined;
@@ -191,7 +179,7 @@ export class CensusColoring {
 
   /** The code at (x, y) at zoom z, as codeAt, with a fast path for consecutive reads in one tile (within a frame). */
   code(x: number, y: number, z: number): number {
-    const T = this.census.tile, S = this.census.S, p = this.store.pixel(z), [ix, iy] = inside(x, y, 0.75 * p);
+    const T = this.census.tile, S = this.census.S, p = this.store.pixel(z), [ix, iy] = clampInside(x, y, 0.75 * p);
     const tx = Math.floor(ix / (T * p)), ty = Math.floor((S - iy) / (T * p)), key = (z * 8192 + tx) * 8192 + ty;
     if (key === this.lastKey && this.lastTile && this.lastTile.state === "ready") {
       return this.lastTile.codes![(Math.floor((S - iy) / p) - ty * T) * T + Math.floor(ix / p) - tx * T] ?? 0;

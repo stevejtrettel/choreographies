@@ -7,7 +7,7 @@
 // census of the domain gives the syzygy word of every triangle: fold the disc
 // onto the domain, read the word there, and rename its bodies.
 
-import { ThreeBodyShape } from "../../src/index.ts";
+import { foldTriangle, ThreeBodyShape, type Fold } from "../../src/index.ts";
 import { Census } from "./census.ts";
 import { coarsen, connectedParts, dataUrl, roomiestSpots } from "./raster.ts";
 import { colorOfName, FONT, INK, INK_SOFT, PAPER, PAPER_NAME, rgb } from "./style.ts";
@@ -40,25 +40,16 @@ const toDisc = (s: readonly number[]): [number, number] => [
 export const paperSphere = (s: readonly number[]): [number, number, number] => [...toDisc(s), s[2]!];
 
 /**
- * Fold a triangle onto the Anosova domain. There the longest side joins the
- * two bodies on the axis, and the third body is nearer the right-hand one. So:
- * find the longest side; its end farther from the third body goes to (−1/2, 0)
- * (the census's body 1), the other to (1/2, 0) (body 2), and the third body
- * lands at (x, |y|) (body 3). The words come out in the paper's body names.
+ * Fold a triangle onto the Anosova domain (foldTriangle, src/coords/anosova.ts). There the
+ * longest side joins the two bodies on the axis, and the third body is nearer the
+ * right-hand one: the end of the longest side farther from the third body is at (−1/2, 0)
+ * (the census's body 1), the other at (1/2, 0) (body 2), and the third body at (x, |y|)
+ * (body 3). The words come out in the paper's body names.
  */
-const q = new Float64Array(6);
+const q = new Float64Array(6), folded: Fold = { x: 0, y: 0, perm: [0, 1, 2], mirrored: false };
 function fold(s: readonly [number, number, number]): Sample {
   shape.configuration(s, 1, q);
-  const d = (i: number, j: number) => Math.hypot(q[2 * i]! - q[2 * j]!, q[2 * i + 1]! - q[2 * j + 1]!);
-  const d01 = d(0, 1), d02 = d(0, 2), d12 = d(1, 2);
-  let free = 2;
-  if (d02 >= d01 && d02 >= d12) free = 1; else if (d12 >= d01 && d12 >= d02) free = 0;
-  const [a, b] = [0, 1, 2].filter((i) => i !== free) as [number, number];
-  const [left, right] = d(a, free) >= d(b, free) ? [a, b] : [b, a];
-  // Coordinates of the free body in the frame with `left` at (−1/2, 0), `right` at (1/2, 0).
-  const ex = q[2 * right]! - q[2 * left]!, ey = q[2 * right + 1]! - q[2 * left + 1]!, L2 = ex * ex + ey * ey;
-  const fx = q[2 * free]! - (q[2 * left]! + q[2 * right]!) / 2, fy = q[2 * free + 1]! - (q[2 * left + 1]! + q[2 * right + 1]!) / 2;
-  const x = (fx * ex + fy * ey) / L2, y = Math.abs(fx * ey - fy * ex) / L2;
+  const { x, y, perm: [left, right, free] } = foldTriangle(q, folded);
   // The census's bodies 1, 2, 3 are the paper's bodies PAPER_NAME[left], …
   const renaming = RENAMINGS.indexOf(`${PAPER_NAME[left]!}${PAPER_NAME[right]!}${PAPER_NAME[free]!}` as (typeof RENAMINGS)[number]);
   return { x: Math.max(0, x), y, renaming };

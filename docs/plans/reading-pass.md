@@ -43,7 +43,7 @@ No finding below changes a published or plotted result. The problems are of thre
 | 3 | `EventLocator` misses double crossings when integrating backward: the golden-section loop assumes a < b. | src/integrate/events.ts:131 | [rerun] | latent: every user integrates forward. **Fixed 2026-12-03: see decision 3.** |
 | 4 | The DOP853 step-size controller is barely tested. 9 of 12 one-line mutations to it pass all 156 tests; the other 3 are caught only by measured closing bounds downstream. Those bounds detect change, not error. | src/integrate/dop853.ts | [ran] | — |
 | 5 | After `step(tLimit)` with tLimit close ahead, DOP853's next h is at most 6× the clipped step. One ulp ahead, the next step returns `stepTooSmall`. | src/integrate/dop853.ts:240–245 | [rerun] | affects every exact landing, mildly (extra steps). **Fixed 2026-12-03: see decision 5.** |
-| 6 | The Anosova-domain geometry is in about 7 places across src, viz, figures, examples and test. All copies agree numerically. src has no membership predicate or boundary, which is why the copies exist. | §8 | [ran] | — |
+| 6 | The Anosova-domain geometry is in about 7 places across src, viz, figures, examples and test. All copies agree numerically. src has no membership predicate or boundary, which is why the copies exist. | §8 | [ran] | **Done 2026-12-03: see decision 6.** |
 | 7 | Code that works but is never tested: the collinear Newton mode of `refineBrakeOrbit`, unequal-mass exact collisions, backward `PhysicalTimeStepper`, landing next to a collision, `sectionCoords` at a rotated line, `scaleToEnergy` mapping solutions to solutions. | various | [ran] each works | yes |
 | 8 | Input validation gaps in DOP853: `atol = 0` breaks it at a zero component; `hmax ≤ 0` or NaN is accepted (`hmax = -1` silently runs backward); `step(NaN)` acts as no limit. | src/integrate/dop853.ts | [rerun] | no caller does these |
 
@@ -113,8 +113,36 @@ numbered 9–11 there.
      step. For finding 4: a run to one end time still takes Hairer's steps.
    - The measured values written beside tests that land more than once (`sample`, `trace`, the
      regularized steppers) are from before this change and were not measured again; every bound holds.
-6. **Finding 6:** build `src/coords/anosova.ts` (§8) and move the copies onto it? This is the consolidation
-   that step 5 names.
+6. ~~**Finding 6:** build `src/coords/anosova.ts` (§8) and move the copies onto it? This is the consolidation
+   that step 5 names.~~ Done 2026-12-03.
+   - `src/ics/free-fall-symmetry.ts` moved to `src/coords/anosova.ts` (its test with it) and now also
+     holds: `inDomain`, `DOMAIN_HEIGHT`, `domainBoundary`, `edgeDistance`, `clampInside`,
+     `planeOfTriangle`, `foldTriangle` (the fold of any triangle; `foldFreeFall` is its special case),
+     `PERMUTATIONS` and `permIndex`, `shapeOfPlane` and `planeOfShape`.
+   - Compared with the copies before they were replaced. To the last bit: `foldFreeFall` at 5 548 225
+     points (random, and ties: a lattice with the axes, the two unit circles, the line x = 0);
+     `unfoldFreeFall` at 2 400 000; the sphere's two maps at 1 000 000 each; membership, the clamp and
+     the edge distance at 2 000 000; the boundary polylines. The figures' own fold agrees with
+     `foldTriangle` to 5.6e-16 in the folded point, and in the relabeling except on exact ties (413 of
+     4.5 million points of a disc sampled 2401 across, where samples fall on the symmetry lines; none
+     of 18 million sampled 4800 across).
+   - Replaced: the two examples (`free-fall`, `integrator-comparison`), `viz/decay-map-view.ts`,
+     `viz/census-coloring.ts`, `viz/census-plane.ts`, `viz/census-sphere.ts`, `figures/lib/census.ts`,
+     `figures/lib/word-map.ts`, `figures/lib/shape-disc.ts`, and the outline of the domain in
+     `figures/shape-space.ts` and `figures/cylinder-map.ts` (now `domainPath` in `figures/lib/svg.ts`).
+   - After: the eight figures that use any of it are the same files byte for byte
+     (`shape-space`, `cylinder-map` ×2, `cylinder-disc` ×2, `cylinder-discs` ×2, `cylinder-counts`); the
+     five pages load and draw (`free-fall`, `integrator-comparison`, `decay-island`, `syzygy-plane` with
+     its outlines, `syzygy-sphere`). The per-pixel fold takes 57 ns, as before (59 ns).
+   - `test/anosova.test.ts`: five tests added, against truths that do not use the module (the ordering
+     of the sides, side ratios and orientation, the distance to a polyline of the boundary, s from the
+     sides). 14 one-line errors put into the new functions are each caught.
+   - Left as they are: `brake-342`'s `shape` (it computes z and ż together); the figures' `RENAMINGS`
+     (the same six relabelings, in the paper's body names); the unscaled start (−½, 0, ½, 0, x, y)
+     written out in `ics/free-fall.ts`, `initial-conditions.ts` and three examples; the clipping paths
+     in `cylinder-map.ts`, which are in the picture's own units.
+   - `clampInside` is the census pages' clamp, moved unchanged. Measured now, and written in its
+     comment: near the corner L it leaves a point about m/4 from the boundary, not m.
 7. **Finding 7:** turn the demonstrations into tests? Each is a few lines.
 8. **Unused options and exports (§8):** remove them, or keep them and test them?
 
@@ -334,7 +362,7 @@ central differences of K, and the motion against plain DOP853.
 - **free-fall.ts:**
   - The start is the triangle (−½, 0), (½, 0), (x, y) at rest, centred, then scaled to the energy.
   - The docs say times scale by λ^{3/2}, which holds only for a = 1, but the function accepts any exponent.
-- **free-fall-symmetry.ts:**
+- **free-fall-symmetry.ts** (since 2026-12-03 `coords/anosova.ts`, decision 6):
   - The census triangle is x ≥ 0, y ≥ 0, (x+½)² + y² ≤ 1, which means r23 ≤ r13 ≤ r12. [read]
   - Fold: sort by opposite side, apply the similarity, mirror if needed.
   - Unfold: un-mirror, then invert the similarity, which is the right order.
@@ -491,6 +519,8 @@ example Taylor in BigFloat.
 ## 8. Consolidation
 
 ### The Anosova domain (named in step 5)
+Done 2026-12-03 (decision 6). What follows is the reading, with the paths and line numbers of that day.
+
 All the copies that can be run agree [ran]:
 - `foldFreeFall` against the figures' `fold`: points agree to 8.3e-16, and the relabelling agrees on
   200 000 of 200 000 points.

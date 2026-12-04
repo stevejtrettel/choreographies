@@ -9,9 +9,9 @@
 // (the folded distance to the previous sample). Redrawn when the view changes or a
 // tile arrives; at a third of the resolution while dragging.
 
-import { foldFreeFall, unfoldWord, type Fold } from "../src/coords/anosova.ts";
+import { edgeDistance, foldFreeFall, permIndex, unfoldWord, type Fold } from "../src/coords/anosova.ts";
 import { censusPoint, type Box, type Census, type CensusPoint, type RGB } from "./census-map.ts";
-import { CensusColoring, hex, pack, permIndex, type PlaneColoring } from "./census-coloring.ts";
+import { CensusColoring, hex, pack, type PlaneColoring } from "./census-coloring.ts";
 import { attachPanZoom } from "./pan-zoom.ts";
 import { currentTheme, onThemeChange, type Theme } from "./theme.ts";
 
@@ -166,8 +166,7 @@ export class CensusPlane {
         px = f.x; py = f.y; pk = k;
         let col = colors.colorAt(f, size);
         if (this.showOutlines) {
-          const edge = Math.min(f.x, f.y, Math.abs(1 - Math.hypot(f.x + 0.5, f.y)));
-          if (edge < 0.7 * size) col = this.line;
+          if (edgeDistance(f.x, f.y) < 0.7 * size) col = this.line;
         }
         out[r * cols + c] = col;
       }

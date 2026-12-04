@@ -17,7 +17,7 @@
 import "../../viz/viz.css";
 import "../../viz/page.css";
 import {
-  Dop853, freeFallStart, initialState, NBodySystem, Rk4, TraceState, traceTo,
+  domainBoundary, Dop853, freeFallStart, inDomain, initialState, NBodySystem, Rk4, TraceState, traceTo,
   type InitialConditionSet, type SampleStatus, type Stepper,
 } from "../../src/index.ts";
 import { LineChart } from "../../viz/line-chart.ts";
@@ -148,14 +148,9 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
 }
 
-// --- the triangle: x ≥ 0, y ≥ 0, (x + 1/2)² + y² ≤ 1 (as in the free-fall example) -------------
+// --- the triangle: x ≥ 0, y ≥ 0, (x + 1/2)² + y² ≤ 1 (the Anosova domain, src/coords/anosova.ts) ---
 
-const inRegion = (x: number, y: number) => x >= 0 && y >= 0 && (x + 0.5) ** 2 + y * y <= 1;
-const boundary: [number, number][] = [[0, 0], [0.5, 0]];
-for (let k = 1; k <= 60; k++) {
-  const t = (k / 60) * (Math.PI / 3);
-  boundary.push([-0.5 + Math.cos(t), Math.sin(t)]);
-}
+const inRegion = inDomain, boundary = domainBoundary(60);
 // Li & Liao's equal-mass periodic free-fall orbits, as dots to click.
 const files = import.meta.glob<InitialConditionSet>("../../data/ics/li-liao-2018-free-fall.json", { eager: true, import: "default" });
 const table = Object.values(files)[0]!;

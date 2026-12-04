@@ -121,7 +121,7 @@ scope, interfaces, integrators, numbers, conventions, layout, open questions.
 Module by module through `src/` and the Julia core: what it computes, its conventions, whether its
 tests convince. Consolidations found here are done here, for example the Anosova-domain geometry
 (copied 3–5 times across `src/`, `viz/`, `figures/`, `examples/`) into one tested module in
-`src/coords/`.
+`src/coords/` (✅ 2026-12-03: `src/coords/anosova.ts`; [reading-pass.md](reading-pass.md), decision 6).
 
 ### 6. Docs (small to medium)
 
