@@ -11,7 +11,7 @@ time, in the order Steve chooses; each row is updated when its gap is filled.
 | Module | Kind | What the standard asks | Covered by (test file: what) | Gap |
 |---|---|---|---|---|
 | `integrate/dop853-coefficients.ts` | integrator we implement | order conditions | `dop853-coefficients`: rooted-tree counts; row sums; b order 8, estimators order 5 and 3, dense output order 7; the checker catches a 1e-12 error | — |
-| `integrate/dop853.ts` | integrator we implement | order; interface contract; forward–backward | `dop853`: fixed-step order 8; stage nodes; landing; dense output (order, ends exact, C¹, doesn't change the run); rewind; failures (blow-up, NaN, oversized first step); forward then backward | — |
+| `integrate/dop853.ts` | integrator we implement | order; interface contract; forward–backward | `dop853`: fixed-step order 8; stage nodes; landing, and the step after a landing (added 2026-12-03); dense output (order, ends exact, C¹, doesn't change the run); rewind; failures (blow-up, NaN, oversized first step); forward then backward | — |
 | `integrate/rk4.ts` | integrator we implement | the same | `rk4`: order 4; stage times; landing; dense output order; rewind; overflow; forward then backward; figure-eight closes with error ∝ h⁴ | — |
 | `integrate/events.ts` | events | located times against a closed form | `events`: zeros of cos t to dense-output accuracy; zero at a step end; double crossing with the slope, wide and narrow, forward and backward (added 2026-12-03) | — |
 | `integrate/sample.ts`, `trace.ts` | drivers | interface contract | `sample`, `trace`: against exact solutions; never change the steps (bitwise); failure status | — |
@@ -201,3 +201,6 @@ And three more from the reading pass's ranked findings (2026-12-03), each with a
 - Finding 3: `EventLocator` (`src/integrate/events.ts`) found no double crossing going backward: both
   the test on the slopes and the search for the extremum assumed t increases along the step. `events`,
   one test.
+- Finding 5: after a step cut short by `tLimit`, DOP853 (`src/integrate/dop853.ts`) proposed the next
+  step from the cut one: up to 8 extra steps per landing, and `stepTooSmall` after a limit one ulp
+  ahead. It now keeps the step proposed before the cut. `dop853`, two tests.

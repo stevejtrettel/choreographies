@@ -42,7 +42,7 @@ No finding below changes a published or plotted result. The problems are of thre
 | 2 | `landAtTime` can return "ok" with t past tLimit. Its 4 Newton corrections are not enough when Lemaître's step in s is long. The miss of 1.4e-11 exceeds `landedAt`'s 1e-12, so the step counts as short, and its t is after tLimit. | src/regularize/physical-time.ts:65–82 | [rerun] at tol 1e-4; [ran] 0 of about 54 000 landings at tol 1e-12, 1e-13 | latent at the project's tolerances. **Fixed 2026-12-03, and found to be worse than this: see decision 2.** |
 | 3 | `EventLocator` misses double crossings when integrating backward: the golden-section loop assumes a < b. | src/integrate/events.ts:131 | [rerun] | latent: every user integrates forward. **Fixed 2026-12-03: see decision 3.** |
 | 4 | The DOP853 step-size controller is barely tested. 9 of 12 one-line mutations to it pass all 156 tests; the other 3 are caught only by measured closing bounds downstream. Those bounds detect change, not error. | src/integrate/dop853.ts | [ran] | — |
-| 5 | After `step(tLimit)` with tLimit close ahead, DOP853's next h is at most 6× the clipped step. One ulp ahead, the next step returns `stepTooSmall`. | src/integrate/dop853.ts:240–245 | [rerun] | affects every exact landing, mildly (extra steps) |
+| 5 | After `step(tLimit)` with tLimit close ahead, DOP853's next h is at most 6× the clipped step. One ulp ahead, the next step returns `stepTooSmall`. | src/integrate/dop853.ts:240–245 | [rerun] | affects every exact landing, mildly (extra steps). **Fixed 2026-12-03: see decision 5.** |
 | 6 | The Anosova-domain geometry is in about 7 places across src, viz, figures, examples and test. All copies agree numerically. src has no membership predicate or boundary, which is why the copies exist. | §8 | [ran] | — |
 | 7 | Code that works but is never tested: the collinear Newton mode of `refineBrakeOrbit`, unequal-mass exact collisions, backward `PhysicalTimeStepper`, landing next to a collision, `sectionCoords` at a rotated line, `scaleToEnergy` mapping solutions to solutions. | various | [ran] each works | yes |
 | 8 | Input validation gaps in DOP853: `atol = 0` breaks it at a zero component; `hmax ≤ 0` or NaN is accepted (`hmax = -1` silently runs backward); `step(NaN)` acts as no limit. | src/integrate/dop853.ts | [rerun] | no caller does these |
@@ -98,7 +98,21 @@ numbered 9–11 there.
 4. **Finding 4:** write the independent truth that docs/plans/dop853.md §7 proposed: with compensation off,
    step and evaluation counts should match Hairer's Fortran exactly. This needs the Fortran built locally.
    Alternatively, accept "tested by downstream measured bounds" and say so in the audit.
-5. **Finding 5:** after a step clipped by tLimit, keep the h proposed before the clip (as RK4 does)?
+5. ~~**Finding 5:** after a step clipped by tLimit, keep the h proposed before the clip (as RK4 does)?~~
+   Done 2026-12-03.
+   - After an accepted step that tLimit cut short, the next h is the larger of the controller's
+     proposal from the cut step and the step it had proposed before the cut. A cut step that was
+     rejected and retried shorter is not a cut step any more, and nothing changes for it.
+   - Measured on 20 pairs of limits δ apart (oscillator and Kepler e = 0.9, tolerances 1e-6 to 1e-13):
+     each limit used to add 1.5 steps (δ = 1e-3) to 8 (δ = 1e-12); it now adds 0.55 to 0.78, for any δ.
+     The error at the end is the same or smaller. A limit one ulp ahead no longer leaves a step of
+     5e-15 that fails as `stepTooSmall`.
+   - `test/dop853.test.ts`, two tests that fail on the old code. The cross-language fixture is
+     unchanged, bit for bit (its runs are cut once, at their end).
+   - This is a difference from Hairer's code (docs/plans/dop853.md §6), which returns after its cut
+     step. For finding 4: a run to one end time still takes Hairer's steps.
+   - The measured values written beside tests that land more than once (`sample`, `trace`, the
+     regularized steppers) are from before this change and were not measured again; every bound holds.
 6. **Finding 6:** build `src/coords/anosova.ts` (§8) and move the copies onto it? This is the consolidation
    that step 5 names.
 7. **Finding 7:** turn the demonstrations into tests? Each is a few lines.

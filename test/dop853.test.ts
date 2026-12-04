@@ -203,6 +203,46 @@ test("C: step(tLimit) lands exactly, then reports reachedLimit", () => {
   assert.equal(stepper.t, tLimit);
 });
 
+test("C: a limit a few ulps ahead: the step lands, and the next step is the one that was proposed", () => {
+  // Before 2026-12-03 the step after a landing was proposed from the cut step alone (at most
+  // maxFactor = 6 times it): here 5e-15, and the step after that returned "stepTooSmall".
+  const p = harmonicOscillator(), stepper = adaptive(p, 1e-12);
+  stepper.reset(p.t0, p.y0);
+  assert.equal(integrateTo(stepper, 5), "reached");
+  const proposed = stepper.hNext, tLimit = 5 + 5 * Number.EPSILON; // one ulp of 5 ahead
+  assert.equal(stepper.step(tLimit), "ok");
+  assert.equal(stepper.t, tLimit);
+  assert.equal(stepper.hNext, proposed);
+  assert.equal(stepper.step(), "ok");
+  assert.ok(stepper.t - tLimit > 0.1, `the step after the landing: ${stepper.t - tLimit}`); // measured 0.20
+});
+
+test("C: a limit costs at most the one step it splits, however short the piece", () => {
+  // 20 pairs of limits, the second of each pair δ after the first, so every second landing is a
+  // step of length δ. A limit splits a step in two, so it should add at most one step.
+  // Before 2026-12-03 each limit added 1.6 (δ = 1e-3) to 7.6 (δ = 1e-12) steps, the step growing
+  // back by maxFactor at a time. Measured now: 0.60 per limit (oscillator), 0.70 (Kepler), any δ.
+  for (const [p, T, bound] of [[harmonicOscillator(), 20, 4e-9], [kepler(0.9), 6 * Math.PI, 2e-5]] as const) {
+    const free = adaptive(p, 1e-10), exact = new Float64Array(p.y0.length);
+    free.reset(p.t0, p.y0);
+    assert.equal(integrateTo(free, T), "reached");
+    p.exact!(T, exact);
+    for (const delta of [1e-3, 1e-6, 1e-9, 1e-12]) {
+      const stepper = adaptive(p, 1e-10), limits: number[] = [];
+      for (let k = 0; k < 20; k++) { const L = (T * (k + 0.5)) / 20; limits.push(L, L + delta); }
+      stepper.reset(p.t0, p.y0);
+      for (const L of [...limits, T]) assert.equal(integrateTo(stepper, L), "reached", `${p.name}, δ = ${delta}, limit ${L}`);
+      const extra = stepper.stats.accepted - free.stats.accepted;
+      assert.ok(extra <= limits.length, `${p.name}, δ = ${delta}: ${extra} extra steps for ${limits.length} limits`);
+      // And the answer is as good as without the limits. Measured, at tolerance 1e-10 and 2e-10:
+      // 2.2e-10 and 4.4e-10 (oscillator; 2.8e-10 and 5.6e-10 without limits), 1.2e-6 and 1.7e-6 (Kepler;
+      // 1.9e-6 and 2.7e-6 without).
+      const err = maxAbsDiff(stepper.y, exact);
+      assert.ok(err < bound, `${p.name}, δ = ${delta}: error at the end ${err}`);
+    }
+  }
+});
+
 test("C: an oversized first step is rejected, counted, and recovered from", () => {
   const p = kepler(0.9), stepper = adaptive(p, 1e-10), exact = new Float64Array(4);
   stepper.reset(p.t0, p.y0, 1, 3.0);

@@ -210,6 +210,7 @@ export class Dop853 implements Stepper {
     for (let rejections = 0; ;) {
       if (0.1 * Math.abs(h) <= Math.abs(this.tCur) * EPS) { this.h = h; return "stepTooSmall"; }
       const last = tLimit !== undefined && (this.tCur + 1.01 * h - tLimit) * dir > 0;
+      const hProposed = h; // the controller's step, before the limit cuts it
       if (last) h = tLimit - this.tCur;
 
       this.computeStages(h);
@@ -242,6 +243,10 @@ export class Dop853 implements Stepper {
           this.facOld = Math.max(err, 1e-4);
           if (Math.abs(hNew) > this.hmax) hNew = dir * this.hmax;
           if (this.rejectedLast) hNew = dir * Math.min(Math.abs(hNew), Math.abs(h)); // no growth right after a rejection
+          // A step cut short by tLimit says nothing against the step the controller had proposed
+          // (growth from the cut step is capped at maxFactor, so after a short one the proposal
+          // would be short too, and after one of a few ulps the next step would be too small).
+          if (last && Math.abs(hNew) < Math.abs(hProposed)) hNew = hProposed;
           this.h = hNew;
         }
         this.rejectedLast = false;
