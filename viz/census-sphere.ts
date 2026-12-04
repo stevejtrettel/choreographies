@@ -17,7 +17,7 @@ import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeome
 import { CSS2DObject, CSS2DRenderer } from "three/examples/jsm/renderers/CSS2DRenderer.js";
 
 import { ThreeBodyShape } from "../src/coords/shape.ts";
-import { COPIES, foldFreeFall, unfoldFreeFall, unfoldWord, type Fold } from "../src/ics/free-fall-symmetry.ts";
+import { COPIES, foldFreeFall, unfoldFreeFall, unfoldWord, type Fold } from "../src/coords/anosova.ts";
 import type { ArtCurves } from "./art-plane.ts";
 import { censusPoint, type Census, type RGB } from "./census-map.ts";
 import { CensusColoring, permIndex, type PlaneColoring } from "./census-coloring.ts";

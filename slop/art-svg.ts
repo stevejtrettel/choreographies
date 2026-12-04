@@ -9,7 +9,7 @@
 // pixel are left out. Writes output/art/syzygy-curves-<letters>.svg.
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { COPIES, unfoldFreeFall } from "../src/ics/free-fall-symmetry.ts";
+import { COPIES, unfoldFreeFall } from "../src/coords/anosova.ts";
 
 const opt = (k: string) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
 const LETTERS = Number(opt("letters") ?? 10), W = Number(opt("width") ?? 2400), WEIGHT = Number(opt("weight") ?? 1);

@@ -4,10 +4,10 @@
 // paper. A curve's split letter s is the number of letters at which it starts to divide
 // regions: with n letters the curves with s ≤ n are drawn, the early ones thick and the
 // later ones thinner. The curves live in the census triangle; each of the 12 copies of
-// the triangle (src/ics/free-fall-symmetry.ts) is drawn by mapping their points through
+// the triangle (src/coords/anosova.ts) is drawn by mapping their points through
 // that copy's Möbius map. Curves smaller than half a pixel on screen, or off it, are skipped.
 
-import { COPIES, unfoldFreeFall } from "../src/ics/free-fall-symmetry.ts";
+import { COPIES, unfoldFreeFall } from "../src/coords/anosova.ts";
 import type { Census, RGB } from "./census-map.ts";
 import { CensusPlane, type PlaneColoring, type PlanePoint } from "./census-plane.ts";
 import { attachPanZoom } from "./pan-zoom.ts";

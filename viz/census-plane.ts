@@ -1,6 +1,6 @@
 // The syzygy coloring of the whole plane (docs/plans/plane-coloring.md). Every point z,
 // as body 3's start (bodies 1, 2 at (∓1/2, 0)), is folded into the census triangle
-// (src/ics/free-fall-symmetry.ts); its census word there, relabeled back, is its own
+// (src/coords/anosova.ts); its census word there, relabeled back, is its own
 // word. Colored by viz/census-coloring.ts (true words, census words, or a blend of the
 // bodies' colors). Optionally outlines the 12 copies.
 //
@@ -9,7 +9,7 @@
 // (the folded distance to the previous sample). Redrawn when the view changes or a
 // tile arrives; at a third of the resolution while dragging.
 
-import { foldFreeFall, unfoldWord, type Fold } from "../src/ics/free-fall-symmetry.ts";
+import { foldFreeFall, unfoldWord, type Fold } from "../src/coords/anosova.ts";
 import { censusPoint, type Box, type Census, type CensusPoint, type RGB } from "./census-map.ts";
 import { CensusColoring, hex, pack, permIndex, type PlaneColoring } from "./census-coloring.ts";
 import { attachPanZoom } from "./pan-zoom.ts";

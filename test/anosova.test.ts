@@ -1,4 +1,4 @@
-// Tests for the free-fall symmetries (src/ics/free-fall-symmetry.ts).
+// Tests for the free-fall symmetries (src/coords/anosova.ts).
 //
 // Bounds (measured 2026-12-02). Rounding: 1e-15, a few units in the last place of coordinates and
 // of (x + 1/2)² + y² up to 1 (unit 2.2e-16).
@@ -8,7 +8,7 @@ import test from "node:test";
 
 import { SyzygyDetector } from "../src/coords/syzygy.ts";
 import { freeFallStart } from "../src/ics/free-fall.ts";
-import { COPIES, foldFreeFall, unfoldFreeFall, unfoldWord } from "../src/ics/free-fall-symmetry.ts";
+import { COPIES, foldFreeFall, unfoldFreeFall, unfoldWord } from "../src/coords/anosova.ts";
 import { NBodySystem } from "../src/model/nbody.ts";
 import { RegularizedStepper } from "../src/regularize/switching.ts";
 

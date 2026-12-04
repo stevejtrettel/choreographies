@@ -1,5 +1,5 @@
 // Coloring any start of the plane from the census (docs/plans/plane-coloring.md): fold it
-// into the census triangle (src/ics/free-fall-symmetry.ts), read its word from the census
+// into the census triangle (src/coords/anosova.ts), read its word from the census
 // tiles (viz/census-tiles.ts) at about the resolution the caller needs there, and color
 // it. Shared by the plane map (viz/census-plane.ts) and the shape sphere
 // (viz/census-sphere.ts).
@@ -8,7 +8,7 @@
 // which fetches the tiles the frame wanted. The tiles arrive later (onLoad), so a frame
 // drawn while `busy` may use coarser tiles in places: draw again when it isn't.
 
-import type { Fold } from "../src/ics/free-fall-symmetry.ts";
+import type { Fold } from "../src/coords/anosova.ts";
 import { beginningsOf, wordColor, type Beginnings, type Census, type RGB } from "./census-map.ts";
 import { CensusTiles, type Tile } from "./census-tiles.ts";
 import type { Theme } from "./theme.ts";
