@@ -15,8 +15,8 @@
 import { Census } from "./lib/census.ts";
 import { done, writeFigure } from "./lib/render.ts";
 import { drawDisc, rimLabels } from "./lib/shape-disc.ts";
-import { FONT, INK, INK_SOFT, PAPER, TEXT_WIDTH } from "./lib/style.ts";
-import { attrs, label, svgDocument } from "./lib/svg.ts";
+import { FONT, TEXT_WIDTH } from "./lib/style.ts";
+import { label, svgDocument } from "./lib/svg.ts";
 import { wordFill, type Coloring } from "./lib/word-color.ts";
 
 const args = process.argv.slice(2);
@@ -39,13 +39,11 @@ const out: string[] = [];
 [1, 2].forEach((k, i) => {
   const top = gap + 12 + i * (SMALL + gap + 12);
   out.push(...drawDisc(census, { left: smallLeft, top, diameter: SMALL, depth: k, fill: wordFill(COLORING, k), labelLetters: k }));
-  out.push(label(smallLeft + SMALL / 2, top - 5.5, k === 1 ? "\\text{first syzygy}" : "\\text{first two syzygies}", { anchor: "middle", size: FONT.small, fill: INK_SOFT }));
+  out.push(label(smallLeft + SMALL / 2, top - 5.5, `k = ${k}`, { anchor: "middle", size: FONT.label }));
 });
 // Every border up to DEPTH.
 out.push(...drawDisc(census, { left: bigLeft, top: bigTop, diameter: BIG, depth: DEPTH, fill: wordFill(COLORING, FILL_AT) }));
-out.push(...rimLabels(bigLeft, bigTop, BIG, FONT.small));
-out.push(`<circle${attrs({ cx: bigLeft + BIG / 2, cy: bigTop + BIG / 2, r: 1.5, fill: INK, stroke: PAPER, "stroke-width": 0.5 })}/>`);
-out.push(label(bigLeft + BIG / 2 + 5, bigTop + BIG / 2 - 5, "L", { size: FONT.label }));
+out.push(...rimLabels(bigLeft, bigTop, BIG, FONT.small, true));
 
 await writeFigure(`cylinder-disc-${STYLE}`, svgDocument(W, H, out.join("\n")));
 await done();

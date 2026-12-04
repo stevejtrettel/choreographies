@@ -99,7 +99,9 @@ const W = TEXT_WIDTH, H = TOP + MAIN_H + 11;
     out.push(`<rect${attrs({ x: X(x0), y: Y(y1), width: X(x1) - X(x0), height: Y(y0) - Y(y1), fill: "none", stroke: INK, "stroke-width": 0.5 })}/>`);
     out.push(label(X(x1) + 2.5, Y(y1) + 5.5, `\\text{${"ab"[k]}}`, { size: FONT.small }));
   });
-  out.push(label(X(0) - 1, Y(S) - 2.5, "L", { anchor: "middle", size: FONT.small, fill: INK_SOFT }));
+  // The corners, as in Fig. 2.
+  for (const [x, y] of [[0, 0], [0.5, 0], [0, S]] as const) out.push(`<circle${attrs({ cx: X(x), cy: Y(y), r: 1.4, fill: INK, stroke: PAPER, "stroke-width": 0.5 })}/>`);
+  out.push(label(X(0) + 3, Y(S) - 1, "L", { size: FONT.small, fill: INK_SOFT }));
   out.push(label(X(0) - 1, Y(0) + 8, "E", { anchor: "middle", size: FONT.small, fill: INK_SOFT }));
   out.push(label(X(0.5) + 1, Y(0) + 8, "B", { anchor: "middle", size: FONT.small, fill: INK_SOFT }));
 }

@@ -92,14 +92,14 @@ export function label(x: number, y: number, tex: string, options: TextOptions = 
     else run(tok, false, 0);
   }
   const a = attrs({
-    x, y, "font-size": size, "text-anchor": options.anchor ?? "start", fill: options.fill ?? INK,
+    x, y, "font-size": size, "text-anchor": options.anchor ?? "start",
     transform: options.rotate !== undefined ? `rotate(${n(options.rotate)} ${n(x)} ${n(y)})` : undefined,
   });
   const body = spans.join("");
   const halo = options.halo
     ? `<text${a} stroke="${PAPER}" stroke-width="${n(0.2 * size)}" stroke-linejoin="round" fill="${PAPER}">${body}</text>`
     : "";
-  return `${halo}<text${a}>${body}</text>`;
+  return `${halo}<text${a} fill="${options.fill ?? INK}">${body}</text>`;
 }
 
 /** A complete SVG file, `width` × `height` points, on white. */

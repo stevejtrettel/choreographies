@@ -91,7 +91,7 @@ export function wordFill(coloring: Exclude<Coloring, "syzygy">, k: number): (wor
   if (coloring === "last") return (word) => (word.length < k ? null : wash(Number(word[k - 1])));
   if (coloring === "checker") return (word) => {
     if (word.length < k) return null;
-    return glow(Number(word[k - 1]), parity(word, k) === 0 ? 0.86 : 0.46);
+    return glow(Number(word[k - 1]), parity(word, k) === 0 ? 0.9 : 0.6);
   };
   return (word) => (word.length < k ? null : shade(Number(word[0]), k === 1 ? 0.5 : 0.12 + 0.76 * address(word, k)));
 }
