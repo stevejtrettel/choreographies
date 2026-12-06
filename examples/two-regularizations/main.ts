@@ -9,7 +9,7 @@
 // Optional URL parameters: ?x=…&y=…&tol=<tolerance, both runs>&speed=<multiplier>
 
 import "../../viz/viz.css";
-import "../page.css";
+import "../../viz/page.css";
 import { freeFallStart, NBodySystem } from "../../src/index.ts";
 import { LineChart } from "../../viz/line-chart.ts";
 import { LiveOrbit } from "../../viz/live-orbit.ts";

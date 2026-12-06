@@ -24,7 +24,7 @@ import { Dop853 } from "../integrate/dop853.ts";
 import type { StepStats, StepStatus, Stepper } from "../integrate/types.ts";
 import type { NBodySystem } from "../model/nbody.ts";
 import { LeviCivitaPair } from "./levi-civita-pair.ts";
-import { CenterOfMassMotion, landAtTime, landedAt, sAtTime } from "./physical-time.ts";
+import { CenterOfMassMotion, landAtTime, sAtTime } from "./physical-time.ts";
 
 /** A pair of bodies [i, j], i < j. */
 export type Pair = readonly [number, number];
@@ -157,8 +157,9 @@ export class RegularizedStepper implements Stepper {
     else {
       status = stepper.step();
       if (status === "ok" && tLimit !== undefined && (stepper.y[pair.timeIndex]! - tLimit) * dir > 0) {
-        status = landAtTime(stepper, pair, tLimit, this.w);
-        landed = status === "ok" && landedAt(stepper.y[pair.timeIndex]!, tLimit);
+        const landing = landAtTime(stepper, pair, tLimit, this.w);
+        landed = landing === "landed";
+        status = landing === "landed" || landing === "short" ? "ok" : landing;
       }
     }
     this.statsData.evaluations += stepper.stats.evaluations - evaluations;

@@ -22,7 +22,7 @@
 // Optional URL parameters: ?x=…&y=…&speed=<time units per second>
 
 import "../../viz/viz.css";
-import "../page.css";
+import "../../viz/page.css";
 import { Dop853, freeFallStart, LemaitreThreeBody, NBodySystem, ThreeBodyShape } from "../../src/index.ts";
 import { OrbitView } from "../../viz/orbit-view.ts";
 import { ShapeSphereView, shapeMarkers, type Marker, type Vec3 } from "../../viz/shape-sphere-view.ts";

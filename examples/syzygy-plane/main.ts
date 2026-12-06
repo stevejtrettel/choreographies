@@ -7,7 +7,7 @@
 // URL: #x=…&y=…&s=…&L=…&c=true|census&o=1
 
 import "../../viz/viz.css";
-import "../page.css";
+import "../../viz/page.css";
 import { css, loadCensus } from "../../viz/census-map.ts";
 import { CensusPlane, type PlaneColoring, type PlanePoint } from "../../viz/census-plane.ts";
 import { currentTheme, onThemeChange } from "../../viz/theme.ts";

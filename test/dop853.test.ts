@@ -4,6 +4,9 @@
 //
 // Thresholds were calibrated on 2026-10-30 against a throwaway fixed-step
 // implementation of the same tableau; see the comments on each test.
+// Rechecked 2026-12-02 (unchanged); tests without a calibration have the measured
+// values beside them. Errors are bounded by about 10× the measurement; observed
+// orders by a range around the theoretical order.
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -97,12 +100,12 @@ test("B: stage nodes c are used correctly (explicit time dependence)", () => {
     return Math.abs(stepper.y[0]! - exact[0]!);
   };
   const e1 = err(0.4), e2 = err(0.2);
-  assert.ok(e2 < 1e-11, `local error at h=0.2: ${e2}`);
+  assert.ok(e2 < 1e-12, `local error at h=0.2: ${e2}`);
   assert.ok(Math.log2(e1 / e2) > 8, `local order ${Math.log2(e1 / e2)}`);
 });
 
 test("B: fixed steps forward then backward return to the start", () => {
-  // Calibration: 32 steps over one period and back: 1.3e-13.
+  // Calibration: 32 steps over one period and back: 1.3e-13. Time: measured 2.2e-16.
   const p = harmonicOscillator(), N = 32, h = p.period! / N;
   const forward = runFixed(p, h, N);
   const back = runFixed(p, h, N, -1, forward.t, Float64Array.from(forward.y));
@@ -188,7 +191,7 @@ test("C: adaptive forward then backward returns to the start", () => {
   const back = adaptive(p, 1e-12);
   back.reset(fwd.t, Float64Array.from(fwd.y), -1);
   assert.equal(integrateTo(back, p.t0), "reached");
-  assert.ok(maxAbsDiff(back.y, p.y0) < 1e-9, `error ${maxAbsDiff(back.y, p.y0)}`);
+  assert.ok(maxAbsDiff(back.y, p.y0) < 1e-9, `error ${maxAbsDiff(back.y, p.y0)}`); // measured 9.9e-11
 });
 
 test("C: step(tLimit) lands exactly, then reports reachedLimit", () => {
@@ -200,13 +203,53 @@ test("C: step(tLimit) lands exactly, then reports reachedLimit", () => {
   assert.equal(stepper.t, tLimit);
 });
 
+test("C: a limit a few ulps ahead: the step lands, and the next step is the one that was proposed", () => {
+  // Before 2026-12-03 the step after a landing was proposed from the cut step alone (at most
+  // maxFactor = 6 times it): here 5e-15, and the step after that returned "stepTooSmall".
+  const p = harmonicOscillator(), stepper = adaptive(p, 1e-12);
+  stepper.reset(p.t0, p.y0);
+  assert.equal(integrateTo(stepper, 5), "reached");
+  const proposed = stepper.hNext, tLimit = 5 + 5 * Number.EPSILON; // one ulp of 5 ahead
+  assert.equal(stepper.step(tLimit), "ok");
+  assert.equal(stepper.t, tLimit);
+  assert.equal(stepper.hNext, proposed);
+  assert.equal(stepper.step(), "ok");
+  assert.ok(stepper.t - tLimit > 0.1, `the step after the landing: ${stepper.t - tLimit}`); // measured 0.20
+});
+
+test("C: a limit costs at most the one step it splits, however short the piece", () => {
+  // 20 pairs of limits, the second of each pair δ after the first, so every second landing is a
+  // step of length δ. A limit splits a step in two, so it should add at most one step.
+  // Before 2026-12-03 each limit added 1.6 (δ = 1e-3) to 7.6 (δ = 1e-12) steps, the step growing
+  // back by maxFactor at a time. Measured now: 0.60 per limit (oscillator), 0.70 (Kepler), any δ.
+  for (const [p, T, bound] of [[harmonicOscillator(), 20, 4e-9], [kepler(0.9), 6 * Math.PI, 2e-5]] as const) {
+    const free = adaptive(p, 1e-10), exact = new Float64Array(p.y0.length);
+    free.reset(p.t0, p.y0);
+    assert.equal(integrateTo(free, T), "reached");
+    p.exact!(T, exact);
+    for (const delta of [1e-3, 1e-6, 1e-9, 1e-12]) {
+      const stepper = adaptive(p, 1e-10), limits: number[] = [];
+      for (let k = 0; k < 20; k++) { const L = (T * (k + 0.5)) / 20; limits.push(L, L + delta); }
+      stepper.reset(p.t0, p.y0);
+      for (const L of [...limits, T]) assert.equal(integrateTo(stepper, L), "reached", `${p.name}, δ = ${delta}, limit ${L}`);
+      const extra = stepper.stats.accepted - free.stats.accepted;
+      assert.ok(extra <= limits.length, `${p.name}, δ = ${delta}: ${extra} extra steps for ${limits.length} limits`);
+      // And the answer is as good as without the limits. Measured, at tolerance 1e-10 and 2e-10:
+      // 2.2e-10 and 4.4e-10 (oscillator; 2.8e-10 and 5.6e-10 without limits), 1.2e-6 and 1.7e-6 (Kepler;
+      // 1.9e-6 and 2.7e-6 without).
+      const err = maxAbsDiff(stepper.y, exact);
+      assert.ok(err < bound, `${p.name}, δ = ${delta}: error at the end ${err}`);
+    }
+  }
+});
+
 test("C: an oversized first step is rejected, counted, and recovered from", () => {
   const p = kepler(0.9), stepper = adaptive(p, 1e-10), exact = new Float64Array(4);
   stepper.reset(p.t0, p.y0, 1, 3.0);
   assert.equal(integrateTo(stepper, 2), "reached");
   assert.ok(stepper.stats.rejected >= 1, `rejected = ${stepper.stats.rejected}`);
   p.exact!(2, exact);
-  assert.ok(maxAbsDiff(stepper.y, exact) < 1e-8);
+  assert.ok(maxAbsDiff(stepper.y, exact) < 2e-9); // measured 2.9e-10
   // Evaluations: 1 (reset) + 12 per accepted step + 11 per rejected attempt.
   const s = stepper.stats;
   assert.equal(s.evaluations, 1 + 12 * s.accepted + 11 * s.rejected);
@@ -217,7 +260,8 @@ test("C: hmax bounds every step", () => {
   stepper.reset(p.t0, p.y0);
   let worst = 0;
   assert.equal(integrateTo(stepper, 2, () => { worst = Math.max(worst, stepper.t - stepper.tPrev); }), "reached");
-  assert.ok(worst <= hmax * (1 + 1e-12), `largest step ${worst}`);
+  // t = tPrev + h rounds by up to half a unit of t < 2, 1.1e-16 = 2.2e-15 hmax; measured 8.9e-16 hmax.
+  assert.ok(worst <= hmax * (1 + 1e-14), `largest step ${worst}`);
 });
 
 test("C: blow-up fails cleanly before the singularity, with a finite state", () => {
@@ -226,8 +270,8 @@ test("C: blow-up fails cleanly before the singularity, with a finite state", () 
   const status = integrateTo(stepper, 2);
   assert.ok(status === "stepTooSmall" || status === "tooManyRejections", `status ${status}`);
   // The numerical blow-up time differs from the exact one by about the tolerance
-  // (calibration: stops at 1 + 1.2e-11).
-  assert.ok(stepper.t < 1 + 1e-8, `t = ${stepper.t}`);
+  // 1e-10 (calibration: stops at 1 + 1.2e-11).
+  assert.ok(stepper.t < 1 + 1e-10, `t = ${stepper.t}`);
   assert.ok(stepper.y.every(Number.isFinite));
 });
 
@@ -254,7 +298,7 @@ test("C: components beyond errorDimension don't control the step", () => {
     assert.equal(integrateTo(stepper, 10), "reached");
     return stepper.stats.accepted;
   };
-  const restricted = steps(1), full = steps(2);
+  const restricted = steps(1), full = steps(2); // measured 22 and 955 steps
   assert.ok(restricted * 5 < full, `steps with errorDimension=1: ${restricted}, with 2: ${full}`);
 });
 
@@ -284,6 +328,7 @@ function denseLocalError(p: OdeProblem, t0: number, h: number): number {
 }
 
 test("D: dense output has local order 7 (error ~ h^8) on the harmonic oscillator", () => {
+  // Measured, h = 0.8, 0.4, 0.2: 1.4e-7, 5.5e-10, 2.2e-12 (orders 7.96, 7.98).
   const p = harmonicOscillator();
   const errs = [0.8, 0.4, 0.2].map((h) => denseLocalError(p, 0.3, h));
   for (let k = 1; k < errs.length; k++) {
@@ -322,7 +367,8 @@ test("D: the interpolant's derivative matches f at both ends of a step (C¹ acro
     const yBefore = Float64Array.from(stepper.y);
     assert.equal(stepper.step(), "ok");
     const a = stepper.tPrev, b = stepper.t, d = 1e-4 * (b - a);
-    // One-sided second-order differences: (3p(x) − 4p(x∓d) + p(x∓2d)) / (±2d).
+    // One-sided second-order differences: (3p(x) − 4p(x∓d) + p(x∓2d)) / (±2d). With d ≤ 5.5e-6 the
+    // truncation d²/3 · |p‴| is ~1e-11 and the rounding ~4 · 2.2e-16 · |y| / d ≲ 1e-9 (measured ≤ 3.1e-10).
     for (const [x, sgn, yx] of [[b, 1, stepper.y], [a, -1, yBefore]] as const) {
       stepper.interpolate(x, p0);
       stepper.interpolate(x - sgn * d, p1);
@@ -330,7 +376,7 @@ test("D: the interpolant's derivative matches f at both ends of a step (C¹ acro
       p.system.rhs(x, yx, f);
       for (let i = 0; i < 4; i++) {
         const fd = (3 * p0[i]! - 4 * p1[i]! + p2[i]!) / (2 * sgn * d);
-        assert.ok(Math.abs(fd - f[i]!) < 1e-6 * (1 + Math.abs(f[i]!)), `step ${k} end ${sgn} [${i}]: ${fd} vs ${f[i]}`);
+        assert.ok(Math.abs(fd - f[i]!) < 5e-9 * (1 + Math.abs(f[i]!)), `step ${k} end ${sgn} [${i}]: ${fd} vs ${f[i]}`);
       }
     }
   }
@@ -383,7 +429,7 @@ test("D: with error control, interpolated values are as accurate as the steps", 
       worstDense = Math.max(worstDense, maxAbsDiff(out, exact));
     }
   }
-  assert.ok(worstDense < 10 * worstStep, `dense ${worstDense} vs steps ${worstStep}`);
+  assert.ok(worstDense < 10 * worstStep, `dense ${worstDense} vs steps ${worstStep}`); // measured 6.3e-9 vs 4.7e-9
 });
 
 test("D: backward integration interpolates too", () => {
@@ -395,7 +441,7 @@ test("D: backward integration interpolates too", () => {
     const t = (stepper.tPrev + stepper.t) / 2;
     stepper.interpolate(t, out);
     p.exact!(t, exact);
-    assert.ok(maxAbsDiff(out, exact) < 1e-11);
+    assert.ok(maxAbsDiff(out, exact) < 1e-11); // measured ≤ 2.1e-12
   }
 });
 

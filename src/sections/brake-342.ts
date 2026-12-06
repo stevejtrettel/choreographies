@@ -2,7 +2,13 @@
 // momentum, energy E = −M^{5/3}/2. Initial conditions at rest: A = 3 at (−½, 0), B = 4 at (½, 0),
 // C = 2 at (x, y), scaled to the energy. The section is the maxima of the moment of inertia I.
 
-import { EventLocator, freeFallStart, LemaitreThreeBody, NBodySystem, PhysicalTimeStepper, RegularizedStepper, type Stepper } from "../index.ts";
+import { freeFallStart } from "../ics/free-fall.ts";
+import { EventLocator } from "../integrate/events.ts";
+import type { Stepper } from "../integrate/types.ts";
+import { NBodySystem } from "../model/nbody.ts";
+import { LemaitreThreeBody } from "../regularize/lemaitre.ts";
+import { PhysicalTimeStepper } from "../regularize/physical-time.ts";
+import { RegularizedStepper } from "../regularize/switching.ts";
 
 export const MASSES = [3, 4, 2];
 export const ENERGY = -(9 ** (5 / 3)) / 2;

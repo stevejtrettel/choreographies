@@ -1,7 +1,7 @@
 // The main page: one card per examples/<name>/meta.json.
 
 import "../viz/viz.css";
-import "./page.css";
+import "../viz/page.css";
 import "./gallery.css";
 
 interface Meta { title: string; description: string; order?: number }

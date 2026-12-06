@@ -10,7 +10,7 @@
 // Optional URL parameters: ?x=…&y=…&speed=<time units per second>
 
 import "../../viz/viz.css";
-import "../page.css";
+import "../../viz/page.css";
 import { LiveOrbit } from "../../viz/live-orbit.ts";
 import { currentTheme, onThemeChange } from "../../viz/theme.ts";
 

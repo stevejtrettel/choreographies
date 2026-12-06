@@ -5,6 +5,7 @@
 
 import { readFileSync } from "node:fs";
 
+import { DOMAIN_HEIGHT } from "../../src/index.ts";
 import { FONT, INK, PAPER } from "./style.ts";
 
 const fontFile = (name: string): string =>
@@ -22,6 +23,14 @@ export const n = (x: number, digits = 2): string => {
   const s = x.toFixed(digits);
   return s.includes(".") ? s.replace(/\.?0+$/, "") : s;
 };
+
+/**
+ * The outline of the Anosova domain (src/coords/anosova.ts) as path data: from E = (0, 0) along
+ * the axis to B = (1/2, 0), the arc about (−1/2, 0) up to L = (0, √3/2), and closed down the
+ * y-axis. X and Y take the plane to the page; `unit` is the length of 1 on the page.
+ */
+export const domainPath = (X: (x: number) => number, Y: (y: number) => number, unit: number): string =>
+  `M${n(X(0))},${n(Y(0))} L${n(X(0.5))},${n(Y(0))} A${n(unit)},${n(unit)} 0 0 0 ${n(X(0))},${n(Y(DOMAIN_HEIGHT))} Z`;
 
 const escape = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
@@ -83,14 +92,14 @@ export function label(x: number, y: number, tex: string, options: TextOptions = 
     else run(tok, false, 0);
   }
   const a = attrs({
-    x, y, "font-size": size, "text-anchor": options.anchor ?? "start", fill: options.fill ?? INK,
+    x, y, "font-size": size, "text-anchor": options.anchor ?? "start",
     transform: options.rotate !== undefined ? `rotate(${n(options.rotate)} ${n(x)} ${n(y)})` : undefined,
   });
   const body = spans.join("");
   const halo = options.halo
     ? `<text${a} stroke="${PAPER}" stroke-width="${n(0.2 * size)}" stroke-linejoin="round" fill="${PAPER}">${body}</text>`
     : "";
-  return `${halo}<text${a}>${body}</text>`;
+  return `${halo}<text${a} fill="${options.fill ?? INK}">${body}</text>`;
 }
 
 /** A complete SVG file, `width` × `height` points, on white. */

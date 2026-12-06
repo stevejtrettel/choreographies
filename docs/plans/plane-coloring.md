@@ -80,7 +80,7 @@ itself.
 
 ## 5. The page and the code
 
-- **`src/ics/free-fall-symmetry.ts`** (new): `foldFreeFall(x, y)` returns
+- **`src/ics/free-fall-symmetry.ts`** (new; since 2026-12-03 `src/coords/anosova.ts`): `foldFreeFall(x, y)` returns
   (x′, y′), the permutation, and whether it mirrored. Tests:
   - the folded point lies in the triangle;
   - folding is the identity there;

@@ -7,6 +7,10 @@
 //   node slop/refine-census.ts init <name> --spacing=h0 --levels=K [--window=x0,y0,x1,y1]
 //        [--letters=25] [--exclude=0.05] [--workers=8] [--job=1000] [--round=50000]
 //        [--max-seconds=60] [--dilate-levels=1] [--trust=gap|position]   (trust: census-core.ts; default gap)
+//        [--masses=2,2,1]   (any masses: the lattice is then (u, v) of the escape engine's disk,
+//                            slop/census-disc.ts; give --spacing as √2/2^L to sit on its level-L
+//                            lattice; the window defaults to the start domain's box; --exclude is
+//                            then the least shortest-over-longest side of a start's triangle)
 //   node slop/refine-census.ts run <name> [--hours=4.5]     (resumes; for a long run:
 //        nohup caffeinate -is node slop/refine-census.ts run <name> --hours=4.5 > /dev/null 2>&1 &)
 //   node slop/refine-census.ts status <name>
@@ -52,7 +56,8 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 
-import { censusStart, inRegion, REASONS, type CensusOptions } from "./census-core.ts";
+import { censusStart, censusState, inRegion, REASONS, type CensusOptions } from "./census-core.ts";
+import { discState, engineMasses, inStartDomain, sideRatio } from "./census-disc.ts";
 import { dirOf, readAll, readPlan, readRound, roundDir, rounds, type Config, type Job, type Line, type Plan, type Point } from "./refine-store.ts";
 
 const COMPLETE = REASONS.indexOf("complete");
@@ -62,9 +67,17 @@ function xy(c: Config, I: number, J: number): [number, number] {
   const hK = c.h0 / 2 ** c.levels;
   return [c.window[0] + I * hK, c.window[1] + J * hK];
 }
-/** A start we compute: inside the region, not on y = 0 (collinear), outside the excluded disk. */
+/**
+ * A start we compute. Anosova chart: inside the region, not on y = 0 (collinear), outside the
+ * excluded disk. Disc chart: inside the start domain, its triangle's sides not too unequal.
+ */
+const scratch = new Float64Array(12);
 function wanted(c: Config, I: number, J: number): boolean {
   const [x, y] = xy(c, I, J);
+  if (c.chart === "disc") {
+    const m = engineMasses(c.masses!);
+    return inStartDomain(x, y, m) && sideRatio(discState(x, y, m, scratch)) >= c.exclude;
+  }
   return inRegion(x, y) && y > 0 && Math.hypot(x - 0.5, y) >= c.exclude;
 }
 const validated = (I: number, J: number) => (((I * 73856093) ^ (J * 19349663)) >>> 0) % 100 === 0;
@@ -73,7 +86,8 @@ const validated = (I: number, J: number) => (((I * 73856093) ^ (J * 19349663)) >
 
 if (!isMainThread) {
   const { config, name } = workerData as { config: Config; name: string };
-  const base: CensusOptions = { energy: config.energy, first: config.letters, tMax: config.tMax, regularize: config.regularize, validate: false, maxSeconds: config.maxSeconds, trust: config.trust ?? "position" };
+  const masses = config.chart === "disc" ? engineMasses(config.masses!) : undefined;
+  const base: CensusOptions = { energy: config.energy, first: config.letters, tMax: config.tMax, regularize: config.regularize, validate: false, maxSeconds: config.maxSeconds, trust: config.trust ?? "position", ...(masses ? { masses } : {}) };
   parentPort!.on("message", ({ round, job }: { round: number; job: Job }) => {
     const dir = roundDir(name, round), part = new URL(`job-${job.id}.jsonl.part`, dir);
     const have = new Set<string>();
@@ -86,7 +100,8 @@ if (!isMainThread) {
       const [x, y] = xy(config, I, J);
       let line: Line;
       try {
-        const r = censusStart(x, y, { ...base, validate: validated(I, J) });
+        const options = { ...base, validate: validated(I, J) };
+        const r = masses ? censusState(discState(x, y, masses), options) : censusStart(x, y, options);
         line = { I, J, k, w: r.word, r: REASONS.indexOf(r.reason), t: r.tTrust };
         if (r.check) line.v = [r.check.letters, r.check.agree ? 1 : 0];
       } catch (err) {
@@ -362,7 +377,10 @@ function status(name: string): void {
 
 function init(name: string, args: string[]): void {
   const opt = (k: string) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
-  const window = (opt("window")?.split(",").map(Number) ?? [0, 0, 0.5, Math.sqrt(3) / 2]) as [number, number, number, number];
+  const masses = opt("masses")?.split(",").map(Number) as [number, number, number] | undefined;
+  if (masses && !(masses.length === 3 && masses.every((m) => m > 0))) throw new Error("--masses needs three positive numbers");
+  const R = Math.SQRT2, box: [number, number, number, number] = masses ? (masses[0] === masses[1] ? [-R, -R, R, 0] : [-R, -R, R, R]) : [0, 0, 0.5, Math.sqrt(3) / 2];
+  const window = (opt("window")?.split(",").map(Number) ?? box) as [number, number, number, number];
   const h0 = Number(opt("spacing")), levels = Number(opt("levels"));
   if (!(h0 > 0) || !(Number.isInteger(levels) && levels >= 0)) throw new Error("init needs --spacing=h0 and --levels=K");
   if (levels > 7) throw new Error("at most 7 levels: cellKey keeps the level in 3 bits");
@@ -374,6 +392,7 @@ function init(name: string, args: string[]): void {
     energy: -1, tMax: 200, regularize: true, trust: opt("trust") === "position" ? "position" : "gap",
     cols0: Math.floor((window[2] - window[0]) / h0 + 1e-9) + 1, rows0: Math.floor((window[3] - window[1]) / h0 + 1e-9) + 1,
     created: new Date().toISOString(),
+    ...(masses ? { chart: "disc" as const, masses } : {}),
   };
   mkdirSync(dirOf(name), { recursive: true });
   writeFileSync(new URL("config.json", dirOf(name)), JSON.stringify(config, null, 2));

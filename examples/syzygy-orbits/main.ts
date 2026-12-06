@@ -17,7 +17,7 @@
 // Optional URL parameters: ?x=…&y=…&L=<letters>&speed=<multiplier>
 
 import "../../viz/viz.css";
-import "../page.css";
+import "../../viz/page.css";
 import { freeFallStart, NBodySystem } from "../../src/index.ts";
 import { CensusMap, css, loadCensus, type CensusPoint } from "../../viz/census-map.ts";
 import { CensusControls } from "../../viz/census-controls.ts";

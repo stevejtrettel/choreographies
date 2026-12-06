@@ -8,6 +8,7 @@
 | Document | What it is | Status |
 |---|---|---|
 | [refactor.md](plans/refactor.md) | Reorganize the repository by role: live (TS) / offline (Julia, TS) / glue (Python); src, draw, viz, pages, figures, tools, compute; data vs output, large data outside git; phases 0–6 | **plan, agreed in outline** |
+| [above-computation.md](plans/above-computation.md) | The layer above computation: what directs runs of many orbits, running overnight, testing small conjectures, and cleaning, packing and drawing the results. What exists (measured), requirements, proposed pieces, trials to run first | **draft for Steve** (2026-12-03) |
 | [plan.md](plans/plan.md) | Overall plan: principles, architecture, modules, milestones | **current** |
 | [papers.md](plans/papers.md) | The target papers (brake orbits and syzygies; Jacobi–Maupertuis diameter) and what they need from the code | current |
 | [literature.md](plans/literature.md) | Literature sweep: formulas, algorithms, reference values for tests | reference |
@@ -34,3 +35,6 @@
 | [raw indexing](decisions/2026-10-30-raw-indexing.md) | Flat `Float64Array`s with index arithmetic; positions `[x0, y0, x1, y1, …]` |
 | [conventions and objects](decisions/2026-10-30-conventions-and-objects.md) | Montgomery's signs (`U > 0`, `L = K + U`, `H = K − U`); descriptive names; mathematical things are objects |
 | [integrator interface](decisions/2026-10-30-integrator-interface.md) | `OdeSystem`, `Stepper`, drivers; events land exactly or by interpolation |
+| [layout and arrows](decisions/2026-12-01-layout-and-arrows.md) | Two libraries (`src/`, `compute/`); one role per folder; imports run one way; nothing imports `slop/` |
+| [slop rule](decisions/2026-12-01-slop.md) | Unreviewed code stays in `slop/`; pieces leave only when promoted, reviewed and rewritten |
+| [data rules](decisions/2026-12-01-data.md) | `data/` committed and needed, `output/` disposable, big data outside git |

@@ -5,7 +5,11 @@
 // start, and optionally the outline of another map's window. Hover and click report the
 // grid point under the mouse.
 
+import { DOMAIN_HEIGHT, domainBoundary } from "../src/coords/anosova.ts";
 import { currentTheme, onThemeChange, type Theme } from "./theme.ts";
+
+/** The triangle's boundary from E round to L (src/coords/anosova.ts). */
+const BOUNDARY = domainBoundary(120);
 
 /** One placement of the masses: masses[k] at body k (A, B, C). */
 export interface DecayMapPanel {
@@ -198,8 +202,8 @@ export class DecayMapView {
     ctx.strokeStyle = th.dark ? "rgba(255,255,255,0.45)" : "rgba(11,11,11,0.4)";
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(X(0), Y(Math.sqrt(3) / 2)); ctx.lineTo(X(0), Y(0)); ctx.lineTo(X(0.5), Y(0));
-    for (let k = 0; k <= 120; k++) { const a = (Math.PI / 3) * (k / 120); ctx.lineTo(X(-0.5 + Math.cos(a)), Y(Math.sin(a))); }
+    ctx.moveTo(X(0), Y(DOMAIN_HEIGHT));
+    for (const [x, y] of BOUNDARY) ctx.lineTo(X(x), Y(y));
     ctx.stroke();
     if (this.box) {
       const [bx0, by0, bx1, by1] = this.box;

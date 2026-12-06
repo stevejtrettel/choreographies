@@ -8,7 +8,7 @@
 // tori: compute every torus in a worker anyway, as the pages without stored tori do).
 
 import "../viz.css";
-import "../../examples/page.css";
+import "../page.css";
 import "./demo.css";
 import { initialLook, look, onLook, setLook } from "./look.ts";
 import { OrbitPanel, type Stop } from "./orbit-panel.ts";

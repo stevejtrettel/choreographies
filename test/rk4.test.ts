@@ -1,4 +1,8 @@
 // Tests for the fixed-step RK4 stepper (src/integrate/rk4.ts).
+//
+// Bounds (calibration comments rechecked 2026-12-02). Observed orders: a range around the theoretical
+// order, with the errors beside each test. Errors: about 10× the calibration. Other thresholds are
+// sanity checks, with the measured value beside them.
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -68,13 +72,14 @@ test("stage times are right (explicit time dependence): order 4", () => {
 
 test("backward integration retraces forward integration (up to the global error)", () => {
   // RK4 is not symmetric, so going forward and back returns only to within the
-  // global error, not roundoff. Calibration: 8.7e-9.
+  // global error, not roundoff. Calibration: 8.7e-9. Time: 40 steps of 0.05 out and back, each
+  // rounding t ≤ 2 by at most 2.2e-16, so ≤ 1.8e-14 (measured 3.2e-16).
   const p = harmonicOscillator(), h = 0.05, N = 40;
   const fwd = run(p, h, N), back = new Rk4(p.system);
   back.reset(fwd.t, fwd.y, -1, h);
   for (let k = 0; k < N; k++) assert.equal(back.step(), "ok");
-  assert.ok(Math.abs(back.t - p.t0) < 1e-12);
-  assert.ok(maxAbsDiff(back.y, p.y0) < 2e-8, `${maxAbsDiff(back.y, p.y0)}`);
+  assert.ok(Math.abs(back.t - p.t0) < 2e-14);
+  assert.ok(maxAbsDiff(back.y, p.y0) < 1e-7, `${maxAbsDiff(back.y, p.y0)}`);
 });
 
 test("step(tLimit) lands exactly, without leaving a sliver of a step; then reachedLimit", () => {
@@ -130,7 +135,8 @@ test("interpolation: exact at the endpoints, slope f at both ends, and it doesn'
   assert.deepEqual([...a.y], [...b.y], "interpolating changes nothing (bitwise)");
   a.interpolate(a.t, out);
   assert.deepEqual([...out], [...a.y]);
-  // Slope by central differences at the ends ≈ f(y).
+  // Slope by one-sided differences at the ends ≈ f(y). With d = 1e-6 the truncation is d/2 · |y″| ≤ 5e-7
+  // and the rounding ~2e-16 / d = 2e-10 (measured ≤ 4.2e-7).
   const d = 1e-6, lo = new Float64Array(2), hi = new Float64Array(2), f = new Float64Array(2);
   for (const [t0, t1, at] of [[a.tPrev, a.tPrev + d, a.tPrev], [a.t - d, a.t, a.t]] as const) {
     a.interpolate(t0, lo); a.interpolate(t1, hi); a.interpolate(at, out);
@@ -161,14 +167,14 @@ test("overflow is reported as nonFinite, keeping the last finite state; drivers 
   let status: string = "ok";
   for (let k = 0; k < 50 && status === "ok"; k++) status = stepper.step();
   assert.equal(status, "nonFinite");
-  assert.ok(Number.isFinite(stepper.y[0]!) && stepper.t < 2);
+  assert.ok(Number.isFinite(stepper.y[0]!) && stepper.t < 2); // stops at t = 1.25, y = 4.1e11
   // traceTo emits a bounded number of samples even across steps that jump by 1e60.
   let samples = 0;
   const s4 = new Rk4(p.system), t4 = new TraceState(1);
   s4.reset(0, p.y0, 1, 0.25);
   t4.begin(0, p.y0);
   traceTo(s4, 10, t4, () => { samples += 1; }, { ds: 0.1, dtMax: 0.1, positions: 1, maxSamplesPerStep: 1000 });
-  assert.ok(samples < 10_000, `${samples} samples`);
+  assert.ok(samples < 10_000, `${samples} samples`); // measured 2035
   // sampleAt and traceTo return the status instead of looping.
   const out = new Float64Array(1), s2 = new Rk4(p.system);
   s2.reset(0, p.y0, 1, 0.25);
@@ -181,7 +187,7 @@ test("overflow is reported as nonFinite, keeping the last finite state; drivers 
 
 test("figure-eight: closes after one period, error falling like h^4", () => {
   // Calibration (one period 2π, N steps): N=500: 1.8e-7, N=1000: 9.5e-9, N=2000: 5.5e-10;
-  // orders 4.22, 4.12 (still approaching 4).
+  // orders 4.22, 4.12 (still approaching 4). The bound on N = 2000 is 3.7× its error.
   const p = figureEight();
   const errs = [500, 1000, 2000].map((N) => maxAbsDiff(run(p, p.period! / N, N).y, p.y0));
   for (const o of orders(errs)) assert.ok(o > 3.8 && o < 4.4, `observed order ${o} (errors ${errs})`);

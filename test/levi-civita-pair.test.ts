@@ -1,5 +1,10 @@
 // Tests for the three-body problem with one pair Levi-Civita regularized
 // (src/regularize/levi-civita-pair.ts), for each of the three pairs.
+//
+// Bounds (measured 2026-12-02). Round trips and starting values: 1e-15 and 1e-14, rounding (a few
+// units in the last place of values up to 1, and of Kepler energies of a few). Integrated values, at
+// tolerance 1e-13: about 10× the largest error measured at tolerance 1e-13 or 2e-13 (the errors about
+// double between the two).
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -38,6 +43,7 @@ test("round trip Cartesian → regularized → Cartesian; h is the pair's Kepler
   for (const [i, j] of PAIRS) {
     const { system, w0 } = regularize(masses, [i, j], y), back = new Float64Array(12);
     system.toCartesian(w0, back);
+    // Measured: round trip 1.1e-16, h 8.9e-16, constraint 1.3e-15.
     for (let k = 0; k < 12; k++) close(back[k]!, y[k]!, 1e-15, `pair ${i}${j}, component ${k}`);
     const q = Float64Array.of(y[2 * j]! - y[2 * i]!, y[2 * j + 1]! - y[2 * i + 1]!);
     const v = Float64Array.of(y[6 + 2 * j]! - y[6 + 2 * i]!, y[6 + 2 * j + 1]! - y[6 + 2 * i + 1]!);
@@ -56,6 +62,7 @@ test("figure-eight: every pair's system matches plain DOP853 at the same physica
     const plain = new Dop853(nbody, { rtol: 1e-13, atol: 1e-13 });
     plain.reset(0, y0);
     while (plain.t < t) assert.equal(plain.step(t), "ok");
+    // Measured: state 4.5e-12, constraint 1.7e-12 (9.6e-12 and 3.5e-12 at tolerance 2e-13).
     for (let k = 0; k < 12; k++) close(y[k]!, plain.y[k]!, 1e-10, `pair ${pair}, component ${k} at t = ${t}`);
     close(system.constraint(reg.y), 0, 1e-11, `pair ${pair}, constraint`);
   }
@@ -80,8 +87,9 @@ test("isosceles free fall: each pair collides head-on; its system goes through, 
     system.toCartesian(reg.y, y);
     assert.ok(reg.y[0]! < 0, `pair ${i}${j}: z went through 0 to the other sheet: z = ${reg.y[0]}`);
     assert.ok(reg.y[8]! > plain.t, `pair ${i}${j}: past where plain integration stopped`);
-    close(system.constraint(reg.y), 0, 1e-10, `pair ${i}${j}, constraint`);
-    close(nbody.energy(y.subarray(0, 6), y.subarray(6)), E, 1e-10, `pair ${i}${j}, energy of the Cartesian state`);
+    // Measured: constraint 1.9e-13, energy 3.2e-13 (3.9e-13, 6.6e-13 at tolerance 2e-13); symmetry 0.
+    close(system.constraint(reg.y), 0, 5e-12, `pair ${i}${j}, constraint`);
+    close(nbody.energy(y.subarray(0, 6), y.subarray(6)), E, 5e-12, `pair ${i}${j}, energy of the Cartesian state`);
     close(y[2 * i]!, -y[2 * j]!, 1e-12, `pair ${i}${j}: x_i = −x_j`);
     close(y[2 * i + 1]!, y[2 * j + 1]!, 1e-12, `pair ${i}${j}: y_i = y_j`);
     close(y[2 * k]!, 0, 1e-12, `pair ${i}${j}: x_k = 0`);
@@ -97,6 +105,9 @@ test("tidal ratio: tiny with the third body far away, of order 1 with it next to
     return system.tidalRatio(w0);
   };
   // Far away the tidal pull is ≈ 2 m3 r12 / R³ (along the line): ratio ≈ 2 m3 r12³ / (μ R³) = 1e-6 at R = 100.
-  close(ratio(100, 0), 1e-6, 1e-8, "R = 100");
+  // Exactly, m3 [(R − r12/2)⁻² − (R + r12/2)⁻²] = 2 m3 r12 R / (R² − r12²/4)²: relative excess
+  // r12²/(2R²) = 5e-5, so 5e-11 (measured 5.0e-11).
+  close(ratio(100, 0), 1e-6, 5e-10, "R = 100");
+  // Measured: 1.05.
   assert.ok(ratio(0, 0.6) > 1, `next to the pair: ${ratio(0, 0.6)}`);
 });

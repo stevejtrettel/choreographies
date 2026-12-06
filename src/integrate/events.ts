@@ -8,7 +8,9 @@
 //   - with no sign change, the slope of g at both ends (if given) can reveal a
 //     double crossing (g goes out and back within the step): the extremum
 //     between them is located, and if g changes sign there, both roots are found.
-// Roots are reported in time order. A zero exactly at the end of a step is
+// Roots are reported in the order the integration passes them (time order going
+// forward, the reverse going backward), each with the direction of the sign
+// change as the integration sees it. A zero exactly at the end of a step is
 // reported once, with that step.
 
 import type { Stepper } from "./types.ts";
@@ -22,7 +24,10 @@ export interface EventFunction {
 
 export interface Crossing {
   readonly t: number;
-  /** +1 if g goes from negative to positive, −1 the other way. */
+  /**
+   * +1 if g goes from negative to positive along the integration, −1 the other way.
+   * Integrating backward, that is the opposite of its change with increasing t.
+   */
   readonly direction: 1 | -1;
   /** The state at t (dense output). A new array. */
   readonly y: Float64Array;
@@ -57,7 +62,7 @@ export class EventLocator {
     return this.gLast;
   }
 
-  /** After an accepted step of `stepper`: the crossings in (tPrev, t], in time order. */
+  /** After an accepted step of `stepper`: the crossings in (tPrev, t], in the order the step passes them. */
   scan(stepper: Stepper): Crossing[] {
     const a = stepper.tPrev, b = stepper.t;
     if (a !== this.tLast) throw new Error(`EventLocator.scan: expected a step starting at ${this.tLast}, got [${a}, ${b}]`);
@@ -87,9 +92,11 @@ export class EventLocator {
     }
     // Same sign at both ends. If the slopes point back toward zero from both
     // ends (g moves toward zero at a and comes back from it at b), g may cross
-    // and recross: find the extremum and check its sign.
-    if (Number.isFinite(sa) && Number.isFinite(sb) && sa * ga < 0 && sb * gb > 0) {
-      const m = this.extremum(at, a, b, ga > 0);
+    // and recross: find the extremum and check its sign. The slopes are dg/dt,
+    // so along a backward step (b < a) g changes at minus the slope.
+    const along = b > a ? 1 : -1;
+    if (Number.isFinite(sa) && Number.isFinite(sb) && along * sa * ga < 0 && along * sb * gb > 0) {
+      const m = this.extremum(at, Math.min(a, b), Math.max(a, b), ga > 0);
       const gm = at(m);
       if ((gm < 0) !== (ga < 0) && gm !== 0) {
         report(this.root(at, a, ga, m, gm), ga < 0 ? 1 : -1);
@@ -122,7 +129,7 @@ export class EventLocator {
   }
 
   /**
-   * Golden-section search for the minimum (or maximum) of g on [a, b]: it
+   * Golden-section search for the minimum (or maximum) of g on [a, b], a < b: it
    * minimizes f = ±g, and stops early once f < 0, i.e. once g has crossed zero.
    */
   private extremum(at: (t: number) => number, a: number, b: number, minimum: boolean): number {

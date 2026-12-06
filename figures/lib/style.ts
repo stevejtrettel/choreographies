@@ -49,7 +49,7 @@ export const rgb = (color: string): [number, number, number] =>
 // steps of lightness look equal and changing lightness does not shift the hue.
 
 /** "#rrggbb" → OKLab [L, a, b]. */
-function toOklab(color: string): [number, number, number] {
+export function toOklab(color: string): [number, number, number] {
   const [r, g, b] = rgb(color).map((v) => { const u = v / 255; return u <= 0.04045 ? u / 12.92 : ((u + 0.055) / 1.055) ** 2.4; }) as [number, number, number];
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
   const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
@@ -58,7 +58,7 @@ function toOklab(color: string): [number, number, number] {
 }
 
 /** OKLab → [r, g, b] in 0–255 (clipped to what a screen can show). */
-function fromOklab(L: number, a: number, b: number): [number, number, number] {
+export function fromOklab(L: number, a: number, b: number): [number, number, number] {
   const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
   const linear = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s];
   return linear.map((x) => { const u = Math.min(1, Math.max(0, x)); return Math.round(255 * (u <= 0.0031308 ? 12.92 * u : 1.055 * u ** (1 / 2.4) - 0.055)); }) as [number, number, number];

@@ -5,7 +5,7 @@
 // URL: ?scene=island|eight, ?run=<name>, ?q=<quantity>, ?proj=a,b, ?sel=id,id,…
 
 import "../../viz/viz.css";
-import "../../examples/page.css";
+import "../../viz/page.css";
 import { SCENES, type Index, type Result } from "./scenes.ts";
 
 const P = new URLSearchParams(location.search);

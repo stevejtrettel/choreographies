@@ -6,15 +6,13 @@
 
 import { existsSync, readFileSync } from "node:fs";
 
+import { DOMAIN_HEIGHT } from "../../src/index.ts";
 import { decodePng } from "./png.ts";
 
 const DIR = new URL("../../data/census/", import.meta.url);
 /** The height of the Anosova domain, √3/2: the square the tiles cover has this side. */
-export const S = Math.sqrt(3) / 2;
+export const S = DOMAIN_HEIGHT;
 const TILE = 256;
-
-/** Is (x, y) in the Anosova domain x ≥ 0, y ≥ 0, (x + 1/2)² + y² ≤ 1? */
-export const inDomain = (x: number, y: number): boolean => x >= 0 && y >= 0 && (x + 0.5) ** 2 + y * y <= 1;
 
 export class Census {
   /** The words, by index. A word stops where its letters stopped being trusted. */

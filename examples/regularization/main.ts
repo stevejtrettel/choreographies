@@ -45,7 +45,7 @@
 // Optional URL parameters: ?mode=2|3|switch|compare|lemaitre|compare3&l=<fraction 0..1>&x3=…&y3=…&clock=t|s&speed=<multiplier>
 
 import "../../viz/viz.css";
-import "../page.css";
+import "../../viz/page.css";
 import {
   Dop853, fromLeviCivita, LemaitreThreeBody, LeviCivitaPair, NBodySystem, pairRatio, PhysicalTimeStepper, RegularizedKepler,
   RegularizedStepper, ThreeBodyShape, toLeviCivita, type OdeSystem, type Pair,

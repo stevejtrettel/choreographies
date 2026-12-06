@@ -16,29 +16,17 @@ import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 import { CSS2DObject, CSS2DRenderer } from "three/examples/jsm/renderers/CSS2DRenderer.js";
 
-import { ThreeBodyShape } from "../src/coords/shape.ts";
-import { COPIES, foldFreeFall, unfoldFreeFall, unfoldWord, type Fold } from "../src/ics/free-fall-symmetry.ts";
+import { COPIES, foldFreeFall, permIndex, planeOfShape, shapeOfPlane, unfoldFreeFall, unfoldWord, type Fold } from "../src/coords/anosova.ts";
 import type { ArtCurves } from "./art-plane.ts";
 import { censusPoint, type Census, type RGB } from "./census-map.ts";
-import { CensusColoring, permIndex, type PlaneColoring } from "./census-coloring.ts";
+import { CensusColoring, type PlaneColoring } from "./census-coloring.ts";
 import type { PlanePoint } from "./census-plane.ts";
 import { currentTheme, onThemeChange } from "./theme.ts";
 
 const TEX_W = 2048, TEX_H = 1024;
-const SHAPE = new ThreeBodyShape([1, 1, 1]);
 
-/** The shape s (unit vector) of the start with body 3 at (x, y). */
-function shapeOf(x: number, y: number, out: [number, number, number]): [number, number, number] {
-  SHAPE.shape(Float64Array.of(-0.5, 0, 0.5, 0, x, y), out);
-  return out;
-}
-/** The plane point z of shape s: the configuration moved so bodies 1, 2 are at (∓1/2, 0). */
-const q = new Float64Array(6);
-function planeOf(s: ArrayLike<number>): [number, number] {
-  SHAPE.configuration(s, 1, q);
-  const ux = q[2]! - q[0]!, uy = q[3]! - q[1]!, vx = q[4]! - q[0]!, vy = q[5]! - q[1]!, n = ux * ux + uy * uy;
-  return [-0.5 + (vx * ux + vy * uy) / n, (vy * ux - vx * uy) / n];
-}
+// The shape s (a unit vector) of the start with body 3 at (x, y) is shapeOfPlane(x, y), and
+// the plane point of a shape is planeOfShape(s) (src/coords/anosova.ts).
 const toDisplay = (s: ArrayLike<number>, r = 1) => new THREE.Vector3(r * s[0]!, r * s[2]!, -r * s[1]!);
 const fromDisplay = (p: THREE.Vector3): [number, number, number] => { const n = p.length(); return [p.x / n, -p.z / n, p.y / n]; };
 /** Stroke width (px) of a curve with split letter s, as on the art page but finer. */
@@ -165,7 +153,7 @@ export class CensusSphere {
     const zAt = (i: number, j: number): [number, number] => {
       const phi = (2 * Math.PI * (i + 0.5)) / TEX_W, theta = (Math.PI * (j + 0.5)) / TEX_H;
       p.set(-Math.cos(phi) * Math.sin(theta), Math.cos(theta), Math.sin(phi) * Math.sin(theta));
-      return planeOf(fromDisplay(p));
+      return planeOfShape(fromDisplay(p));
     };
     for (let j = 0; j < TEX_H; j++) for (let i = 0; i < TEX_W; i++) {
       const [x, y] = zAt(i, j), k = j * TEX_W + i;
@@ -221,15 +209,15 @@ export class CensusSphere {
         const o = art.start[i]!, len = art.length[i]!, sp = art.split[i]!;
         for (const { perm, mirrored } of COPIES) {
           // Skip curves smaller than a texel on the sphere (from their ends and bounding circle).
-          unfoldFreeFall(art.cx[i]!, art.cy[i]!, perm, mirrored, z); const c0 = toDisplay(shapeOf(z[0], z[1], s));
-          unfoldFreeFall(art.cx[i]! + art.r[i]!, art.cy[i]!, perm, mirrored, z); const c1 = toDisplay(shapeOf(z[0], z[1], s));
+          unfoldFreeFall(art.cx[i]!, art.cy[i]!, perm, mirrored, z); const c0 = toDisplay(shapeOfPlane(z[0], z[1], s));
+          unfoldFreeFall(art.cx[i]! + art.r[i]!, art.cy[i]!, perm, mirrored, z); const c1 = toDisplay(shapeOfPlane(z[0], z[1], s));
           if (c0.distanceTo(c1) < minAngle) continue;
           let list = bySplit.get(sp);
           if (!list) { list = []; bySplit.set(sp, list); }
           let prev: THREE.Vector3 | null = null;
           for (let k = o; k < o + len; k++) {
             unfoldFreeFall(art.points[2 * k]!, art.points[2 * k + 1]!, perm, mirrored, z);
-            const v = toDisplay(shapeOf(z[0], z[1], s), 1.0015);
+            const v = toDisplay(shapeOfPlane(z[0], z[1], s), 1.0015);
             if (prev) list.push(prev.x, prev.y, prev.z, v.x, v.y, v.z);
             prev = v;
           }
@@ -268,14 +256,14 @@ export class CensusSphere {
       for (const { perm, mirrored } of COPIES) {
         unfoldFreeFall(f.x, f.y, perm, mirrored, z);
         const mesh = new THREE.Mesh(dot, material);
-        mesh.position.copy(toDisplay(shapeOf(z[0], z[1], s), 1.002));
+        mesh.position.copy(toDisplay(shapeOfPlane(z[0], z[1], s), 1.002));
         this.markers.add(mesh);
         if (labels && perm[0] === 0 && perm[1] === 1 && !mirrored) {
           const el = document.createElement("div");
           el.className = "sphere-marker-label";
           el.textContent = m.label;
           const label = new CSS2DObject(el);
-          label.position.copy(toDisplay(shapeOf(z[0], z[1], s), 1.03));
+          label.position.copy(toDisplay(shapeOfPlane(z[0], z[1], s), 1.03));
           this.markers.add(label);
           this.markerLabels.push(label);
         }
@@ -293,7 +281,7 @@ export class CensusSphere {
     const r = this.renderer.domElement.getBoundingClientRect();
     this.ray.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), this.camera);
     const hit = this.ray.intersectObject(this.sphere)[0];
-    return hit ? planeOf(fromDisplay(hit.point)) : null;
+    return hit ? planeOfShape(fromDisplay(hit.point)) : null;
   }
   private pointAt(x: number, y: number): PlanePoint | null {
     const f = foldFreeFall(x, y), c = this.colors;

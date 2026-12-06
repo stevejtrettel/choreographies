@@ -2,8 +2,9 @@
 
 Experiments and one-off scripts. Anything goes: code here is not typechecked
 or tested, and may break when `src/` changes. Generated files go to `output/`
-(gitignored). When something here proves useful, move it into `src/`, `viz/`,
-or `examples/` with tests.
+(gitignored). Nothing outside `slop/` imports it. A piece leaves only when promoted:
+reviewed and rewritten into `src/` or `compute/` with tests
+([slop rule](../docs/decisions/2026-12-01-slop.md)).
 
 **Pages** (one folder each, with an `index.html` and a `meta.json`):
 
@@ -15,6 +16,9 @@ npm run slop            # serves slop/ and lists its pages
   data from `slop/prototypes/section/survey.ts`.
 - `live/`: known periodic orbits, the Šuvakov (vx, vy) plane, and the shape
   sphere (click a shape to launch a brake orbit).
+
+**Escape-engine experiments** (`slop/escape-engine-experiments/`): the one-off scripts from
+building the Julia escape engine (now `compute/`); see their README.
 
 **Prototypes** (`slop/prototypes/`): slop versions of machinery that may move into
 `src/` later, one folder per topic with a `NOTES.md`. See `slop/prototypes/README.md`.

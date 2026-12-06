@@ -13,6 +13,13 @@ export interface Config {
   /** Level-0 grid: columns and rows. */
   cols0: number; rows0: number;
   created: string;
+  /**
+   * Where the lattice lives. "anosova" (default): (x, y) of the free-fall region, equal masses.
+   * "disc": (u, v) of the escape engine's disk (slop/census-disc.ts), any masses, its start domain.
+   */
+  chart?: "anosova" | "disc";
+  /** With chart "disc": the masses as given (scaled to total 3 when the starts are made). */
+  masses?: [number, number, number];
   /** Changes made to a running survey, in words. */
   changes?: string[];
 }

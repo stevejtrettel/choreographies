@@ -22,8 +22,8 @@
 // Optional URL parameters: ?x=…&y=…&speed=<multiplier>&tol=<tolerance>&steps=1&reg=0&lines=1
 
 import "../../viz/viz.css";
-import "../page.css";
-import { freeFallStart, initialState, NBodySystem, syzygyLineAngle, type InitialConditionSet, type Pair, type Syzygy } from "../../src/index.ts";
+import "../../viz/page.css";
+import { domainBoundary, freeFallStart, inDomain, initialState, NBodySystem, syzygyLineAngle, type InitialConditionSet, type Pair, type Syzygy } from "../../src/index.ts";
 import { RegionPicker } from "../../viz/region-picker.ts";
 import { LiveOrbit } from "../../viz/live-orbit.ts";
 import { Rp1View } from "../../viz/rp1-view.ts";
@@ -91,15 +91,9 @@ regBox.addEventListener("change", () => {
 });
 const system = new NBodySystem({ masses: MASSES });
 
-const inRegion = (x: number, y: number) => x >= 0 && y >= 0 && (x + 0.5) ** 2 + y * y <= 1;
-
-// Boundary: x-axis from (0, 0) to (1/2, 0), the arc of radius 1 about (−1/2, 0)
-// up to (0, √3/2), then down the y-axis.
-const boundary: [number, number][] = [[0, 0], [0.5, 0]];
-for (let k = 1; k <= 60; k++) {
-  const a = (k / 60) * (Math.PI / 3);
-  boundary.push([-0.5 + Math.cos(a), Math.sin(a)]);
-}
+// The Anosova domain (src/coords/anosova.ts). Its boundary: the x-axis from (0, 0) to (1/2, 0), the
+// arc of radius 1 about (−1/2, 0) up to (0, √3/2), then down the y-axis.
+const inRegion = inDomain, boundary = domainBoundary(60);
 
 // Known periodic orbits: Li & Liao, the equal-mass ones (Table A1).
 const files = import.meta.glob<InitialConditionSet>("../../data/ics/li-liao-2018-free-fall.json", { eager: true, import: "default" });

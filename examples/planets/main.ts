@@ -9,7 +9,7 @@
 // Optional URL parameter: ?speed=<multiplier> (1: a year in about ten seconds)
 
 import "../../viz/viz.css";
-import "../page.css";
+import "../../viz/page.css";
 import { Dop853, NBodySystem } from "../../src/index.ts";
 import { currentTheme } from "../../viz/theme.ts";
 

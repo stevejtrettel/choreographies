@@ -1,6 +1,6 @@
 // Ways to color a cylinder set by its word (in the paper's body names).
 
-import { glow, shade, wash } from "./style.ts";
+import { colorOfName, fromOklab, glow, shade, toOklab, wash } from "./style.ts";
 import type { SyzygyMap } from "./syzygy-map.ts";
 import type { Sample } from "./word-map.ts";
 
@@ -17,9 +17,11 @@ type RGB = readonly [number, number, number];
  * - "last":   the hue alone: the body in the middle at syzygy k.
  * - "family": the hue is the first letter, for all k, so a set keeps the hue
  *             of the set it came from; the shade tells the sets of one hue apart.
+ * - "tree":   the hue family is the first letter; each later letter moves the colour within the
+ *             family, so every border is a change of colour, bigger for earlier splits. See treeColor.
  * - "none":   white.
  */
-export type Coloring = "checker" | "syzygy" | "last" | "family" | "none";
+export type Coloring = "checker" | "syzygy" | "last" | "family" | "tree" | "none";
 
 /**
  * Where a word sits among the words that begin with its first letter, from 0
@@ -85,13 +87,36 @@ export function parity(word: string, k: number): 0 | 1 {
   return (count % 2) as 0 | 1;
 }
 
+/**
+ * The "tree" colour of a word's first k letters. The first letter picks the hue family: the color
+ * of body `nameOf(letter)` (1 blue, 2 orange, 3 green). Each later letter is one binary choice: the
+ * next body in the cycle 1 → 2 → 3 or the previous one (a repeat counts half). Read as an address in
+ * the tree of words, the odd choices shift the lightness and the even ones the hue (±15°), each as a
+ * binary fraction, the middle of its interval. So sets that split early differ much in colour, sets
+ * that split late a little, and every border is a change of colour.
+ * `from` (1-based, default 1): the letter that picks the family; letters before it are ignored
+ * (on the Anosova domain every word begins 13, so its picture starts the tree at letter 3).
+ */
+export function treeColor(word: string, k: number, nameOf: (letter: number) => number = (b) => b, from = 1): RGB {
+  const [, a0, b0] = toOklab(colorOfName(nameOf(Number(word[from - 1])))), hue0 = Math.atan2(b0, a0);
+  const axis = [0, 0], weight = [0.5, 0.5];
+  for (let j = from; j < k; j++) {
+    const step = (Number(word[j]) - Number(word[j - 1]) + 3) % 3, bit = step === 1 ? 1 : step === 2 ? 0 : 0.5, ax = (j - from + 1) % 2;
+    axis[ax]! += weight[ax]! * bit; weight[ax]! /= 2;
+  }
+  const h = axis[0]! + weight[0]!, l = axis[1]! + weight[1]!;
+  const hue = hue0 + ((h - 0.5) * 30 * Math.PI) / 180, L = 0.55 + 0.4 * l, C = 0.14 - 0.09 * l;
+  return fromOklab(L, C * Math.cos(hue), C * Math.sin(hue));
+}
+
 /** The fill of a word's k-cylinder set under a flat coloring; null (gray) if the word is shorter than k. */
-export function wordFill(coloring: Exclude<Coloring, "syzygy">, k: number): (word: string) => RGB | null {
+export function wordFill(coloring: Exclude<Coloring, "syzygy">, k: number, treeFrom = 1): (word: string) => RGB | null {
   if (coloring === "none") return () => [255, 255, 255];
   if (coloring === "last") return (word) => (word.length < k ? null : wash(Number(word[k - 1])));
+  if (coloring === "tree") return (word) => (word.length < k ? null : k < treeFrom ? treeColor(word, k, undefined, k) : treeColor(word, k, undefined, treeFrom));
   if (coloring === "checker") return (word) => {
     if (word.length < k) return null;
-    return glow(Number(word[k - 1]), parity(word, k) === 0 ? 0.86 : 0.46);
+    return glow(Number(word[k - 1]), parity(word, k) === 0 ? 0.9 : 0.6);
   };
   return (word) => (word.length < k ? null : shade(Number(word[0]), k === 1 ? 0.5 : 0.12 + 0.76 * address(word, k)));
 }

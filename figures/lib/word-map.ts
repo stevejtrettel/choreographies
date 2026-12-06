@@ -9,7 +9,8 @@
 // bodies are to be renamed: the Anosova domain itself (anosovaWindow), or the
 // whole space of triangles folded onto it (figures/cylinder-disc.ts).
 
-import { Census, inDomain } from "./census.ts";
+import { inDomain } from "../../src/index.ts";
+import { Census } from "./census.ts";
 import type { Image } from "./png.ts";
 
 /** The six ways to rename bodies: RENAMINGS[p][c − 1] is the new name of the census's body c. */

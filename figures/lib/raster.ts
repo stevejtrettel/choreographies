@@ -25,6 +25,20 @@ export interface Roomiest { readonly x: number; readonly y: number; readonly roo
  * A label fits there if the distance is large enough.
  */
 export function roomiestSpots(grid: PartitionGrid): Map<number, Roomiest> {
+  const { width: W, height: H, id, inside } = grid, d = roomField(grid);
+  const piece = (i: number) => (inside[i] === 1 ? id[i]! : -1);
+  const best = new Map<number, Roomiest>();
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x, p = piece(i);
+    if (p <= 0) continue;
+    const b = best.get(p);
+    if (b === undefined || d[i]! > b.room) best.set(p, { x, y, room: d[i]! });
+  }
+  return best;
+}
+
+/** For each sample, its distance (in samples) to the nearest sample of another piece or the region's edge. */
+export function roomField(grid: PartitionGrid): Float32Array {
   const { width: W, height: H, id, inside } = grid;
   const d = new Float32Array(W * H);
   const piece = (i: number) => (inside[i] === 1 ? id[i]! : -1);
@@ -47,14 +61,7 @@ export function roomiestSpots(grid: PartitionGrid): Map<number, Roomiest> {
     if (piece(i + 1) !== p || piece(i + W) !== p) d[i] = Math.min(d[i]!, 1);
     else d[i] = Math.min(d[i]!, d[i + 1]! + 1, d[i + W]! + 1, d[i + W + 1]! + D, d[i + W - 1]! + D);
   }
-  const best = new Map<number, Roomiest>();
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const i = y * W + x, p = piece(i);
-    if (p <= 0) continue;
-    const b = best.get(p);
-    if (b === undefined || d[i]! > b.room) best.set(p, { x, y, room: d[i]! });
-  }
-  return best;
+  return d;
 }
 
 /**

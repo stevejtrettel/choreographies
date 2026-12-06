@@ -72,19 +72,31 @@ export class ThreeBodyShape {
   /**
    * A configuration with shape s (unit vector) and moment of inertia I, center
    * of mass at 0, rotated so that Z1 = √μ1 (q1 − q2) is real and positive.
+   *
+   * |Z1|² = ½ I (1 + s1) and |Z2|² = ½ I (1 − s1), with Z1 conj(Z2) = ½ I (s2 + i s3). Near the
+   * collision of bodies 1 and 2 (s1 → −1, Z1 → 0) the sum 1 + s1 cancels: a double s1 holds it only to
+   * 1e-16, and the shape is really in s2 and s3. So on that side 1 + s1 is taken as
+   * (s2² + s3²)/(1 − s1), which is the same number for a unit vector and has no cancellation.
    */
   configuration(s: ArrayLike<number>, I: number, out: Float64Array): void {
     const [m1, m2, m3] = this.masses, M = this.totalMass;
     const len = Math.hypot(s[0]!, s[1]!, s[2]!), s1 = s[0]! / len, s2 = s[1]! / len, s3 = s[2]! / len;
     const half = I / 2;
     let z1 = 0, z2x: number, z2y: number;
-    if (s1 > -1 + 1e-15) {
+    if (s1 >= 0) {
       z1 = Math.sqrt(half * (1 + s1));     // Z1 real, positive
       z2x = (half * s2) / z1;              // Z2 = |w| (s2 − i s3) / Z1
       z2y = -(half * s3) / z1;
-    } else {                               // binary collision of bodies 1, 2
-      z2x = Math.sqrt(I);
-      z2y = 0;
+    } else {
+      const rho = Math.hypot(s2, s3), size2 = Math.sqrt(half * (1 - s1)); // |Z2|
+      if (rho > 0) {
+        z1 = Math.sqrt(half / (1 - s1)) * rho;
+        z2x = (size2 * s2) / rho;          // Z2 = |Z2| (s2 − i s3) / |(s2, s3)|
+        z2y = -(size2 * s3) / rho;
+      } else {                             // binary collision of bodies 1, 2
+        z2x = size2;
+        z2y = 0;
+      }
     }
     const a1 = Math.sqrt(this.mu1), a2 = Math.sqrt(this.mu2);
     const cx = (-m3 * z2x) / (M * a2), cy = (-m3 * z2y) / (M * a2);

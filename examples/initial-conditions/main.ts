@@ -11,7 +11,7 @@
 // Optional URL parameters: ?set=<id>&k=<index>&rotating=1&info=1&sphere=1&speed=<time units per second>&tol=<tolerance>&steps=1&coded=1&syzygies=0
 
 import "../../viz/viz.css";
-import "../page.css";
+import "../../viz/page.css";
 import {
   Dop853, initialState, NBodySystem, ORBIT_TYPES, orbitType, runLength, sampleAt, ThreeBodyShape,
   type InitialCondition, type InitialConditionSet, type OrbitType,

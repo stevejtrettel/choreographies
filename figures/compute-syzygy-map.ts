@@ -18,8 +18,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 
-import { freeFallStart, NBodySystem, RegularizedStepper, SyzygyDetector } from "../src/index.ts";
-import { inDomain, S } from "./lib/census.ts";
+import { freeFallStart, inDomain, NBodySystem, RegularizedStepper, SyzygyDetector } from "../src/index.ts";
+import { S } from "./lib/census.ts";
 import { encodePng } from "./lib/png.ts";
 
 /** log10 ρ is stored between these: ρ from 1e-8 to 1/2. */

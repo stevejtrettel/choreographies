@@ -6,6 +6,8 @@
 // Equal masses at rest at (−1/2, 0), (1/2, 0), (x, y), in the center-of-mass
 // frame, rescaled to energy E (NBodySystem.scaleToEnergy), so (x, y) only
 // chooses the starting shape. The word lists the middle bodies (1-based).
+// Other masses (`masses` in the options): censusState, from any brake state,
+// e.g. a point of the escape engine's disk (slop/census-disc.ts).
 //
 // Trust: two integrations, at tolerances TOL_A (1e-10) and TOL_B (1e-13),
 // advanced together and compared every CHECK_DT. The difference estimates the
@@ -75,6 +77,8 @@ export interface CensusOptions {
   readonly maxSeconds?: number;
   /** The error a middle-body gap is compared with: "position" (default) or "gap" (see above). */
   readonly trust?: "position" | "gap";
+  /** The masses (default 1, 1, 1). */
+  readonly masses?: readonly [number, number, number];
 }
 
 export interface Result {
@@ -83,7 +87,14 @@ export interface Result {
   check?: { letters: number; agree: boolean };
 }
 
-const system = new NBodySystem({ masses: [1, 1, 1] });
+// One system per mass triple (a worker keeps using the same one).
+const systems = new Map<string, NBodySystem>();
+function systemOf(masses: readonly number[] = [1, 1, 1]): NBodySystem {
+  const key = masses.join(",");
+  let s = systems.get(key);
+  if (!s) { s = new NBodySystem({ masses: [...masses] }); systems.set(key, s); }
+  return s;
+}
 
 /** The free-fall region: x ≥ 0, y ≥ 0, (x + 1/2)² + y² ≤ 1. */
 export const inRegion = (x: number, y: number) => x >= 0 && y >= 0 && (x + 0.5) ** 2 + y * y <= 1;
@@ -103,7 +114,7 @@ class Track {
   private readonly out = new Float64Array(12);
   private readonly deadline: number; // performance.now() past which the run counts as failed
 
-  constructor(y0: Float64Array, tol: number, regularize: boolean, deadline: number, watchTurns = false) {
+  constructor(system: NBodySystem, y0: Float64Array, tol: number, regularize: boolean, deadline: number, watchTurns = false) {
     this.deadline = deadline;
     this.turnLocator = watchTurns ? new EventLocator({ g: (_t, y) => signedAreaRate(y) }, 12) : null;
     this.turnLocator?.begin(0, y0);
@@ -153,17 +164,20 @@ function gapAndError(a: Float64Array, b: Float64Array): { gap: number; error: nu
  * Body that has escaped for good (hyperbolic relative to a bound pair, far and
  * leaving), or −1. "Far" is relative to the starting size L0.
  */
-function escapedBody(y: Float64Array, L0: number): number {
+function escapedBody(y: Float64Array, L0: number, m: Float64Array): number {
   for (let k = 0; k < 3; k++) {
     const i = (k + 1) % 3, j = (k + 2) % 3;
-    const cx = (y[2 * i]! + y[2 * j]!) / 2, cy = (y[2 * i + 1]! + y[2 * j + 1]!) / 2;
-    const ux = (y[6 + 2 * i]! + y[6 + 2 * j]!) / 2, uy = (y[6 + 2 * i + 1]! + y[6 + 2 * j + 1]!) / 2;
+    const mi = m[i]!, mj = m[j]!, mk = m[k]!, Mij = mi + mj;
+    const cx = (mi * y[2 * i]! + mj * y[2 * j]!) / Mij, cy = (mi * y[2 * i + 1]! + mj * y[2 * j + 1]!) / Mij;
+    const ux = (mi * y[6 + 2 * i]! + mj * y[6 + 2 * j]!) / Mij, uy = (mi * y[6 + 2 * i + 1]! + mj * y[6 + 2 * j + 1]!) / Mij;
     const Rx = y[2 * k]! - cx, Ry = y[2 * k + 1]! - cy, Vx = y[6 + 2 * k]! - ux, Vy = y[6 + 2 * k + 1]! - uy;
     const R = Math.hypot(Rx, Ry), rij = dist(y, i, j);
     if (R < 5 * L0 || R < 10 * rij || Rx * Vx + Ry * Vy <= 0) continue;
-    const mu = 2 / 3, Eout = 0.5 * mu * (Vx * Vx + Vy * Vy) - 2 / R; // equal masses: μ = m·2m/3m, m_k·M_ij = 2
+    // Jacobi energies: body k against the pair's center of mass, and the pair itself (equal masses:
+    // μ = 2/3, m_k·M_ij = 2; μ_ij = 1/2, m_i·m_j = 1).
+    const mu = (mk * Mij) / (mk + Mij), Eout = 0.5 * mu * (Vx * Vx + Vy * Vy) - (mk * Mij) / R;
     const vx = y[6 + 2 * i]! - y[6 + 2 * j]!, vy = y[6 + 2 * i + 1]! - y[6 + 2 * j + 1]!;
-    const Epair = 0.25 * (vx * vx + vy * vy) - 1 / rij;
+    const Epair = 0.5 * ((mi * mj) / Mij) * (vx * vx + vy * vy) - (mi * mj) / rij;
     if (Eout > 0 && Epair < 0) return k;
   }
   return -1;
@@ -171,15 +185,22 @@ function escapedBody(y: Float64Array, L0: number): number {
 
 /** The trusted syzygy word of the start (x, y) (y > 0, inside the region). */
 export function censusStart(x: number, y: number, options: CensusOptions): Result {
-  const { energy, first: FIRST, tMax, regularize, validate } = options;
-  const deadline = options.maxSeconds === undefined ? Infinity : performance.now() + 1000 * options.maxSeconds;
+  const system = systemOf(options.masses);
   const y0 = Float64Array.of(-0.5, 0, 0.5, 0, x, y, 0, 0, 0, 0, 0, 0);
   system.toCenterOfMassFrame(y0, y0);
-  system.scaleToEnergy(y0, energy, y0);
+  system.scaleToEnergy(y0, options.energy, y0);
+  return censusState(y0, options);
+}
+
+/** The trusted syzygy word of a start given as its state [q | v] (12 numbers, energy options.energy, not collinear). */
+export function censusState(y0: Float64Array, options: CensusOptions): Result {
+  const { first: FIRST, tMax, regularize, validate } = options;
+  const system = systemOf(options.masses);
+  const deadline = options.maxSeconds === undefined ? Infinity : performance.now() + 1000 * options.maxSeconds;
   const L0 = size(y0);
   const gapRule = options.trust === "gap";
-  const A = new Track(y0, TOL_A, regularize, deadline, gapRule), B = new Track(y0, TOL_B, regularize, deadline, gapRule);
-  const C = validate ? new Track(y0, TOL_C, regularize, deadline) : null;
+  const A = new Track(system, y0, TOL_A, regularize, deadline, gapRule), B = new Track(system, y0, TOL_B, regularize, deadline, gapRule);
+  const C = validate ? new Track(system, y0, TOL_C, regularize, deadline) : null;
   let tTrust = tMax, reason: Reason = "time limit";
   let errPrev = 0, tPrev = 0, checked = 0; // B's syzygies before index `checked` have been vetted
   let turnsChecked = 0; //                     likewise B's turning points of Δ (trust "gap")
@@ -223,7 +244,7 @@ export function censusStart(x: number, y: number, options: CensusOptions): Resul
     if (checked >= FIRST) { tTrust = B.syzygies[FIRST - 1]!.t; reason = "complete"; break; }
     if (err > DIVERGE * L) { tTrust = tPrev; reason = "diverged"; break; }
     if (!regularize && B.rMin < COLLIDE * L) { tTrust = tPrev; reason = "collision"; break; }
-    if (escapedBody(b, L0) >= 0) { tTrust = t; reason = "escape"; break; }
+    if (escapedBody(b, L0, system.masses) >= 0) { tTrust = t; reason = "escape"; break; }
     if (t >= tMax) break;
     errPrev = err; tPrev = t;
   }

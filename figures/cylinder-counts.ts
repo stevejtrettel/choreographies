@@ -21,7 +21,8 @@
 
 import { readFileSync } from "node:fs";
 
-import { Census, inDomain, S } from "./lib/census.ts";
+import { inDomain } from "../src/index.ts";
+import { Census, S } from "./lib/census.ts";
 import { done, writeFigure } from "./lib/render.ts";
 import { FONT, INK, INK_SOFT, PAPER, RULE, TEXT_WIDTH } from "./lib/style.ts";
 import { attrs, label, n, svgDocument } from "./lib/svg.ts";
