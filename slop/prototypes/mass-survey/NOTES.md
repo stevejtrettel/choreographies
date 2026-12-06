@@ -150,3 +150,35 @@ Rest points with |x| in 0.04 … 0.16 at both ends ("in the island"): 47 (with x
   planar. Not yet looked into; their stability is not computed.
 
 Not done: stability of these orbits, K > 12, the island page for these masses.
+
+## 9. P's family by continuation (`family.ts`), 2026-12-05
+
+Instead of finding every collinear orbit at every triple, follow one family: from 3:4:2 (P, rest at
+x = 0.077), solve each lattice neighbour by a secant on f started at the (extrapolated) neighbour's x,
+accepted only if it converges within 0.03 of the prediction, returns to rest at its own start, and
+has a half period within 0.15 of the prediction; then the exact split stability. Cheap: 4 s at
+h = 0.02, 58 s at 0.005, 243 s at 0.0025 (one core). At 0.02 the traces agree with §5's survey
+wherever both found P (142 triples), and P is found at 15 triples the scan missed.
+
+h = 0.0025 (`output/mass-survey/family-P-h0.0025.json`): P's family at 11 795 triples (m1 ≤ m2), lost
+at 597. Stable along 1113, off 3896, **both 484**: m3 = 0.135 … 0.233, m1/m2 = 0.19 … 0.89. So the
+stable-both-ways set is **two arcs that stop short of equal outer masses** (no m1/m2 above 0.89).
+Along: one thin arc from corner to corner through 3:4:2 and 4:3:2. Off: a broad band above it
+(m3 ≈ 0.25 … 0.35) and a thin arc just below, which crosses the along arc: "both" is that crossing.
+Most stable: 0.225 : 0.5875 : 0.1875, rest x = 0.036, T = −0.14, −0.04. Near 3:4:2 (0.3325, 0.445,
+0.2225): T = −0.66, 1.81.
+
+Caveat: where the family is "lost" (grey) depends on the step (the boundary moved between h = 0.005
+and 0.0025 near equal masses): there the orbit changes fast or folds, and the walk stops. The green
+set is the same at both steps. Figure: `figures/mass-triangle-p.ts [--zoom=0.42]`.
+
+**The other families (h = 0.0025, `--b` for orbits with two rest points).** Seeds from §5–6.
+- `Pmirror`: P's twin, at rest nearer the lighter outer body (seeded at equal outer masses with −x):
+  6079 triples, **never stable both ways**.
+- `upper`: two rest points (−0.0558, 0.1462 at 0.26 : 0.35 : 0.39): 2629 triples, stable both ways at
+  298, m3 = 0.36 … 0.41; margin median 0.68, best 1.92 (very stable).
+- `cornerPlus`, `cornerMinus` (x ≈ ±0.11 at 0.04 : 0.06 : 0.90): ~20 000 triples each, sharing most
+  orbits (one family, reached both ways). Stable both ways for m3 ≳ 0.79, but only barely: margin
+  median 0.026, at most 0.067 (T_off just under 2).
+So the three stable regions of §5 are three families: P's arc, the near-equal funnel, the corner.
+Figure: `figures/mass-triangle-families.ts`.
