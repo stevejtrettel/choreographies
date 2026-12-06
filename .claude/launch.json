@@ -4,8 +4,29 @@
     {
       "name": "escape-relief-site",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8642", "--directory", "output/escape-relief-site"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8642",
+        "--directory",
+        "output/escape-relief-site"
+      ],
       "port": 8642
+    },
+    {
+      "name": "figures",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "8650", "--directory", "figures/out"],
+      "port": 8650
+    },
+    {
+      "name": "examples",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "BROWSER=none npx vite --port 5183 --strictPort"
+      ],
+      "port": 5183
     }
   ]
 }

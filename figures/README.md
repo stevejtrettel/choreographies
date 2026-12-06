@@ -12,7 +12,8 @@ node figures/brake-orbit.ts          # one of them
 
 | Script | Figure | Options |
 |---|---|---|
-| `anosova-domain.ts` | The Anosova domain: m2, m3 a unit apart on the axis, m1 in the shaded domain, its corners E, B, L, and the isosceles circles it is cut from (paper Fig. 2) | |
+| `anosova-domain.ts` | The Anosova domain (paper Fig. 2). Left: a triangle with m1 in the shaded domain. Right: the domain again, with the triangle at its corners E, B, L, a point on each side and a point inside, in small circles; equal sides ticked | |
+| `escape-refine.ts` | Escape for equal masses in the Anosova domain (paper Fig. 4). Four frames of one start per cell, each splitting the cells of the one before into 2 × 2 (an undecided start replaced by the nearest decided one in its cell): the picture never settles. Last, the finest cells as the additive color mix of their 16 starts | `data/escape-wedge/` |
 | `shape-space.ts` | The shape sphere and the Anosova plane, each tiled in a checkerboard by the twelve copies of the Anosova domain, the domain itself dark; the plane is the sphere seen from E1, opened out from B23 (paper Fig. 7) | |
 | `brake-orbit.ts` | A periodic brake orbit: (a) in the plane, between its two brake triangles, with arrowheads for the direction of motion; (b) as a curve in the disc of shapes, touching the rim at each syzygy, marked in the middle body's color (paper Fig. 1). Prints the syzygy word | `["F1 (1, 1, 1)"]`: any orbit of `data/ics/li-liao-2018-free-fall.json` |
 | `brake-gallery.ts` | The 30 equal-mass periodic brake orbits of Li & Liao (2018), half a period each | `[columns]` |
@@ -21,6 +22,7 @@ node figures/brake-orbit.ts          # one of them
 | `cylinder-discs.ts` | The cylinder sets of the first k syzygies, one panel for each k, words written in up to k = 5: on the disc of triangle shapes (the pictures of the paper's §6, continued; rim as in Fig. 1(b)), or with `domain` on the Anosova domain, framed as in Fig. 2 (the paper's Fig. 5: k = 3, 4, 7, the default there). Written as `cylinder-discs-<ks>-<coloring>` or `cylinder-domains-<ks>-<coloring>` | `domain`; the coloring (see `lib/word-color.ts`): `checker` (default: the hue is the middle body at syzygy k, in a pale or deep shade that changes across every border), `syzygy` (the hue, with a brightness that varies: where the middle body is between the other two), `last` (the hue alone), `family` or `none`; `--k=1,2,3,4`; `--columns=2` |
 | `cylinder-counts.ts` | How many cylinder sets there are for each k, on a log scale: the sets found, those whose word has no repeated letter, the ceiling 2^(k−2) for the latter, and the effective number 2^H from the entropy of the sets' areas. Gray bands: how much each count depends on the sampling. Prints the table | `--letters=20` |
 | `cylinder-disc.ts` | The same on the whole disc of triangle shapes: first letter, first two, and every border to a depth (the pictures of the paper's §6) | `ink` or `color`, `--depth=12`, `--fill=6` |
+| `kam-island.ts` | §9: the island around Hristov's stable brake orbit for masses 2, 3, 4. White: no body escapes by 1000τ; gray: one does. H1 (the orbit of §9) and H2 marked. Data: `data/decay/island-342.json` | |
 
 ## In LaTeX
 

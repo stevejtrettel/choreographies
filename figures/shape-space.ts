@@ -7,6 +7,11 @@
 // sphere into twelve congruent tiles, shaded in a checkerboard: one tile is the
 // Anosova domain (dark).
 //
+// Middle, the upper hemisphere flattened to a disc as the paper draws it from §Syzygies on:
+// equal-area (Lambert) from above L, the rim the equator, B13 at the top. The isosceles circles
+// through L become diameters, and the six tiles of the hemisphere six sectors; the Anosova domain
+// is one of them.
+//
 // Right, the Anosova plane: m2 and m3 at (∓1/2, 0), m1 at z. It is the
 // stereographic image of the sphere from the collision B23, which goes to ∞, so
 // the plane is the sphere seen from E1 (the antipode of B23) opened out. The
@@ -17,12 +22,14 @@
 import { DOMAIN_HEIGHT, ThreeBodyShape } from "../src/index.ts";
 import { dataUrl } from "./lib/raster.ts";
 import { done, writeFigure } from "./lib/render.ts";
-import { paperSphere } from "./lib/shape-disc.ts";
+import { paperSphere, rimLabels } from "./lib/shape-disc.ts";
 import { sphereView, type Vec3 } from "./lib/sphere.ts";
 import { colorOfName, FONT, INK, INK_SOFT, PAPER, PAPER_NAME, STROKE, TEXT_WIDTH } from "./lib/style.ts";
 import { attrs, domainPath, label, n, svgDocument } from "./lib/svg.ts";
 
-const W = TEXT_WIDTH, H = 150;
+const W = TEXT_WIDTH, H = 122;
+// The three panels: the sphere and the disc (centres, radius) and the plane (left edge, width).
+const SPHERE_X = 54, DISC_X = 172, RADIUS = 50, PLANE_LEFT = 238, PLANE_WIDTH = W - 238;
 /** The checkerboard: the light tiles, the shaded tiles, and the Anosova domain. */
 const LIGHT = "#fbfbf9", SHADED = "#dcdad1", DOMAIN = "#a9a69a";
 const out: string[] = [];
@@ -48,7 +55,7 @@ const dotAt = (x: number, y: number, fill: string, r = 1.6) =>
   // domain faces us and no circle is seen edge-on.
   const e1 = euler(1);
   const LONGITUDE = (Math.atan2(e1[1], e1[0]) * 180) / Math.PI + 14, LATITUDE = 26;
-  const view = sphereView(68, H / 2 + 1, 62, LONGITUDE, LATITUDE);
+  const view = sphereView(SPHERE_X, H / 2 + 1, RADIUS, LONGITUDE, LATITUDE);
   const { cx, cy, radius } = view;
   const toward: Vec3 = (() => { const lon = (LONGITUDE * Math.PI) / 180, lat = (LATITUDE * Math.PI) / 180; return [Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat)]; })();
   const right = unit(cross([0, 0, 1], toward)), up = cross(toward, right);
@@ -105,11 +112,32 @@ const dotAt = (x: number, y: number, fill: string, r = 1.6) =>
   point(collision(1, 3), "B_{13}", 2.5, 8.5, INK, "start");
   point(L, "L", 3.5, -3, INK, "start");
   point(Lsouth, "", 0, 0, INK);
+
+  // ---- the disc: sectors between the rim points, alternately shaded, the domain (between E1 and B13) dark.
+  {
+    const cx = DISC_X, cy = H / 2 + 1, R = RADIUS;
+    const angle = (p: Vec3) => Math.atan2(p[1], p[0]);
+    const rim = [1, 2, 3].map((k) => angle(euler(k))).concat(PAIRS.map(([a, b]) => angle(collision(a, b)))).sort((a, b) => a - b);
+    const at = (t: number) => `${n(cx + R * Math.cos(t))},${n(cy - R * Math.sin(t))}`;
+    const domainStart = rim.findIndex((t) => [angle(euler(1)), angle(b13)].some((u) => Math.abs(u - t) < 1e-9) && [angle(euler(1)), angle(b13)].some((u) => Math.abs(u - rim[(rim.indexOf(t) + 1) % 6]!) < 1e-9));
+    for (let k = 0; k < 6; k++) {
+      const i = (domainStart + k) % 6, a0 = rim[i]!, a1 = rim[(i + 1) % 6]! + (i === 5 ? 2 * Math.PI : 0);
+      const fill = k === 0 ? DOMAIN : k % 2 === 1 ? SHADED : LIGHT;
+      out.push(`<path d="M${n(cx)},${n(cy)}L${at(a0)}A${n(R)},${n(R)} 0 0 0 ${at(a1)}Z"${attrs({ fill })}/>`);
+    }
+    // The isosceles circles: diameters from each collision to the Euler point opposite.
+    for (const [a, b] of PAIRS) {
+      const t = angle(collision(a, b));
+      out.push(`<line${attrs({ x1: cx + R * Math.cos(t), y1: cy - R * Math.sin(t), x2: cx - R * Math.cos(t), y2: cy + R * Math.sin(t), stroke: INK_SOFT, "stroke-width": STROKE.guide })}/>`);
+    }
+    out.push(`<circle${attrs({ cx, cy, r: R, fill: "none", stroke: INK, "stroke-width": STROKE.outline })}/>`);
+    out.push(...rimLabels(cx - R, cy - R, 2 * R, FONT.small, true));
+  }
 }
 
 // ---------------------------------------------------------------- the Anosova plane
 {
-  const left = 152, width = 204, x0 = -2.05, x1 = 2.05, yLow = -1.3, yHigh = 1.3;
+  const left = PLANE_LEFT, width = PLANE_WIDTH, x0 = -2.05, x1 = 2.05, yLow = -1.3, yHigh = 1.3;
   const scale = width / (x1 - x0), top = (H - (yHigh - yLow) * scale) / 2;
   const X = (x: number) => left + (x - x0) * scale, Y = (y: number) => top + (yHigh - y) * scale;
   const clip = `<clipPath id="window"><rect${attrs({ x: X(x0), y: Y(yHigh), width: (x1 - x0) * scale, height: (yHigh - yLow) * scale })}/></clipPath>`;

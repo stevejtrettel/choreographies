@@ -8,6 +8,7 @@
 | Document | What it is | Status |
 |---|---|---|
 | [refactor.md](plans/refactor.md) | Reorganize the repository by role: live (TS) / offline (Julia, TS) / glue (Python); src, draw, viz, pages, figures, tools, compute; data vs output, large data outside git; phases 0–6 | **plan, agreed in outline** |
+| [above-computation.md](plans/above-computation.md) | The layer above computation: what directs runs of many orbits, running overnight, testing small conjectures, and cleaning, packing and drawing the results. What exists (measured), requirements, proposed pieces, trials to run first | **draft for Steve** (2026-12-03) |
 | [plan.md](plans/plan.md) | Overall plan: principles, architecture, modules, milestones | **current** |
 | [papers.md](plans/papers.md) | The target papers (brake orbits and syzygies; Jacobi–Maupertuis diameter) and what they need from the code | current |
 | [literature.md](plans/literature.md) | Literature sweep: formulas, algorithms, reference values for tests | reference |
