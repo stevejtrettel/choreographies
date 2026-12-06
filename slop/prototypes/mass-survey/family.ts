@@ -9,7 +9,7 @@
 // prediction with a nearby half period: so the walk stays on one family and stops where the family
 // folds or the step is too big. Then the exact split stability (stability.ts).
 //
-//   node slop/prototypes/mass-survey/family.ts [--h=0.005] [--start=3,4,2] [--x=0.07700356293284] [--b=<other rest point>] [--half=1.78] [--name=P]
+//   node slop/prototypes/mass-survey/family.ts [--h=0.005] [--start=3,4,2] [--x=0.07700356293284] [--b=<other rest point>] [--half=1.78] [--k=1] [--name=P]
 // Writes output/mass-survey/family-<name>-h<h>.json: { h, start, results: [{ i, j, masses, x, halfPeriod, along, off, closure }] }
 // with masses = (i h, 1 − (i + j) h, j h).
 
@@ -20,6 +20,7 @@ import { splitTraces } from "./stability.ts";
 
 const opt = (k: string, d: string) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const h = Number(opt("h", "0.005")), name = opt("name", "P");
+const K = Number(opt("k", "1")); // the orbit is at rest again at the K-th major return
 const start = opt("start", "3,4,2").split(",").map(Number), sum = start.reduce((a, b) => a + b, 0);
 const x0 = Number(opt("x", "0.07700356293284"));
 // The other rest point of the start orbit (the same as x for P's kind) and its half period.
@@ -35,17 +36,17 @@ const inside = (i: number, j: number) => i >= 1 && j >= 1 && 1 - (i + j) * h >= 
  *  (P's kind), else twice it. */
 function solve(masses: number[], guess: number, halfGuess: number, bGuess: number): Omit<Row, "i" | "j" | "masses"> | null {
   const p = new BrakeProblem(masses);
-  let a = guess, b = guess + 1e-4, fa = f(p, a), fb = f(p, b);
+  let a = guess, b = guess + 1e-4, fa = f(p, a, K), fb = f(p, b, K);
   for (let k = 0; k < 40 && Number.isFinite(fa) && Number.isFinite(fb); k++) {
     if (Math.abs(fb) < 1e-12) break;
     const c = b - (fb * (b - a)) / (fb - fa);
     if (!Number.isFinite(c) || Math.abs(c - guess) > 0.03) return null;
-    a = b; fa = fb; b = c; fb = f(p, c);
+    a = b; fa = fb; b = c; fb = f(p, c, K);
   }
   if (!(Math.abs(fb) < 1e-10)) return null;
   let r;
-  try { r = majorReturns(p, b, 0, 1); } catch { return null; }
-  const half = r.times[0]!, back = r.points[0]![0];
+  try { r = majorReturns(p, b, 0, K); } catch { return null; }
+  const half = r.times[K - 1]!, back = r.points[K - 1]![0];
   if (Math.abs(back - bGuess) > 0.03 || Math.abs(half - halfGuess) > 0.15) return null;
   const period = Math.abs(back - b) < 1e-6 ? half : 2 * half;
   let s = { along: NaN, off: NaN, closure: NaN };

@@ -182,3 +182,19 @@ set is the same at both steps. Figure: `figures/mass-triangle-p.ts [--zoom=0.42]
   median 0.026, at most 0.067 (T_off just under 2).
 So the three stable regions of §5 are three families: P's arc, the near-equal funnel, the corner.
 Figure: `figures/mass-triangle-families.ts`.
+
+## 10. Longer orbits: at rest again at the 2nd or 3rd major return (2026-12-05)
+
+`survey.ts --k=2|3` (0.02 grid; the k = 1 orbits dropped): k = 2, 5871 orbits, 7 stable both ways in
+6 triples (563 s); k = 3, 8604 orbits, 20 in 14 triples (795 s). Outside the corner, all sit just above
+equal masses, m3 ≈ 0.36 … 0.42. Followed by `family.ts --k=…` at h = 0.0025:
+- `k3a` (rest at 0.0655, a = b, at 0.22 : 0.40 : 0.38): stable both ways at 285, m3 0.352 … 0.427,
+  m1/m2 0.34 … 0.61, margin up to 1.80.
+- `k3b` (rest at −0.111, at 0.24 : 0.36 : 0.40; `k3c` from another seed is the same family): 159,
+  m3 0.36 … 0.425, m1/m2 0.42 … 0.82, margin up to 1.87.
+- `k2a` (−0.121 → 0.214, at 0.22 : 0.38 : 0.40): 56, thin arcs, m1/m2 0.34 … 0.66.
+- `k2b` (0.076 → 0.144, at 0.30 : 0.32 : 0.38): 250, the **same masses as `upper`** (its stable set
+  lies inside upper's), a different orbit; perhaps born from it (not checked).
+So the 3-return families add two wings on either side of the near-equal funnel, reaching to
+m1/m2 ≈ 0.34; nothing new near P's arc or elsewhere. The k = 2, 3 corner orbits are marginal like
+the corner family (not followed). Figure: `figures/mass-triangle-families.ts [--crop=0.3,0.7,0.3,0.46]`.
