@@ -1606,3 +1606,14 @@ Not established: any of that away from one line; the thresholds; anything about 
   name and paths (`run_many`, `reduce_name`, `RefineRule`, `refine`, `load_points`, `all_cells` all still in
   Escape; `run_to`, `Vern9Method`, `fix_time!` in ThreeBody); the Newton scripts need `cartesian_rhs!` ->
   `plain_rhs!`.
+- Merged origin/main into the local branch `island-run` (local commit of our work first, then the merge; `main`
+  untouched, nothing pushed). Our new scripts landed in `slop/escape-engine-experiments/`. The run scripts are
+  ported to the new packages in `slop/escape-run/` (README there: what changed, what was checked: same verdicts on
+  a level-15 patch, same split cells in a 15 -> 17 refinement, Newton on H1 to 8e-12 in tau).
+- The monodromy needed one real change: the new SwitchingLeviCivita check refuses derivative directions that move
+  the centre of mass, so the 12 directions are projected (the old code silently dropped them; same 4 zeros).
+- Not bit-identical: compute/README says the equations' rewrite kept every bit, yet only ~8% of rows match to the
+  last digit (end times differ ~1e-5 relative). Something else changed the arithmetic (run loop, derivative type,
+  or package versions); not looked into, as verdicts agree.
+- The Julia startmap still has Z1 = sqrt((1 + s1)/2) and divides by it: the cancellation near the 1-2 collision
+  is fixed only in the TypeScript (`src/coords/shape.ts`, commit 2b4bdef). Far from island A.
