@@ -30,7 +30,36 @@ export function shape(y: Float64Array): SectionPoint {
   return [-0.5 + zx, zy, (nx * u2x + ny * u2y) / m2, (ny * u2x - nx * u2y) / m2];
 }
 
-export interface SectionRun { x: number; y: number; points: SectionPoint[]; stopped: "returns" | "time" | "integrator" | "escape"; seconds: number }
+/**
+ * The energy test of escape-engine/src/escape.jl for body k of the state s against the other two:
+ * `bound` (the pair's own energy is negative), `radial` (k's outward speed from the pair's centre of
+ * mass), and Λ = (E_out + ⟨W⟩)/U_t: k's energy against the pair as a point, plus the correction for
+ * the pair's extent averaged over its orbit, in units of the tidal energy. Λ ≥ 1 makes E_out > 0
+ * whatever the pair's phase. Λ is null when the pair is not bound. Like escape.jl, this does not
+ * measure the numerical error of the state.
+ */
+export function escapeMargin(s: Float64Array, m: ArrayLike<number>, k: number): { bound: boolean; radial: number; lambda: number | null } {
+  const i = (k + 1) % 3, j = (k + 2) % 3, mi = m[i]!, mj = m[j]!, mk = m[k]!, Mp = mi + mj, mPair = (mi * mj) / Mp, mOut = (Mp * mk) / (Mp + mk);
+  const rx = s[2 * j]! - s[2 * i]!, ry = s[2 * j + 1]! - s[2 * i + 1]!, vx = s[6 + 2 * j]! - s[6 + 2 * i]!, vy = s[7 + 2 * j]! - s[7 + 2 * i]!;
+  const Rx = s[2 * k]! - (mi * s[2 * i]! + mj * s[2 * j]!) / Mp, Ry = s[2 * k + 1]! - (mi * s[2 * i + 1]! + mj * s[2 * j + 1]!) / Mp;
+  const Vx = s[6 + 2 * k]! - (mi * s[6 + 2 * i]! + mj * s[6 + 2 * j]!) / Mp, Vy = s[7 + 2 * k]! - (mi * s[7 + 2 * i]! + mj * s[7 + 2 * j]!) / Mp;
+  const r = Math.hypot(rx, ry), R = Math.hypot(Rx, Ry), R3 = R * R * R, v2 = vx * vx + vy * vy;
+  const Eout = (mOut * (Vx * Vx + Vy * Vy)) / 2 - (mk * Mp) / R, Epair = (mPair * v2) / 2 - (mi * mj) / r, radial = (Rx * Vx + Ry * Vy) / R;
+  if (!(Epair < 0)) return { bound: false, radial, lambda: null };
+  const rMax = (mi * mj) / -Epair, aP = rMax / 2, c = v2 - Mp / r, rv = rx * vx + ry * vy;
+  const ex = (c * rx - rv * vx) / Mp, ey = (c * ry - rv * vy) / Mp, e2 = ex * ex + ey * ey, eR = (ex * Rx + ey * Ry) / R;
+  const Wavg = (-mk * mPair * aP * aP * (1 - 6 * e2 + 15 * eR * eR)) / (4 * R3), Ut = (mk * mPair * rMax * rMax) / R3;
+  return { bound: true, radial, lambda: (Eout + Wavg) / Ut };
+}
+
+/**
+ * On "escape" (the largest separation passed 20 times the start's): `escaper` is the body outside the
+ * closest pair when the run stopped (0, 1, 2 = A, B, C, masses 3, 4, 2); `pairRatio` is that pair's
+ * separation over the largest one; `lambda` is escapeMargin's Λ for that body at that state (null:
+ * pair not bound); `certain` says the energy test holds there (pair bound, body moving out, Λ ≥ 1).
+ * Not `certain` means far but not shown to be leaving for good.
+ */
+export interface SectionRun { x: number; y: number; points: SectionPoint[]; stopped: "returns" | "time" | "integrator" | "escape"; seconds: number; escaper?: number; pairRatio?: number; lambda?: number | null; certain?: boolean }
 
 /**
  * The integrator: "switching" = RegularizedStepper (Cartesian DOP853, Levi-Civita for the close pair
@@ -62,8 +91,15 @@ export function sectionRun(x: number, y: number, count: number, { tol = 1e-12, i
   while (out.points.length <= count) {
     if (st.t >= tMax) { out.stopped = "time"; break; }
     if (st.step(tMax) !== "ok") { out.stopped = "integrator"; break; }
-    const q = st.y, far = Math.max(Math.hypot(q[2]! - q[0]!, q[3]! - q[1]!), Math.hypot(q[4]! - q[0]!, q[5]! - q[1]!), Math.hypot(q[4]! - q[2]!, q[5]! - q[3]!));
-    if (far > 20 * size0) { out.stopped = "escape"; break; }
+    const q = st.y, dAB = Math.hypot(q[2]! - q[0]!, q[3]! - q[1]!), dAC = Math.hypot(q[4]! - q[0]!, q[5]! - q[1]!), dBC = Math.hypot(q[4]! - q[2]!, q[5]! - q[3]!);
+    const far = Math.max(dAB, dAC, dBC);
+    if (far > 20 * size0) {
+      const near = Math.min(dAB, dAC, dBC);
+      out.stopped = "escape"; out.escaper = near === dBC ? 0 : near === dAC ? 1 : 2; out.pairRatio = near / far;
+      const e = escapeMargin(q, m, out.escaper);
+      out.lambda = e.lambda; out.certain = e.bound && e.radial > 0 && e.lambda! >= 1;
+      break;
+    }
     for (const c of events.scan(st)) if (c.direction === -1) { const p = shape(c.y); out.points.push(p); onPoint?.(p); }
   }
   out.seconds = (Date.now() - t0) / 1000;

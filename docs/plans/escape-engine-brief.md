@@ -1106,3 +1106,503 @@ Not established: any of that away from one line; the thresholds; anything about 
   option), on 50 / 90 / 99% of D: 1-1-1 3040 / 4065 / 4568; 1-1-2 2676 / 3505 / 3991; 2-2-1 1315 / 1643 / 1787;
   1-2-4 581 / 710 / 778; 1-1.1-1.21 734 / 968 / 1085. The stretch is mild (factor 1.5 from median to 99%). All
   exported at K = 8200 (4101 x 7102 px), nearest computed point per pixel, no pixel without data.
+
+### 2026-12-05 08:17: probe after ten days: the machine still slows under load, less than on 2026-11-25
+
+- State found: `main` pulled (escape engine merged); all data of the brief present under `output/` (about 30 GB); the
+  machine booted at 08:12 and nothing was running.
+- Probe (`throttle_probe.jl`, 16 threads, 20 rounds, started 5 minutes after the boot;
+  `output/escape-engine/experiments/throttle-probe-2026-12-05.txt`): round 1 at 25,300 starts a minute, falling
+  steadily to 19,500 at round 20 (113 s of load), still falling when it ended.
+- Logger (`runs/machine-watch-probe-2026-12-05.csv`): clock counter 100 idle, 78 in the first seconds of load, 56
+  after two minutes and still falling; 14.8 cores' worth of julia.
+- Against the record: healthy afternoon of 2026-11-24 about 44,000 sustained; evening of the 24th 33,700 falling to
+  17,400; midday of the 25th 13,560 falling to 3,000 (clock 27, then 10). So better than the 25th, not healthy.
+- NOT MEASURED: the sustained rate (two minutes is too short; the 25th took 12 to 15 minutes to reach its worst);
+  the processor temperature; whether anything was done to the cooler since the 25th.
+
+### 2026-12-05: the stretch colouring on a white ground (Steve's idea, for the paper's figures; no new computation)
+
+- Steve: no new data for now (machine); the work is figures for the paper. To try: the equal-mass Agekyan-Anosova
+  domain with the undecided tending to white instead of black.
+- `picture_adaptive.py ... stretch` with `PICTURE_GROUND=white`: not decided is white; a decided point fades toward
+  white by the same curve as it faded toward black (`palette.stretch_brightness`, unchanged: full colour to P = 0.1,
+  32% colour at P = 2 and beyond). Writes `adaptive-<name>-stretch-white.png`; the black pictures are untouched.
+- `picture_anosova.py <wedge picture> <K> <name> half`: the averaging down by two before projecting (done by hand
+  on 2026-11-24) is now the fourth argument.
+- Made: `adaptive-wedge14f-stretch-white.png` (16384 x 14200), `anosova-D-stretch-white.png` (K = 6000, 3001 x 5197).
+- Seen in the picture (mine): the resolved bands and strands stand out as on black; the sea is a pale speckle with
+  a faint tint of the locally commonest body; the outline of D is lost where the sea meets the white outside (the
+  arc), so a figure needs a drawn outline. Not tried: other fade floors; a ground other than pure white.
+
+### 2026-12-05: how much data there is, and the equal-mass map's data cut down for sending
+
+- Counted: 28.5 GB under `output/` (21.7 GB in `output/escape-engine/runs`, 5.35 GB in `output/escape-strips`); 93.7
+  million result lines in the run subfolders plus 2.3 million in the top-level run files and 2.5 million in the
+  labelled windows. The maps themselves are 35.7 million lines; much of the rest is copies (superseded wedge runs
+  24.3 million, the seven I3 design runs 23.4 million). Distinct starts: about 40 million, estimated, not deduplicated.
+- The equal-mass level-14 picture reads 3.96 GB of text (17,382,331 starts). `export_picture_data.sh` keeps six of
+  the 21 fields (L a b outcome body sideways): 760 MB of text, 244 MB zipped
+  (`output/escape-engine/export/equal-wedge14f-picture-data.zip`). Full lines only compress 2.3 times.
+- The chat carries files up to 30 MiB. Second stage of the script: `sideways` rounded to 4 significant digits, five
+  self-contained zips, 111 MiB together (`export/equal-wedge14f-parts/`); sent to Steve. Line counts equal the originals.
+- `draw_from_export.py` (stands alone: numpy and pillow only) draws the wedge and the Agekyan-Anosova picture from
+  the five zips. Round trip checked here against the morning's white pictures made from the full files: wedge
+  41,613 of 232.7 million pixels differ, Anosova 3,381 of 15.6 million (0.02%), every difference 1 step of 255 (the
+  4-digit rounding). Pictures in `output/escape-engine/export/roundtrip/`. Black ground: not run through this script.
+
+### 2026-12-05: getting ready for the whole hemisphere at every ratio, white ground, one orientation (proofs only)
+
+- Asked by Steve: the whole hemisphere for each computed ratio at the best resolution, the sea white as in the
+  equal-mass picture of this morning, colours by mass rank, and every picture turned so that the same
+  Agekyan-Anosova piece, with the same colours at its ends, is in the same place.
+- Roles used (Steve's of 2026-11-30): heaviest at (-1/2, 0) (green), middle at (1/2, 0) (red-orange), lightest inside
+  (blue), ties by body order. For equal masses this is this morning's picture with blue and green exchanged.
+- Found: the engine's disk has the collision of bodies 1 and 2 at the left of the rim. Bodies are numbered light to
+  heavy except at (2, 2, 1), so the computed disks are not turned alike by rank.
+- `experiments/picture_hemisphere.py` (proof renderer, uniform data only): the disk built on the pair (heaviest,
+  middle), mirrored and turned so that pair's collision is at the top of the rim and the piece hangs below the
+  centre with the handedness of D as drawn (for equal masses the sector from -90 to -30 degrees). Each pixel: 2 x 2
+  samples averaged, each the nearest computed lattice point after the mass symmetries (as `export_disk.py`).
+  CHECKED: no sample without data at any ratio; shares of the disk as in the brief (not decided 60.8 / 35.4 / 37.6 /
+  27.3 / 55.3% for 1-1-1, 1-1-2, 2-2-1, 1-2-4, 1-1.1-1.21).
+- Found: on the mass-weighted sphere the piece is not the same shape or place from ratio to ratio (the equilateral
+  triangle is at the centre only for equal masses). Measured: the piece is 16.67 / 15.33 / 12.59 / 11.65 / 8.86% of
+  the disk (1-1-1, 1-1.1-1.21, 1-1-2, 2-2-1, 1-2-4); on the rim it runs from -90 to -30, -87 to -30, -70 to -20,
+  -90 to -42, -75 to -34 degrees. With the option `geometric` (the disk of the geometric sphere: triangles by shape
+  alone) it is the sector -90 to -30 at every ratio, exactly; the data lattice is then uneven over the picture (not
+  measured how uneven; shares of the picture change, e.g. 1-2-4 not decided 29.0% against 27.3%).
+- Found: `picture_adaptive.py` (stretch) and `draw_from_export.py` take a point's grid spacing from its name level, so a
+  point that already exists at a coarser level is judged at the coarser spacing although its neighbours are at the
+  map's. Measured on the uniform maps: brightness differs at 5.6 to 7.2% of escaped points (by more than 0.1 at 4.3
+  to 5.6%); mean brightness 0.01 lower; full colour at 1.3 to 1.9 points fewer. The proof renderer uses the map's
+  spacing. NOT DECIDED which is used for the figures; this morning's equal-mass pictures used the name level.
+- Proofs: `pictures/hemisphere-proof-sheet.png` (as computed), `hemisphere-proof-geo-sheet.png` (geometric), 1200 px
+  per disk, piece outlined; logs `experiments/hemisphere-proof-*.txt`. Order on the sheets: 1-1-1, 1-1.1-1.21, 1-1-2
+  above; 2-2-1, 1-2-4 below.
+- Data there is to draw from (lattice points across the disk): 1-1-1 level 14 in the wedge, subdivided (32,769; the
+  proof used level 11 only); 1-1-2 level 11 (4,097), one window to 15; 2-2-1 level 10 (2,049); 1-2-4 and 1-1.1-1.21
+  level 9 (1,025).
+- NOT DONE: the equal-mass level-14 data in this renderer; full-size renders; any choice of final size.
+- Measured (`experiments/hemisphere-geometric-stretch.txt`): how unevenly the lattice covers the geometric disk.
+  Picture width (pixels across the disk) at which a pixel step is one lattice spacing along the most stretched
+  direction, on 50 / 90 / 99% of the disk: 1-1.1-1.21 (level 9) 1029 / 1076 / 1085; 1-1-2 (level 11) 4107 / 4893 /
+  5068; 2-2-1 (level 10) 2042 / 2554 / 2677; 1-2-4 (level 9) 993 / 1424 / 1552; equal masses unchanged. Area of the
+  computed disk per unit of the geometric one, 1% to 99% of the disk: 0.90-1.11, 0.67-1.48, 0.61-1.64, 0.46-2.15.
+  So the geometric picture is mild at every ratio: at worst (1-2-4) a lattice point covers between about half a
+  pixel and two pixels of area when the picture is drawn at the lattice's own width.
+
+### 2026-12-05: the escape discs for the paper, to the Mac's instructions (no new computation)
+
+- Steve passed on instructions from the agent composing the paper's figures (the escape page must match the
+  cylinder-set page, Figure 9, disc for disc). They settle the sphere question for the paper: the run's own disc
+  (mass-weighted, equal-area), not the geometric one, not re-centred on the equilateral point.
+- The paper's conventions differ from ours of 2026-11-24/30: bodies named by mass, 1 = lightest, 3 = second
+  lightest, 2 = heaviest (ties by run body number); colours 1 blue, 3 green, 2 orange (so middle and heaviest are
+  exchanged against `palette.for_masses`); the collision of 1 and 3 at the top, that of 1 and 2 next clockwise.
+- `experiments/picture_paper_disc.py`: 1600 x 1600 RGBA, transparent outside, no marks; 3 x 3 samples per pixel.
+  Made in `pictures/paper/`: `escape-disc-1-1-1.png` (level 11), `-1-1.1-1.21` (9), `-1-1-2` (11), `-1-2-2` (10, run
+  masses-2-2-1), `-1-2-4` (9), and `escape-disc-1-1-1-level-14.png` (the subdivided wedge, averaged to level-11 cells
+  first); `escape-discs.txt` lists per picture the run, level, turn, and page positions of the collisions, Euler
+  points and L.
+- CHECKED: no sample without data in any; not decided 60.8 / 55.3 / 35.4 / 37.6 / 27.3% as in the brief; equal
+  masses: collisions at page angles 90, 330 (1-2), 210, Euler points at 30, 150, 270, L at the centre; 1-2-4: 1-3 at
+  the top, 1-2 at 3.8 degrees, 2-3 at 213.7; Euler points satisfy the central-configuration condition to 1e-14.
+  Looked at (`pictures/paper-disc-check-sheet.png`): 1-1-2 and 1-2-2 mirror-symmetric in the right way (the two
+  equal bodies exchange colours across the axis).
+- Brightness uses the map's spacing (see above). NOT DECIDED by Steve; said so in the list.
+- NOT CHECKED: agreement with the Mac's own positions (the list is for that); the pictures at full size by eye
+  beyond the reduced sheet.
+
+### 2026-12-05: masses 2:3:4, a blind search for the stable island (Steve knows where it is; the search was not told)
+
+- Asked by Steve: a new map at 2:3:4, which has a known stable island; colour escapes by body, and black for starts
+  that do not escape for a long time. Masses scaled to total 3: (0.667, 1, 1.333); whole disk (no two masses equal).
+- Pilot: uniform level 7, whole disk (`runs/masses-2-3-4/base.txt`, 51,428 starts, 72 s on 16 threads): escaped 59.5%,
+  uncertain 37.6%, undecided at t = 1000 2.8%. `experiments/stable_search.py` (new): undecided with largest stretch
+  below 1e4 as candidates, clustered (`experiments/stable_search-2-3-4-level-7.txt`, `pictures/stable_search-2-3-4-level-7.png`).
+  The undecided stretches do NOT split into two groups: even spread over 1e2 to 1e10; candidates 389 in 351 clusters,
+  most of one or two points along band edges. No island visible at level 7.
+- Found: for undecided starts the file records no end state (Lambda, eps, E* are NaN), so a long excursion and a stable
+  orbit cannot be told apart from the file. Test used instead: rerun to a later end time.
+  `experiments/rerun_long.jl` (new): reruns a map's undecided starts with another tmax, into a separate file.
+- All 1,458 undecided rerun to t = 1e4 (`rerun-level-7-t1e4.txt`, 46 s): 956 uncertain, 200 escaped (escape times
+  10/50/90%: 1,107 / 1,871 / 5,848), 302 still undecided. The two largest candidate clusters of the first pass both
+  survived: A at level-7 a -69..-66, b 106..109; B at a -107, b 1..7.
+- Level-10 patches over both (`patch-A-10.txt` 6,538 starts, `patch-B-10.txt` 12,513; undecided rerun to 1e4,
+  `patch-*-10-t1e4.txt`; pictures `pictures/stable_search-2-3-4-patch-A.png`, `-B.png`):
+  A: 749 still undecided at 1e4 (11.5% of the patch), 710 of them in ONE connected region against the rim, centre
+  (u, v) = (-0.750, 1.180), level-10 a -563..-526, b 837..874; largest stretch 10/50/90%: 1e4.3 / 1e4.9 / 1e5.9.
+  The triangle there is nearly collinear with the lightest body (1) between the other two (sides r23 1, r13 0.423,
+  r12 0.577). About 0.02% of the disk: 10 points at level 7, which is why the pilot showed only a speck.
+  B: 155 still undecided (1.2%), largest cluster 22 points, lying along the edges of escape bands: not an island.
+- So the search finds one island, A. CONFIRMED by Steve (2026-12-05): it is the island he meant. NOT CHECKED: stability beyond t = 1e4; the
+  tuned settings at these masses (escape rule, tolerance, stretch limit). Cost: island starts run to the end time,
+  so they are the slow ones (patch A's 1,089 reruns took 277 s, against 46 s for 1,458 at level 7).
+
+### 2026-12-05 evening: 2:3:4 runs (Steve: full control of the machine for 36 h, 8 workers as the machine test advises; report every partial result)
+
+- Plan agreed: the whole disk uniform to level 10 (then its undecided rerun to t = 1e4), and the island window A deep,
+  refining its boundary and the chaotic sea around it but not its interior. Queue: `experiments/queue_2_3_4.sh`, then
+  `queue_2_3_4_island.sh`; log `runs/masses-2-3-4/queue.log`.
+- `experiments/island_zoom.jl` (new): one level deeper over a window (level-10 coordinates), uniform except that a new
+  point inside stable cells of the previous level is skipped (stable = undecided at t = 1e4); `full` computes all and
+  reports what skipping would have lost. Skipped points count as stable at the next level.
+- The skip test, patch A at level 11, everything computed (19,391 new starts, 142 s; 3,263 undecided rerun to 1e4 in
+  870 s, so the island's stable starts are most of the cost): stable 2,262, escaped 2,412, uncertain 14,717.
+  Points inside cells with four stable level-10 corners: 1,725, of which 4 NOT stable, all at the ragged lower edge of
+  the main lobe where thin chaotic fingers reach in (`pictures/stable_search-2-3-4-patch-A-11-skiptest.png`).
+  With a margin (the neighbouring cells stable too): margin 1 skips 1,190 with 1 miss; margin 2 skips 771 with 0.
+  Chosen (by me, under Steve's delegation): margin 1, the default of `island_zoom.jl` (MARGIN in the environment).
+- `picture_paper_disc.py`: STABLE=<rerun file> draws starts still undecided there black. Test on level 7:
+  `pictures/paper/escape-disc-2-3-4-level-7-test.png`. Seen: besides the island, lone black dots across the sea
+  (undecided at 1e4 but almost surely slow chaotic starts). NOT DECIDED how to treat them (a later end time, or
+  requiring a stable neighbour); to measure.
+- How white is decided now (asked by Steve): white = :uncertain (stretch passed 1e10, the run is stopped, no body
+  known), or undecided at t = 1000 when not rerun; escaped starts fade toward white with P (brightness only).
+  Steve: record a colour for every pixel of the island zoom, even if the figure shows chaos white.
+  `experiments/island_free.jl` (new): the uncertain starts of an island-window level run again in double WITHOUT
+  derivatives (so no stretch limit) until a body escapes or t = 1000 -> `patch-A-<L>-free.txt`. NOT a verdict per start;
+  meaningful as the colour mix over a region. Queued (`queue_2_3_4_island.sh`, restarted): level 11 free first, to
+  measure its cost, then levels 12 and 13 each followed by its free run.
+- Steve: "I'd like to know what makes each pixel that's white white, for future work." `experiments/reason_map.py`
+  (new): per lattice point a code for why it has its colour (0 outside; 1 escaped full colour; 2 escaped faded, P > 0.1;
+  3 uncertain, stopped at the stretch limit; 4 undecided at 1000 not rerun; 5 undecided at 1000, escaped by 1e4;
+  6 undecided at 1000, uncertain by 1e4; 7 stable; 8 failed; 9 skipped island interior), with the trusted body, P, end
+  time and the untrusted free-run body, -> `output/escape-engine/reasons/<name>.npz/.png/.txt`. To be made with every
+  escape picture from now on. Made for the level-7 pilot and patch A at level 11. Patch A at 11: chaotic 70.8%, undecided
+  then chaotic 5.1%, stable 11.6%, escaped faded 12.4%, escaped late 14 starts; NO escaped start at full colour there.
+- Steve: a map with the undecided-but-not-chaotic starts dark grey. `picture_paper_disc.py` option UNDECIDED=grey
+  (undecided at the end time drawn (80, 80, 80)). Made `pictures/paper/escape-disc-1-1-2-undecided-grey.png` ((1, 1, 2),
+  level 11; undecided 2.80% of the disc) and crops `-rimspot.png`, `-edges.png`. Seen: the grey lies mostly as thin
+  dark rims on the edges of the solid escape regions (starts at the edge of escaping, slow to leave), as a sparse speckle
+  in the sea, and as ONE SOLID BLOB on the rim (collinear starts) with its mirror image on the other side: a candidate
+  stable island at (1, 1, 2), like the 2:3:4 island. NOT CHECKED: rerun of its starts to 1e4.
+- All final paper discs re-rendered with UNDECIDED=grey (`pictures/paper/escape-disc-<ratio>-grey.png`, sheet
+  `escape-discs-grey-sheet.png`; originals untouched); the equal-mass level-14 path now separates undecided too (by area
+  within each level-11 cell). Reason maps made for the five uniform maps (`output/escape-engine/reasons/`): undecided at
+  1000 is 2.5-2.8% at every ratio, chaotic 58.3 / 52.5 / 32.6 / 34.9 / 24.7% (1-1-1, 1-1.1-1.21, 1-1-2, 2-2-1, 1-2-4);
+  failed at most 4 starts. Seen on the sheet (mine): solid grey blobs on the rim at 1:1:2 (the pair already noted),
+  1:2:2 (several) and 1:2:4 (two), a speck at 1:1.1:1.21, none at equal masses: candidate islands, NOT CHECKED (rerun to 1e4).
+  Note: the level-14 log's "undecided (grey) 17.42%" counts samples with ANY grey in their cell, not grey area.
+
+### 2026-12-05 ~20:40: 2:3:4 paused; a search for unknown islands in the existing maps (Steve)
+
+- 2:3:4 queue stopped by hand (whole tree killed and checked: no julia, scripts or watchers left); disk level 10 at
+  744,443 of about 3.3 million starts; resumes with `queue_2_3_4.sh` then `queue_2_3_4_island.sh`.
+- `experiments/island_candidates.py` (new): clusters of undecided-at-1000 starts in a reason map, ranked by CORE (points
+  whose four direct neighbours are undecided too; 8-neighbour clusters alone merge band-edge lines into large sprawls).
+  Writes up to 150 sampled core starts of the top 12 clusters; `rerun_names.jl` (new) runs them to t = 1e4;
+  `island_score.py` (new): ISLAND if at least 80% stay undecided. 4,467 starts, about 4 minutes on 8 threads.
+- Result (`experiments/island_score-*.txt`): ONE island among 47 clusters of the five maps: 1:2:2 (run masses 2,2,1),
+  centre (u, v) = (-0.634, -1.212), on the rim, collinear with run body 2 (mass 2) in the middle; 88.7% of 150 core
+  starts undecided at 1e4 (2.7% escaped, 8.7% chaotic). Every other cluster 0 to 15% (slow, not stable), including the
+  interior spot at 1:2:4 Steve saw ((+0.106, +0.069): 0% stable, 68% escaped by 1e4) and the rim blobs at 1:1:2, 1:2:4.
+  Equal masses and 1:1.1:1.21: none. NOT CHECKED: clusters below the top 12, smaller than a core of 4, or islands smaller
+  than the maps' spacing (the 2:3:4 island was 10 points at level 7); the 1:2:2 island's mirror image (upper half) is not computed but symmetric.
+- Zoom of the 1:2:2 island queued (`queue_2_2_1_island.sh`, log `runs/masses-2-2-1/island.log`): window I (level-10
+  a -520..-400, b -940..-814, cut from base.txt), level 11 full (skip test at these masses), level 12 skipping, free runs.
+- Steve saw a black dot in the 1:2:4 grey disc "near 1:30 on the clock face, just inside the boundary". Located: page
+  (1318, 214), r = 0.978 of the disc, run (u, v) = (-1.035, +0.917), level-9 lattice (-375, 332); it is not one of the
+  listed clusters. Within 12 points: 33 undecided at 1000, no core. Rerun to 1e4 (`runs/islands/spots-1-2-4-t1e4.txt`):
+  10 still undecided (30%, against 2-15% in slow regions), 3 escaped, 20 chaotic; the 10 are scattered (no two
+  neighbours), stretches 3.6e3 to 5.7e9. So at level 9: a sticky patch of the sea, not a solid island; a chain of islands
+  smaller than the spacing is not excluded. The two rim spots of that disc: slow (2 of 76, 0 of 5 stable).
+  Queued (`queue_1_2_4_spot.sh`, after the 1:2:2 zoom): a uniform level-12 patch over the dot and its rerun to 1e4.
+- 1:2:2 island, window I: level 10 rerun (1,856 undecided to 1e4, 323 s): stable 1,239 (10.2% of the window), a solid
+  blade against the rim (`reasons/2-2-1-island-I-10.png`). Level 11 full (36,154 new starts): stable 3,691 new, escaped
+  18,932, uncertain 13,531. Skip test at these masses, margin 1: 2,140 points inside stable level-10 cells, 1 not stable.
+  Free run of the 13,531 uncertain: 30.8 s, 2.28 ms per start (cheap); 11,011 of the window's 18,081 chaotic points get
+  a body, the rest stay undecided to t = 1000 even without the limit. `picture_reasons.py` (new): window pictures from a
+  reason map, paper colours, stable black, chaos white; `-tint` tints chaos 25% by the free-run body
+  (`pictures/2-2-1-island-I-11-paper.png`, `-tint.png`). Seen: a white halo hugging the island in the tinted picture,
+  i.e. chaotic starts that do not escape by 1000 even freely: a sticky layer around the island.
+- 1:2:2 island level 12 (skip, margin 1): 144,266 new points in the window, 10,599 skipped (7.3%), 133,667 run in 884 s;
+  11,359 undecided rerun to 1e4 in 1,762 s (so the skip saved about 25 minutes); stable 4,185 new, escaped 75,496,
+  uncertain 53,985, failed 1; free run of the uncertain 99.6 s (1.84 ms per start). Reason map
+  `reasons/2-2-1-island-I-12`: stable 4.7% + skipped interior 5.5%; pictures `pictures/2-2-1-island-I-12-paper.png`,
+  `-tint.png`, `-tint-edge.png` (3x crop of the lower edge). Window I done 22:08.
+- The 1:2:4 dot, level-12 patch (16,638 starts, 47 s; 772 undecided rerun to 1e4 in 29 s): stable 171 (1.0%), in 154
+  clusters, none with a core (no point whose four neighbours are stable); they sit as single points along the edges of
+  escape bands and scattered in the sea (`pictures/1-2-4-spot-12-paper.png`, `reasons/1-2-4-spot-12`). So NO island
+  there down to the level-12 spacing (0.00035): the dark dot at level 9 is a sticky part of the sea and band edges.
+- After the spot: the paused 2:3:4 work resumes by itself (`resume_after_spot.sh`: queue_2_3_4.sh, then the island queue).
+
+### 2026-12-05 ~22:20: 8:8:9 (Steve: "a pretty big looking island I want to explore"); 2:3:4 paused again
+
+- 2:3:4 queue stopped again (tree killed and checked; disk at 978,991 lines). To resume: `queue_2_3_4.sh` then
+  `queue_2_3_4_island.sh`.
+- Pilot: uniform level 8 on the lower half (m1 = m2), `runs/masses-8-8-9/base.txt`, 102,673 starts, 436 s on 8 threads
+  (4.2 ms per start): escaped 42.0%, uncertain 54.4%, undecided at 1000 3.6%. Grey disc
+  `pictures/paper/escape-disc-8-8-9-level-8-grey.png`: a large mirrored pair of grey regions on the bottom rim.
+- Clusters (`island_candidates-8-8-9-level-8.txt`): one dominant, core 675 / size 900, (u, v) = (+1.335, -0.303), on the
+  rim, collinear with the mass-9 body (run body 3) in the middle; next has a core of 4.
+- Rerun of 150 core starts to 1e4: 21.3% undecided, 0% escaped, 78.7% past the stretch limit. Without the limit
+  (`rerun_names.jl` FREE=1, new option): 121 of 150 still bound at 1e4 (32 undecided with the limit too, 89 chaotic but
+  bound), 29 escape at t = 1,800 to 9,000; the limit is passed late (median t = 2,134). The stable starts lie together on
+  the rim side of the blob. So: a large long-lived sticky region of weak chaos, with a smaller true island on its rim
+  side. Zoom queued (`queue_8_8_9_island.sh`, log `runs/masses-8-8-9/island.log`): window J (level-10 a 880..1024,
+  b -384..-80), uniform level 10, rerun to 1e4, level 11 full, free run.
+- 8:8:9 window J level 10 (34,695 starts, 715 s, 20.6 ms per start: slow, many run to t = 1000): at t = 1000, 42.7%
+  undecided in one solid block against the rim. Rerun of the 14,828 to 1e4: 1,945 s. After it (`reasons/8-8-9-island-J-10`):
+  stable 9.0%, undecided-then-chaotic 33.6% (the sticky zone), late escapes only 22. The stable set is NOT one island:
+  two main lobes against the rim, cores 1,348 and 1,014, centres (+1.376, -0.246) and (+1.344, -0.396), plus two
+  small pieces (cores 65, 36), all collinear with the mass-9 body in the middle, with ragged fringes on their rim ends
+  (`pictures/8-8-9-island-J-10-paper.png`). Level 11 full started 23:17 (estimate 3-4 h).
+- 8:8:9 window J level 11 full (finished 01:36): 103,575 new starts in 2,267 s; 44,446 undecided at 1000 rerun to 1e4
+  in 5,759 s (the slow part, 130 ms per start); free run of 78,173 chaotic starts 305 s (3.9 ms per start). Level-11
+  points: stable 9,412, escaped 15,990, uncertain 78,173. Skip test (third ratio): 5,956 points inside stable level-10
+  cells, 4 not stable (1 in 1,500): (1933, -663) alone and three together at (2015..2022, -277..-269), probably a thin
+  chaotic channel into the upper lobe; look at it before skipping at level 12. Reason map `reasons/8-8-9-island-J-11`
+  (138,270 points, levels 10 and 11): stable 9.07% (same as level 10, so the lobes hold their size), undecided then
+  chaotic 33.7% (a broad pink halo around both lobes, far wider than at 2:3:4 or 1:2:2), stopped chaotic 41.7%,
+  escaped 15.5%, late escapes 84. Of the chaotic starts, the free run (to t = 1000) gives a body for only 34,300 of
+  104,276: the rest are still bound. Clusters: two lobes, cores 5,725 and 4,383 (compactness 0.57, 0.39), and three
+  small pieces near the rim (cores 384, 197, 84), all collinear, mass-9 body in the middle. Pictures
+  `pictures/8-8-9-island-J-11-{paper,tint}.png`.
+
+### 2026-12-06 01:37-03:22: 2:3:4 disk level 10 finished; rerun to 1e4 started
+- After 8:8:9 level 11, the 2:3:4 queue was resumed (both scripts chained). Level 10 whole disk: 3,294,092 points,
+  2,315,101 run this time (978,991 already there) in 6,333 s on 8 threads (2.7 ms per start; about 22k a minute).
+  `wedge_levels.jl` fills rows top to bottom across levels 8-10 together, so a picture made part-way shows the lower
+  part at level 7 (`pictures/paper/escape-disc-2-3-4-level-10-partial-grey.png`, 02:40).
+- Grey disc `pictures/paper/escape-disc-2-3-4-level-10-grey.png` (1600 px): undecided at 1000 2.76% of samples, same
+  as the other ratios; escaping body by paper name 1 43.8%, 3 13.2%, 2 2.4%. 91,096 undecided starts (levels <= 10)
+  rerun to 1e4 from 03:22.
+- 04:42: rerun of the 91,096 to 1e4 done in 4,791 s: stable 18,196, escaped 12,641, chaotic 60,259. Disc with stable
+  black `pictures/paper/escape-disc-2-3-4-level-10-stable.png` (stable 0.55% of samples). Reason map
+  `reasons/2-3-4-level-10` (3,294,092 points): full colour 15.4%, faded 43.9%, stopped chaotic 37.9%, late escape
+  0.38%, undecided-then-chaotic 1.83%, stable 0.55%, failed 2. Island candidates over the whole disk: only island A
+  (core 565, size 713, (-0.750, +1.180)) and one tiny collinear cluster near the bottom rim (core 8, size 49,
+  (-0.186, -1.390); sides r23 0.306, r13 1.000, r12 0.695, so body 2 (mass 3) in the middle); untested. All other stable starts are scattered single points.
+- The queue went on: island A level-11 free run (14,717 starts, 45 s), then island level 12 skip from 04:43.
+- 2:3:4 island A level 12 (skip, margin 1), 04:43-05:25: 77,332 new points, 6,313 inside stable level-11 cells
+  skipped, 71,019 computed in 761 s; 6,850 undecided rerun to 1e4 in 1,576 s; free run of 58,975 chaotic in 142 s
+  (2.4 ms per start). Reason map `reasons/2-3-4-patch-A-12` (103,261 points, levels 10-12): stable 5.5% plus skipped
+  interior 6.1%, undecided-then-chaotic 5.3% (a thin halo, unlike 8:8:9's broad one), stopped chaotic 70.9%, escaped
+  12.2%. Pictures `pictures/2-3-4-patch-A-12-{paper,tint}.png`: the island is a large lobe on the rim with a pinched
+  waist to a second smaller lobe and a sliver below, ragged comb fringes on the sea side. The free run gives a body for
+  62,103 of 78,667 chaotic points, nearly all the lightest body (mass 2). Level 13 skip started 05:25.
+- 2:3:4 island A level 13 (skip, margin 1), 05:25-07:48: 308,870 new points, 29,321 skipped, 279,549 computed in
+  2,994 s; 23,173 undecided rerun to 1e4 in 4,975 s; free run of 235,645 in 580 s. Level-13 points: stable 6,622,
+  escaped 37,282, chaotic 235,645, failed 0. Queue finished 07:48 (machine idle after).
+- Reason map `reasons/2-3-4-patch-A-13` (412,131 points, levels 10-13): stable 3.0% + skipped 8.6%, undecided-then-
+  chaotic 5.3%, stopped chaotic 72.1%, escaped 12.2%. Pitfall found: `skipped=` takes level-L coordinates, and the
+  level-12 skipped file is in level-12 coordinates; giving both files as they are left the level-12 skipped points
+  out (a checkerboard of light grey inside the island). Fixed by doubling the level-12 file into
+  `patch-A-12-13-skipped.txt`. Pictures `pictures/2-3-4-patch-A-13-{paper,tint}.png` and `-edge` (2x crop).
+- What level 13 shows: a straight cut through the waist between the two lobes, and the second lobe's left side a
+  straight line too; the sea-side fringes are combs of rays. Not checked whether the straight edges are real (e.g. a
+  separatrix of a periodic orbit at the waist) or an artefact; the sliver's square bottom end may be a skip-cell
+  edge. Clusters: the main island (core 3,791, size 7,222) and three pieces (cores 397, 173, 44), all collinear.
+- 2:3:4 second candidate (core 8 at (-0.186, -1.390)): uniform level-12 patch `runs/masses-2-3-4/spot-12.txt`
+  (level-12 a -600..-480, b -4096..-3936; 15,074 starts, 44 s; rerun of 2,514 to 1e4, 166 s;
+  `queue_2_3_4_spot.sh`). Reason map `reasons/2-3-4-spot-12`: full-colour escape 80%, stable 6.85%. Shape: a black
+  wedge at the rim plus two black walls about 2 points wide lining a sticky gap (undecided at 1000, then late escape
+  or chaotic) between two blue escape bands; no blob. Rerun of the 1,033 stable starts to t = 1e5 (385 s): 668
+  chaotic, 200 escaped (median t about 15,000), 165 still undecided; the wedge (308) and the walls (725) behave the
+  same. So not an island: slow, sticky starts on the band edges that look stable at 1e4. Lesson: "stable" = undecided
+  at 1e4 lets such band-edge walls through; island A's core rerun to 1e5 started as the control.
+- Control, island A to t = 1e5: 494 sampled computed-stable starts of the level-13 map (`island_candidates-2-3-4-
+  patch-A-13-cores.txt`; the skipped interior is not in the sample, so these are the computed ring around it), 1,888 s.
+  By cluster: main 118 of 150 still undecided, second lobe 86 of 150, piece 3 141 of 150, the square 9 x 9 piece 4
+  8 of 44 (the rest chaotic; none escaped). By distance to the nearest non-stable point (level-13 cells): 1-2: 98
+  undecided / 66 chaotic; 3-5: 188 / 71; 6-10: 28 / 4; > 10: 39 / 0. So the island is real and its interior holds
+  at 1e5; the 1e4 boundary is fuzzy by a few level-13 cells (chaos that is slower than 1e4 eats in). The island's
+  depth reaches 143 cells. Skipped points next to a non-stable point at level 13: 7 of 35,634 (2 cells: 23).
+- 8:8:9 lobe cores to 1e5 started (cores file of `8-8-9-island-J-11`, up to 150 per cluster, 5 clusters).
+- 8:8:9 lobes to t = 1e5: 684 sampled core starts of `8-8-9-island-J-11` (all computed: level 11 was full), 1,947 s.
+  None escaped. Upper lobe (cluster 1) 140 of 150 still undecided, lower lobe (2) 139 of 150, rim pieces 98/150,
+  60/150, 58/84. By distance to the nearest non-stable point (level-11 cells): 1-2: 96 / 96 chaotic; 3-5: 156 / 88;
+  6-10: 55 / 2; > 10: 188 / 3. So both lobes are real islands at 1e5 (depth to 56 cells); the 1e4 edge is fuzzy by
+  about 5 level-11 cells, more than at 2:3:4 in cells of its own level, as the broad halo suggested; the small rim
+  pieces are mostly edge and only partly stable.
+
+### 2026-12-06 ~09:20: the 2:3:4 waist (Steve chose "check the straight cut"); known orbits placed in island A
+- At level 13 the waist is an X: two crisp straight edges cross at about level-13 (a, b) = (-4278, 6794); two opposite
+  sectors stable (the two lobes, each lined by a 1-2 point black edge), two sectors chaotic (pink: undecided at 1000,
+  chaotic by 1e4, the stretch limit reached later the nearer the line, e.g. t 1,471 -> 2,648 over 5 cells). Crop
+  `pictures/2-3-4-patch-A-13-waist-reasons.png`. The "closest" column is ~1e-7 everywhere there (near-collinear,
+  close approaches all the time), so it does not mark the lines.
+- Zoom: uniform level 15 over level-13 a -4290..-4266, b 6782..6806 with the syzygy labels (EXTRAS=1),
+  `runs/masses-2-3-4/waist-15.txt` (`queue_2_3_4_waist.sh`): 9,409 starts in 197 s, ALL undecided at 1000 (chaos is
+  slow here), so the rerun to 1e4 is the deciding pass (running, about 250 a minute).
+- The known 2:3:4 orbits of `src/sections/brake-342.ts` (masses 3, 4, 2 = our 2:3:4) placed in our disc by matching
+  side ratios (shape up to reflection): the periodic brake orbit (collinear, x = 0.0770) at (u, v) = (-0.7530,
+  +1.1926), on the rim; Hristov's stable H1 at (-0.7479, +1.1858) and H2 at (-0.7342, +1.2057). All three fall in
+  island A: brake and H1 in the skipped interior (code 9), H2 on computed stable ground (code 7). So island A is the
+  stability region around this brake orbit and Hristov's stable orbits; found blind by the search.
+- Steve (2026-12-06): fill the grey; "choose one map and run every gray start first", then report. Chosen: 1:2:4
+  (smallest, 21,879 grey of 823,468, uniform level 9; its "1:30" dot is already looked at). `queue_1_2_4_grey.sh`,
+  after the waist zoom. Grey in the other final discs: 1:1:1 wedge 55,353; 1:1:2 184,551; 1:1.1:1.21 23,037;
+  1:2:2 46,086 (about 330k in all, about 5 h at the 2:3:4 rate).
+- Can the long Float64 runs be trusted (Steve)? Largest stretch of starts undecided at 1e4: 2:3:4 disk (18,196)
+  median 5.9e5, 90% 1.0e9, 8,506 above 1e6; island A level 11 (2,262) median 9.3e4 (10%-90%: 1.9e4-9.6e5); the
+  2:3:4 band-edge spot (1,033, not an island) median 1.2e4; 8:8:9 lobes (9,412) median 4.4e4. With tol 1e-12 the
+  trajectory error is about tol x stretch: 1e-7 in the island, but up to 1e-3 for the disk's high-stretch half. And
+  stretch at 1e4 does NOT tell island from band edge (the spot's is lower than the island's). Newton for periodic
+  orbits (Steve's idea) was discussed: brake orbits = rest at a later time tau, 3 equations (size and shape
+  velocities) in 3 unknowns (u, v, tau), Jacobian from the engine's (u, v) derivatives plus the acceleration; test
+  cases exist (brake orbit x0, tau0 and Hristov H1/H2 in brake-342.ts). Not built.
+
+### 2026-12-06 ~09:30: Newton for brake orbits (Steve: "if we could run the newton solver too that would be great")
+- `experiments/brake_newton.jl` (Julia, on the engine): `scan u v tmax` lists the minima of the kinetic energy K(t)
+  at step ends (seeds); `newton u v tau` solves velocities(tau) = 0 for (u, v, tau): residual the six velocities
+  weighted by sqrt(m) (rank 3: momentum and angular momentum are zero), least-squares step with halving, Jacobian
+  from the engine's (u, v) derivative parts at fixed time plus the acceleration; `stability u v tau` gives the
+  eigenvalues of the 12 x 12 monodromy over 2 tau (all twelve initial entries carried as ForwardDiff parts).
+- Tests against the known 2:3:4 orbits of `src/sections/brake-342.ts` (time unit conversion: ours = theirs x
+  sqrt(243/8) = 5.511, from masses total 3 vs 9 and energy -1 vs -9^(5/3)/2):
+  - Hristov H1: seed t = 68.63 (K 5.6e-8) from my placement; 5 Newton steps, quadratic, |R| 2.8e-12, cond 24.
+    Found (u, v) = (-0.744025867607960, +1.179824998462157), tau 68.630736516901; in brake-342 coordinates
+    x 0.0773074666, y 0.0142902207 = Hristov's to all 10 digits shown. tau/5.511 = 12.4526137 (7 TAU0 = 12.4526134).
+  - Hristov H2: seed t = 78.415; 4 steps, |R| 6.3e-12. (-0.733609255370165, +1.204777362274040), tau
+    78.435094116364; x 0.0855411271, y 0.0027112973 = Hristov's.
+  - The collinear brake orbit: converges to the rim (-0.755058, +1.195779) with tau 9.804390662133 = TAU0 x 5.511
+    (9.80439066214) to 11 digits. Convergence on the rim is linear (halving steps): the disc parameters are
+    singular there (u^2 + v^2 -> 2).
+- Stability: the monodromy loses 4 directions after the regularisation charts (rank 8: the charts take the centre
+  of mass and its momentum to be zero; harmless, those are trivial). Of the 8 left, 4 are the trivial 1s (energy-time
+  and rotation-angular momentum Jordan blocks, split numerically to 1 +- 1e-3) and 4 are the two non-trivial pairs
+  (reduced problem: 3 degrees of freedom, a 4-dim Poincare map). H1: all on the unit circle (one pair -0.9967 +-
+  0.0806i). H2: pairs 0.9696 +- 0.2446i and -0.5121 +- 0.8589i, on the unit circle: both linearly stable, as Hristov.
+- First new result, 8:8:9: Newton from the centres of the two lobes (+1.3757, -0.2463) and (+1.3439, -0.3962), seeds
+  t = 10.198 and 10.213, both converge to the rim with the same tau = 10.189049223617: rim points (+1.393857, -0.239085)
+  and (+1.353151, -0.411076). One collinear brake orbit, period 20.378, at rest at the two rim points, one in each
+  lobe. Monodromy: pairs 0.7510 +- 0.6603i and 0.6842 +- 0.7293i, unit circle: linearly stable. So the two 8:8:9
+  lobes are the two ends of one stable collinear brake orbit.
+- Waist rerun paused 09:38 at 3,976 of 9,409 (about 55 a minute, slower than estimated) so the 1:2:4 grey rerun
+  (Steve's first step) runs now; resume with `queue_2_3_4_waist.sh`.
+- 1:2:4 grey rerun (09:39-09:51, 699 s for 21,879): escaped 4,167, chaotic 13,425, still undecided 4,286, failed 1.
+  Disc `pictures/paper/escape-disc-1-2-4-stable.png` (stable black 0.52%); reason map `reasons/1-2-4-level-9`
+  (823,468 points: full colour 18.0%, faded 54.7%, stopped chaotic 24.7%, late escape 0.51%, undecided-then-chaotic
+  1.63%, stable 0.52%, failed 2). Island candidates: 4,286 stable in 4,025 clusters, none with a core of 4: all
+  scattered, no island at level 9.
+- Newton probes from 6 random scattered stable 1:2:4 starts (`experiments/brake_probe.jl`, seeds = the 3 deepest K
+  minima up to t = 300, then Newton and the monodromy). The orbits never come near rest early (deepest K minima
+  0.006-0.2, against 5e-8 for H1), so Newton mostly lands far away (0.1-0.8 in the disc). Where it lands close
+  (start (-0.4944, -0.6077): 5e-4 away, tau 39.65) the brake orbit is violently unstable (multiplier 5e9). Others:
+  multipliers 30 to 1e8, some with one elliptic pair and one hyperbolic (e.g. a cluster of three orbits near
+  (+1.2714, +0.6192), tau 90-95, multipliers about 9e4 and an elliptic pair). One converged to tau 0.96 at the rim
+  (-0.094, +1.411), all multipliers near 1: a degenerate near-collision case, not trusted. No stable brake orbit
+  with tau < 300 near any of the six. Consistent with scattered "stable at 1e4" pixels being sticky chaos, not tiny
+  islands; only short brake orbits seeded from the pixel's own orbit were tried.
+- Waist rerun resumed 09:52.
+- Waist level 15 done 10:11 (rerun 5,345 more in 1,173 s after the resume; the pause cost nothing): 9,409 points,
+  stable 77.1%, undecided-then-chaotic 22.1%, late escape 0.8% (`reasons/2-3-4-waist-15`). At 4x finer than level 13
+  the X opens: the two chaotic wedges have rounded tips and do not meet; a stable neck about 15 level-15 cells wide
+  joins the two lobes. The wedge edges stay straight and crisp at this scale (no comb fringe), so they are smooth
+  boundary curves, and the level-13 X was a narrow neck below that resolution. Syzygy labels to t = 1000 do not tell
+  the sectors apart (median 774-776 syzygies in all; the same first-pair mix), so the edges are not a change of
+  early itinerary. Not explained: why these edges are smooth while the sea-side edges are combs.
+- Grey rerun queued for the four discs left (Steve: "make it easy to stop"): `queue_grey_all.sh`, smallest first:
+  1:1.1:1.21 (level 9), 1:2:2 (run 2,2,1, level 10), 1:1:1 (`wedge-double.txt`, level 11), 1:1:2 (level 11); outputs
+  `rerun-level-L-t1e4.txt` beside each source (`rerun-wedge-double-level-11-t1e4.txt` for 1:1:1). Log
+  `runs/grey-all.log`. Stop: `powershell -File escape-engine/experiments/stop_grey.ps1` (STOP file + ends the queue's
+  bash and julia trees, checks nothing is left); or `touch runs/grey-STOP` to stop after the disc in progress.
+  Resume: delete `runs/grey-STOP`, run the queue again (each rerun resumes from its file).
+- 1:1.1:1.21 grey rerun (10:59-11:13, 817 s for 23,037): escaped 2,584, chaotic 16,192, still undecided 4,261.
+  Disc `escape-disc-1-1.1-1.21-stable.png` (stable 0.52%), reason map `reasons/1-1.1-1.21-level-9`; 4,261 stable in
+  4,003 clusters, none with a core of 4: no island at level 9.
+- 1:2:2 grey rerun (11:13-11:51, 2,231 s for 46,086): escaped 7,072, chaotic 29,392, still undecided 9,622.
+  Disc `escape-disc-1-2-2-stable.png` (stable 0.58%), reason map `reasons/2-2-1-level-10` (1,646,023 points: full
+  colour 16.9%, faded 45.5%, stopped chaotic 34.9%, late escape 0.43%, undecided-then-chaotic 1.79%, stable 0.58%,
+  failed 1). Clusters with a core of 4: island I (core 964, size 1,170, (-0.636, -1.212)) and a thin new one (core 38,
+  size 130, compactness 0.10, (+0.471, -1.255), collinear, body 2 in the middle).
+- Newton probes (`brake_probe.jl`, MASSES=2,2,1, seeds to t = 200): the new candidate's nearby brake orbits are
+  unstable (a family near (+0.4811, -1.2174), tau 188-193, multipliers about 3,700 and 17): not an island centre;
+  likely a sticky band edge like the 2:3:4 spot (not zoomed). Island I: a brake orbit at (-0.626426, -1.195016),
+  tau 56.171 with one elliptic pair (0.9894 +- 0.145i) and one real pair 1.236 / 0.809 (mildly unstable; its third
+  repetition at tau 168.51 gives 1.89 = 1.236^3), and a fully elliptic one at (-0.662208, -1.249592), tau 187.238,
+  pairs 0.251 +- 0.968i and -0.9436 +- 0.331i (linearly stable), inside island I's box: a candidate centre.
+- Steve shared the island-render archive used on two other machines (TypeScript: survey.ts, progress page, src/
+  library). Read it: its 2.7-2.9x speed-up is JavaScript only (generated straight-line stage sums in dop853.ts, the
+  3-body force unrolled, Levi-Civita legs reused), bit-identical; plus TS fixes (bracketed landing at a time near
+  collisions, backward events, shape.ts cancellation of 1 + s1 near the 1-2 collision). Nothing for the Julia engine,
+  except that startmap.jl has the same 1 + s1 cancellation in Z1 = sqrt((1 + s1)/2) (not checked). Not copied in:
+  the local brake-342.ts, survey.ts and NOTES.md have uncommitted changes the archive lacks. Steve: carry on in Julia.
+- 1:1:1 grey rerun (11:51-12:55, 3,810 s for 55,353): escaped 6,461, chaotic 38,950, still undecided 9,942.
+  Disc `escape-disc-1-1-1-stable.png` (stable 0.45%), reason map `reasons/1-1-1-level-11` (2,195,100 points: full
+  colour 8.9%, faded 30.3%, stopped chaotic 58.3%, late escape 0.29%, undecided-then-chaotic 1.77%, stable 0.45%,
+  failed 1). Clusters with a core of 4: only two tiny ones next to each other (cores 9 and 6, sizes 60 and 36, at
+  (+0.741, -0.891) and (+0.774, -0.927), not collinear). Newton probes: the deep seeds converge to the 2-3 binary
+  collision on the rim, (+0.707107, -1.224744), with tau = pi/2 and pi exactly and all multipliers near 1: a
+  collision, not a brake orbit (like the 1:2:4 tau 0.96 case). Lesson: brake_newton.jl should reject solutions at a
+  collision point. No stable orbit found: no island for equal masses at level 11.
+- `brake_probe.jl` now rejects collision solutions: a converged start whose triangle has smallest/largest side
+  < 1e-4 is reported "COLLISION, not a brake orbit" (the 1:1:1 ones: ratio 5e-7 to 7e-7). The closest approach
+  along the orbit cannot be used: real island orbits pass within ~1e-7 (2:3:4 island A). Checked: H1 is kept; the
+  2:3:4 collinear orbit (tau 9.8044, side ratio 0.42) is kept, all four multipliers on the unit circle, and so is its
+  8-fold repeat at tau 78.435.
+- Reason-map colours changed (Steve: not the bodies' colours): now `palette.REASON` in palette.py, used by
+  reason_map.py: 1 escaped full colour dark purple, 2 faded lavender, 3 chaotic white, 4 undecided not rerun yellow,
+  5 late escape brown (was green), 6 undecided-then-chaotic pink, 7 stable black, 8 failed maroon (was red), 9 skipped
+  dark grey, 0 light grey. `reason_redraw.py` redraws saved maps from their .npz; all 20 redrawn.
+
+### 2026-12-06 ~14:00: cross-check of island A against the TypeScript island render (other machines)
+- Steve shared the island render data of the 3:4:2 brake section (passes 1-4, README: commit 0dece5f, the pool's
+  Rust worker for passes 3-4; "bound" = not escaped within 2,000 crossings of the I-maximum section). Stored
+  unchanged in `output/section/island-render-2026-12-06/` (190 MB; the zips are in Steve's uploads).
+- Map from their (x, y) (A at -1/2, B at +1/2, C = mass 2 at (x, y)) to our disc: Jacobi vectors, I = 1, Z1 made
+  real, s3 taken as |.| (mirror), then Lambert. Check: H1's (x, y) maps to (-0.7440258676, +1.1798249985), our
+  Newton result to 10 digits.
+- Passes 1 + 2 (301,728 starts, spacing 6.25e-5) against our level-13 map `reasons/2-3-4-patch-A-13`, nearest
+  lattice point: bound/stable 98,308; escape/chaotic 179,270; escape/escaped 15,349; bound/chaotic 7,192;
+  escape/stable 1,580; bound/escaped 12; 17 outside our data. By distance to our stable boundary (level-13 cells):
+  escape-but-our-stable 1,554 of 1,580 within 2 cells (nearest-point resolution at the edge); bound-but-not-our-
+  stable 4,231 within 2, 1,343 at 3-5, 1,581 at 6-20, 49 beyond 20: their 2,000-crossing "bound" counts slow chaos
+  as bound (their README: 3.8% of bound starts escape by 10,000 crossings), and our 1e4 edge is fuzzy by a few
+  cells (the 1e5 control). So two independent codes (TS DOP853 + section criterion; Julia Vern9 + stretch limit)
+  agree on the island; they differ only in the edge zone. The 49 far disagreements are not looked at.
+
+### 2026-12-06 evening: the pink reason code; the island-picture pilot
+- Pink (reason 6) = undecided at t = 1000, then stopped chaotic (sideways stretch past 1e10) in the rerun to 1e4.
+  In 2:3:4 patch A level 13: 16,401 of the 23,173 rerun starts; the limit is hit at median t 2,404 (10% 1,130,
+  90% 6,139). These are sticky orbits: they shadow the island's edge for a long time, then join the chaos. The
+  "free" run tells nothing about them (it ran only to t = 1000, where they were undecided anyway).
+- Precision, reasoned not yet measured: at the stop, Float64 round-off (1e-16) times stretch 1e10 is 1e-6, so the
+  orbit is still followed accurately; what is lost is the pixel, not the orbit: a level-13 cell (spacing ~2.4e-4)
+  times 1e10 is spread over far more than the whole phase space, so neighbouring starts of one pixel have unrelated
+  fates. More digits (Double64) would give the fate of the exact lattice start, which is a noise sample at that
+  scale, not a better picture. Precision would matter for the island edge only if stable orbits grew stretch fast;
+  they don't (median largest stretch in the island 9.3e4).
+- Pilot launched (`experiments/queue_island_pilot.sh`, log `runs/masses-2-3-4/pilot.log`, stop: `runs/pilot-STOP`):
+  combined base `runs/masses-2-3-4/patch-A-base-13.txt` (patch-A levels 10-13, identical headers, 376,497 points);
+  EDGE tile level-13 a -4272..-4208 b 6880..6944, STRIP tile a -4496..-4432 b 6560..6624; adaptive 13 -> 15 then
+  uniform level 15 on each, all at tmax 1000, to compare picture and cost. Grey queue (1:1:2) paused meanwhile.
+- Pilot results (14:08-14:35, 8 threads, tmax 1000):
+  - Adaptive 13 -> 15 from the level-13 base refines almost nothing: EDGE 4 cells split, STRIP 44 + 74, no cell
+    finished coloured. Why: the strands are thinner than a level-13 cell, so the level-13 lattice hits them only by
+    chance and its escapes are all far over-stretched (P >> 1.6, the rule's split limit two levels from the target).
+    Seen in the pictures (`pictures/2-3-4-pilot-{edge,strip}-13-vs-15.png`): level 13 is speckle, level 15 shows
+    long strands, arcs, and on the edge tile layered whiskers along the island and a separate sticky lobe.
+  - Uniform level 15 (66,049 points per tile): EDGE 922 s (14 ms per start wall; 30.5% undecided at 1000), STRIP
+    246 s (3.7 ms). Escapes at 15 still mostly over-stretched (median P 2,000 / 650); the strands are carried by the
+    few with P < 1.6 (65 / 604). Level 14 (every other point) shows the strands only faintly
+    (`pictures/2-3-4-pilot-{edge,strip}-14-vs-15.png`).
+  - Adaptive 15 -> 17 from the uniform level-15 STRIP (strand-following on): 1,612 + 4,031 cells split, 5,629 +
+    13,686 new points in 51 s of running (21% of the level-15 cost), 1,439 level-17 cells finished coloured. The
+    strands come out sharp (`pictures/2-3-4-pilot-strip-17-refined.png`, reason map `reasons/2-3-4-pilot-strip-17`).
+    So: refinement works from level 15, not from 13. "Refine only where it matters" needs a fine enough base first.
+  - Boundary costs: on the EDGE tile the t = 1000 undecided region has 2,305 boundary points at level 15 against
+    119 stable-boundary points of the level-13 (1e4) map in the same tile (x19). A t = 1e5 run of a stable start is
+    ~35 cpu-s (cores file), 4.4 s wall at 8 threads. Whole level-13 stable boundary 3,081 points: 1e5 there ~3.8 h;
+    the level-15 boundary (~30-60k points) at 1e5 would be 35-70 h: too much.
+  - Whole patch-A window at level 15: 10.25M points, of which ~0.72M lie in the level-13 island interior (skip),
+    ~0.33M in the edge band (within 3 level-13 cells of stable).
+
+### 2026-12-06 evening: the restructured code (origin/main 4232fd4) against our engine
+- Steve's other machine pushed the restructure (80 commits: `compute/` = ThreeBody, `compute/studies/escape/` =
+  Escape; old experiments in `slop/escape-engine-experiments/`, still `using EscapeEngine`). Not merged here.
+  Checked out separately at `../choreographies-new` (detached worktree).
+- Comparison: 2,000 random starts from each pilot tile (`runs/masses-2-3-4/pilot-{strip,edge}-15.txt`, seed 1),
+  rerun with the new `Escape.run_many`, same settings line (identical text). Same verdict and body: 1,999 / 2,000
+  (strip), 1,998 / 2,000 (edge). The 3 changes all sit at the stretch limit (largest stretch 9.2e9-2.8e10 on both
+  sides of 1e10): rounding flips at the threshold. Bit-identical rows only 150 / 182: the arithmetic changed (the
+  equations' restricted form), as expected. Same verdict: end time rel. diff median 1.5e-5 / 1.0e-6; sideways
+  stretch of escapes |log10 new/old| median 1e-3, max 0.05 (12%), invisible in the brightness. Speed the same
+  (10 s / 27 s for 2,000 starts on 8 threads, compile included). Script: scratchpad `compare/rerun_sample.jl`.
+- So new runs from the restructured code can sit beside our data. Porting our run scripts is mostly the package
+  name and paths (`run_many`, `reduce_name`, `RefineRule`, `refine`, `load_points`, `all_cells` all still in
+  Escape; `run_to`, `Vern9Method`, `fix_time!` in ThreeBody); the Newton scripts need `cartesian_rhs!` ->
+  `plain_rhs!`.

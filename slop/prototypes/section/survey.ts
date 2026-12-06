@@ -3,6 +3,7 @@
 //
 //   node slop/prototypes/section/survey.ts run <name> [--workers=3] [--hours=10] [--crossings=10000]
 //                                                    [--spacing=0.0005] [--test]
+//                                                    [--box=x0,x1,y0,y1] [--no-orbits]
 //   node slop/prototypes/section/survey.ts status <name>
 //   node slop/prototypes/section/survey.ts pack <name> [--keep=600]   # the viewer's files
 //
@@ -11,6 +12,11 @@
 //   ivan:  near H1 and H2, offsets ±{1e-6, 1e-5, 3e-5, 1e-4, 3e-4} along x and along y
 //   grid:  the island window x ∈ [0.045, 0.105], y ∈ [0.0005, 0.045] at spacing
 //   fine:  x ∈ [0.062, 0.092], y ∈ [0.00025, 0.035] at spacing/2, skipping grid points
+// `--box=x0,x1,y0,y1`: instead of the four phases, one phase `dense`: every lattice point
+//   (i h, j h), h = spacing, with x0 ≤ i h ≤ x1 and y0 ≤ j h ≤ y1 (row by row, y outer). The
+//   corners must be lattice points, and coordinates come from the whole numbers i, j, so a later
+//   pass at h/2 contains these starts exactly.
+// `--no-orbits`: do not write orbits/<id>.bin (then `pack` is not available).
 // `--test`: a tiny version (a few starts per phase, 500 crossings), for checking the pipeline.
 //
 // Output, output/section/survey/<name>/:
@@ -23,6 +29,7 @@
 
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { setPriority } from "node:os";
+import { fileURLToPath } from "node:url";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 import { IVAN, sectionRun, X0 } from "./core.ts";
 import { analyze } from "./frequency.ts";
@@ -30,8 +37,10 @@ import { analyze } from "./frequency.ts";
 const opt = (name: string) => process.argv.find((s) => s.startsWith(`--${name}=`))?.slice(name.length + 3);
 const MIN_SAVED = 50;
 
+const surveyDir = (name: string) => fileURLToPath(new URL(`../../../output/section/survey/${name}`, import.meta.url)).replaceAll("\\", "/");
+
 interface Start { id: number; phase: string; x: number; y: number }
-interface Config { name: string; crossings: number; spacing: number; created: string; starts: Start[] }
+interface Config { name: string; crossings: number; spacing: number; created: string; box?: number[]; starts: Start[] }
 
 /** One finished start. ν: frequencies in turns per crossing, |peak| of the two signals; Δ: half vs half. */
 interface Summary {
@@ -41,22 +50,25 @@ interface Summary {
   ampIn: number | null; ampTr: number | null; // max |x′ − x0|, max |y′|
   diffusion: number | null; // log10 max(|Δν_in|, |Δν_tr|) between the two halves
   minSpeed: number | null; minSpeedAt: number | null; // smallest |ż| after the start, and at which crossing
+  // On escape (SectionRun): the body outside the closest pair (0, 1, 2 = masses 3, 4, 2), closest/largest
+  // separation, the energy margin Λ of that body (null: pair not bound), and whether the energy test holds.
+  escaper?: number | null; pairRatio?: number | null; lambda?: number | null; certain?: boolean | null;
 }
 
 // --- worker -------------------------------------------------------------------------------------
 
 if (!isMainThread) {
-  const { dir, crossings } = workerData as { dir: string; crossings: number };
+  const { dir, crossings, orbits } = workerData as { dir: string; crossings: number; orbits: boolean };
   parentPort!.on("message", (start: Start | null) => {
     if (start === null) process.exit(0);
     const r = sectionRun(start.x, start.y, crossings);
     const n = r.points.length;
-    if (n - 1 >= MIN_SAVED) {
+    if (orbits && n - 1 >= MIN_SAVED) {
       const f = new Float32Array(4 * n);
       r.points.forEach((p, k) => f.set(p, 4 * k));
       writeFileSync(`${dir}/orbits/${start.id}.bin`, f);
     }
-    const s: Summary = { id: start.id, phase: start.phase, x: start.x, y: start.y, crossings: n - 1, stopped: r.stopped, seconds: Math.round(r.seconds * 10) / 10, ...analyze(r.points) };
+    const s: Summary = { id: start.id, phase: start.phase, x: start.x, y: start.y, crossings: n - 1, stopped: r.stopped, seconds: Math.round(r.seconds * 10) / 10, ...analyze(r.points), escaper: r.escaper ?? null, pairRatio: r.pairRatio === undefined ? null : Number(r.pairRatio.toPrecision(4)), lambda: r.lambda == null ? null : Number(r.lambda.toPrecision(4)), certain: r.certain ?? null };
     parentPort!.postMessage(s);
   });
   parentPort!.postMessage(null); // ready
@@ -82,21 +94,33 @@ function makeStarts(spacing: number, test: boolean): Start[] {
   return out;
 }
 
+/** The `dense` phase: the lattice points (i h, j h) of the box [x0, x1] × [y0, y1], row by row. */
+function makeBox([x0, x1, y0, y1]: number[], h: number): Start[] {
+  const index = (v: number) => { const i = Math.round(v / h); if (Math.abs(i * h - v) > 1e-12) throw new Error(`--box: ${v} is not a multiple of the spacing ${h}`); return i; };
+  const [i0, i1, j0, j1] = [x0!, x1!, y0!, y1!].map(index) as [number, number, number, number];
+  const out: Start[] = [];
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) out.push({ id: out.length, phase: "dense", x: Number((i * h).toFixed(9)), y: Number((j * h).toFixed(9)) });
+  return out;
+}
+
 function readResults(dir: string): Summary[] {
   const f = `${dir}/results.jsonl`;
   return existsSync(f) ? readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : [];
 }
 
 async function run(name: string): Promise<void> {
-  const dir = new URL(`../../../output/section/survey/${name}/`, import.meta.url).pathname.replace(/\/$/, "");
-  mkdirSync(`${dir}/orbits`, { recursive: true });
+  const dir = surveyDir(name);
+  const orbits = !process.argv.includes("--no-orbits");
+  mkdirSync(orbits ? `${dir}/orbits` : dir, { recursive: true });
   let config: Config;
   if (existsSync(`${dir}/config.json`)) {
     config = JSON.parse(readFileSync(`${dir}/config.json`, "utf8"));
   } else {
     const test = process.argv.includes("--test");
     const spacing = Number(opt("spacing") ?? 0.0005), crossings = Number(opt("crossings") ?? (test ? 500 : 10000));
-    config = { name, crossings, spacing, created: new Date().toISOString(), starts: makeStarts(spacing, test) };
+    const box = opt("box")?.split(",").map(Number);
+    config = box ? { name, crossings, spacing, created: new Date().toISOString(), box, starts: makeBox(box, spacing) }
+      : { name, crossings, spacing, created: new Date().toISOString(), starts: makeStarts(spacing, test) };
     writeFileSync(`${dir}/config.json`, JSON.stringify(config));
   }
   const done = new Set(readResults(dir).map((s) => s.id));
@@ -110,7 +134,7 @@ async function run(name: string): Promise<void> {
   const t0 = Date.now();
   const byPhase = new Map<string, number>();
   await Promise.all(Array.from({ length: workers }, () => new Promise<void>((resolve) => {
-    const w = new Worker(new URL(import.meta.url), { workerData: { dir, crossings: config.crossings } });
+    const w = new Worker(new URL(import.meta.url), { workerData: { dir, crossings: config.crossings, orbits } });
     w.on("message", (s: Summary | null) => {
       if (s) {
         appendFileSync(`${dir}/results.jsonl`, JSON.stringify(s) + "\n");
@@ -131,7 +155,7 @@ async function run(name: string): Promise<void> {
 }
 
 function status(name: string): void {
-  const dir = new URL(`../../../output/section/survey/${name}/`, import.meta.url).pathname.replace(/\/$/, "");
+  const dir = surveyDir(name);
   const config: Config = JSON.parse(readFileSync(`${dir}/config.json`, "utf8"));
   const res = readResults(dir);
   const phases = [...new Set(config.starts.map((s) => s.phase))];
@@ -144,7 +168,7 @@ function status(name: string): void {
 
 /** The viewer's files: index.json (all summaries) and overview.bin (first `keep` crossings of each saved orbit). */
 function pack(name: string): void {
-  const dir = new URL(`../../../output/section/survey/${name}/`, import.meta.url).pathname.replace(/\/$/, "");
+  const dir = surveyDir(name);
   const config: Config = JSON.parse(readFileSync(`${dir}/config.json`, "utf8"));
   const keep = Number(opt("keep") ?? 600);
   const res = readResults(dir).sort((a, b) => a.id - b.id);

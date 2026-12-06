@@ -33,7 +33,11 @@ for _ in range(2000):
 print(f"check on 2,000 random wedge points: formula against the triangle itself, largest difference {worst:.1e}; all inside D: {inD}")
 assert worst < 1e-12 and inD
 
-img = np.asarray(Image.open(os.path.join(root, src)).convert("RGB")); Wf = img.shape[1]
+img = np.asarray(Image.open(os.path.join(root, src)).convert("RGB"))
+if len(sys.argv) > 4 and sys.argv[4] == "half":                 # fourth argument `half`: average the wedge picture down by two first,
+    h2, w2 = img.shape[0] // 2 * 2, img.shape[1] // 2 * 2       # so the projection adds no sampling patterns of its own
+    img = img[:h2, :w2].reshape(h2 // 2, 2, w2 // 2, 2, 3).astype(np.float32).mean(axis=(1, 3)).round().astype(np.uint8)
+Wf = img.shape[1]
 Wd, Hd = K // 2 + 1, int(K * math.sqrt(3) / 2) + 1
 X, Y = np.meshgrid(np.arange(Wd) / K, (Hd - 1 - np.arange(Hd)) / K)          # y up
 inside = (X + 0.5) ** 2 + Y ** 2 <= 1

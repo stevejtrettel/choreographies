@@ -102,8 +102,16 @@ def main():
                 for dx in range(s):
                     yy = y0 + dy; xx = x0 + dx; ok = (yy >= 0) & (yy < full.shape[0]) & (xx >= 0) & (xx < full.shape[1])
                     bs[yy[ok], xx[ok]] = 1.0
-        for c in range(3): img[..., c] = np.where(inside, img[..., c] * bs, img[..., c]).astype(np.uint8)
-        Image.fromarray(img).save(os.path.join(pics, f"adaptive-{name}-stretch.png")); print("stretch picture", img.shape[1], "x", img.shape[0]); return
+        # PICTURE_GROUND=white (Steve, 2026-12-05, to try): not decided is white, and a decided point fades toward
+        # white, not black, by the same curve. Written as adaptive-<name>-stretch-white.png.
+        white = os.environ.get("PICTURE_GROUND", "") == "white"
+        if white:
+            bs[full == 0] = 0.0
+            for c in range(3): img[..., c] = np.where(inside, 255.0 - (255.0 - img[..., c]) * bs, img[..., c]).astype(np.uint8)
+        else:
+            for c in range(3): img[..., c] = np.where(inside, img[..., c] * bs, img[..., c]).astype(np.uint8)
+        out = f"adaptive-{name}-stretch{'-white' if white else ''}.png"
+        Image.fromarray(img).save(os.path.join(pics, out)); print("stretch picture", out, img.shape[1], "x", img.shape[0]); return
     if dim:
         for level in range(base, target + 1):                 # verified cells are known inside: full brightness
             p = os.path.join(adir, f"finished-{level}.txt")

@@ -275,3 +275,54 @@ Plan agreed 2026-11-21 (Steve):
 
 Older ideas:
 - The 3/10 island chain: find its collinear periodic orbits and their planar Floquet multipliers.
+
+## 9. Dense run, preparation on the Windows machine (2026-12-05)
+
+Task from the other machine: a dense lattice of the island (x 0.062–0.090, y up to 0.042,
+h = 6.25e-5, ~302 000 starts, 2000 crossings) for the paper's island figure. Not launched yet.
+
+**Reproducibility of the old survey (`recheck.ts`, data in `output/section/recheck-island/`).**
+32 old starts rerun here at 10 000 crossings with the same code.
+- H1, H2, 10 quiet tori: ν agrees to ~1e-11. Drift within 0.1 for nine; two of the quietest
+  (drift < −10.7) differ by 0.4 and 0.8.
+- Three high-drift but regular survivors (drift −5.0, −4.3, −0.66): ν to 1e-8, drift identical.
+- Seven chaotic survivors: ν differs by 1e-4 to 4e-3, drift by up to 1.7; one now escapes (2708).
+- Ten escapes: nine still escape, at other crossings; id 17154 (old: escape at 2974) now survives.
+So the test as posed (ν to 1e-7, drift to a few tenths, escapes still escape) fails on chaotic starts.
+
+**Why (`recheck-ulp.ts`, `ulp.jsonl`).** Moving x by one unit in the last place, on this machine
+alone, scatters the chaotic starts by the same amounts (fates flip, ν moves in the third decimal);
+tori stay put to 1e-11. The code reproduces; a chaotic start's fate and drift at a fixed number of
+crossings are not reproducible numbers on any machine.
+
+**Changes.** `survey.ts`: `--box`, `--no-orbits`, folder path fixed for Windows (fileURLToPath).
+`sectionRun`: on escape records `escaper` (body outside the closest pair), `pairRatio`, and the
+energy test of escape-engine/src/escape.jl at the stopping state (`lambda`, `certain`); the port
+(`escapeMargin`) agrees with the Julia function to 2e-15 on 18 cases (`check-margin.ts`). The stop
+rule (largest separation > 20 × the start's) is unchanged, and results are identical to the digit
+before and after (two reruns, and two full pilots compared row by row).
+
+**Pilot (`dense-pilot2`: the same box at h = 0.001, 1218 starts, 2000 crossings, 8 workers).**
+- 404 survive (33%), 6.5 s each, 90% of the CPU; 814 escape (67%), median 0.1 s, median 51 crossings.
+- 2.4 s per start on average → about 200 core-hours for the dense lattice on this machine (the
+  estimate sent with the task was 110).
+- Escaper: mass 2 in 529, mass 3 in 222, mass 4 in 63.
+- **40 of the 814 "escapes" (4.9%) fail the energy test**: the far body has negative energy against
+  the pair (Λ ≪ 0), so it is on a long excursion and will come back. The 20× rule calls these escapes.
+- The far-body geometry is always clear at the stop: closest/largest separation ≤ 0.015.
+
+**Limits.** Node 22.15 here needs `--experimental-strip-types`. With 9 decimals, h = 6.25e-5 halves
+exactly twice (the third halving needs a tenth decimal). The energy test does not measure the
+numerical error of the state (the known gap in the escape-engine brief).
+
+**Worker count (2026-12-05 evening; `output/section/survey/timing-w*`, `sustained-w*`).** The
+machine is throttled (Steve read 1.5–1.6 GHz under load; a 12700KF, 8 fast + 4 slow cores, 20 threads).
+- A first test (315 starts each at 8, 12, 16, 20 workers, in that order, 47–73 s each) is NOT usable:
+  it mixed worker count with the machine slowing as it warmed (survivors 3.2 s each in its first 47 s,
+  against 6.5 s in the six-minute pilot at the same 8 workers).
+- The 1218-start pilot workload, in the order run: 8 workers 332 s, 8 workers 368 s, 16 workers
+  338 s, 12 workers 364 s, 8 workers 395 s. So 3.1 to 3.7 starts a second whatever the worker
+  count; 16 workers is at most ~10–15% ahead of its 8-worker neighbours, and the three 8-worker
+  runs themselves slowed by 19% over the 40 minutes. All five give identical results.
+- So the dense lattice is about 25 hours of wall clock here at any worker count (23–27 on these
+  rates). NOT MEASURED: the rate after hours of load (on 2026-11-25 it kept falling for 15 minutes).

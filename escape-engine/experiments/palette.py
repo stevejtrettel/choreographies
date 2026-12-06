@@ -29,3 +29,11 @@ P_FULL, P_DARK, DARK = 0.1, 2.0, 0.32
 def stretch_brightness(P):
     t = np.clip((np.log10(np.maximum(P, 1e-30)) - np.log10(P_FULL)) / (np.log10(P_DARK) - np.log10(P_FULL)), 0.0, 1.0)
     return (1.0 - (1.0 - DARK) * t).astype(np.float32)
+
+# The reason maps (reason_map.py), one colour per code 0..9. No blue, green or orange: those are the bodies' colours
+# in the escape pictures (Steve, 2026-12-06). 0 outside light grey, 1 escaped full colour dark purple, 2 escaped faded
+# lavender, 3 chaotic (stretch limit) white, 4 undecided at 1000 not rerun yellow, 5 late escape brown, 6 undecided
+# then chaotic pink, 7 stable black, 8 failed maroon, 9 skipped island interior dark grey.
+REASON = np.array([(225, 225, 225), (90, 40, 140), (195, 175, 230), (255, 255, 255), (255, 210, 0), (140, 90, 40),
+                   (230, 120, 230), (0, 0, 0), (120, 0, 30), (90, 90, 90)], np.uint8)
+REASON_NAMES = "1 dark purple, 2 lavender, 3 white, 4 yellow, 5 brown, 6 pink, 7 black, 8 maroon, 9 dark grey, 0 light grey"
