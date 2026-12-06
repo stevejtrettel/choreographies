@@ -90,6 +90,20 @@ also be the same across all the cylinder figures. Either we colour them all, or 
 
 ## Queued
 
+- **Done 2026-12-06** (results in `slop/prototypes/section/NOTES.md` §9; figures
+  `node figures/island-survey.ts output/section/survey/island-889 --escaper|--drift`, and the zoom from
+  `island-889-zoom-pass1` + `-pass2` with `--name=island-889-zoom`). Was: **Tonight (Steve, 2026-12-05): the 8 : 8 : 9 island survey, on this Mac.** Masses 0.32 : 0.32 : 0.36
+  (equal outer bodies, the middle one 1/8 heavier): the near-equal-mass stable family's island, about
+  6× the 2:3:4 island's area (Nov 25 decay map, `figures/kam-island.ts --escaper
+  --decay=…/island-323236.json --mark=0.07095,0.12379`). The section survey as for 2:3:4
+  (`slop/prototypes/section/survey.ts`, `sectionRun`, `analyze`), but at these masses and the
+  centre orbit's rest points (0.07095 and 0.12379, half period 1.8487): box x ∈ [0.04, 0.16],
+  y ∈ (0, 0.07], spacing 5e-4 (~34 000 starts), 2000 crossings each (calibrated: a torus at 2000
+  is a torus at 10 000), and record the escaping body. ~14 core-hours, ~1.5 h on the 10 cores.
+  Gives both pictures: escaping body, and frequency drift (tori and resonance web). Needs the
+  survey code to take masses (it is written for 3:4:2: `src/sections/brake-342.ts`). Finer
+  spacings (2.5e-4: ~55 core-hours) for a borrowed machine.
+
 - **Refinement runs for the cylinder-set zooms** (`figures/cylinder-zoom.ts`), so the zooms can show
   k = 20, smooth at any magnification (like the eleven runs). Two windows, [x0, y0, x1, y1] on the
   Anosova domain: the left edge [0, 0.29, 0.07, 0.36], and below the rim fan point

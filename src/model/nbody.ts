@@ -26,6 +26,7 @@ export class NBodySystem implements OdeSystem {
   readonly dimension: number;
 
   private readonly massProducts: Float64Array; // m_i m_j, row-major N×N
+  private readonly threeNewton: boolean;       // N = 3 and a = 1: rhs() takes the unrolled rhs3()
 
   constructor(options: NBodyOptions) {
     const N = options.masses.length;
@@ -38,11 +39,12 @@ export class NBodySystem implements OdeSystem {
     this.exponent = a;
     this.configDimension = 2 * N;
     this.dimension = 4 * N;
+    this.threeNewton = N === 3 && a === 1;
     this.massProducts = new Float64Array(N * N);
     for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) this.massProducts[i * N + j] = this.masses[i]! * this.masses[j]!;
   }
 
-  /** U(q) = Σ_{i<j} m_i m_j / r_ij^a. */
+  /** U(q) = Σ_{i<j} m_i m_j / r_ij^a. Reads q[0 .. 2N), so a whole state [q | v] will do. */
   forceFunction(q: Float64Array): number {
     return this.kernel(q, 0, null, 0, false);
   }
@@ -62,11 +64,11 @@ export class NBodySystem implements OdeSystem {
     this.kernel(q, 0, out, 0, true);
   }
 
-  /** K = ½ Σ m_i |v_i|². */
-  kineticEnergy(v: Float64Array): number {
+  /** K = ½ Σ m_i |v_i|², with the velocities at v[offset ..] (offset 2N for a state [q | v]). */
+  kineticEnergy(v: Float64Array, offset = 0): number {
     let K = 0;
     for (let i = 0; i < this.bodies; i++) {
-      const vx = v[2 * i]!, vy = v[2 * i + 1]!;
+      const vx = v[offset + 2 * i]!, vy = v[offset + 2 * i + 1]!;
       K += this.masses[i]! * (vx * vx + vy * vy);
     }
     return 0.5 * K;
@@ -198,9 +200,38 @@ export class NBodySystem implements OdeSystem {
    * q̇ = v, v̇ = accelerations(q). All components are under error control.
    */
   rhs(_t: number, y: Float64Array, out: Float64Array): void {
+    if (this.threeNewton) { this.rhs3(y, out); return; }
     const d = this.configDimension;
     for (let k = 0; k < d; k++) out[k] = y[d + k]!;
     this.kernel(y, 0, out, d, true);
+  }
+
+  /**
+   * rhs() for three bodies and the Newtonian force: kernel() unrolled, the same operations in
+   * the same order (pairs 0–1, 0–2, 1–2; each acceleration summed from 0), so the result is
+   * bit-for-bit the same. It is the right-hand side the brake surveys spend their time in.
+   */
+  private rhs3(y: Float64Array, out: Float64Array): void {
+    const mm = this.massProducts, m = this.masses;
+    const x0 = y[0]!, y0 = y[1]!, x1 = y[2]!, y1 = y[3]!, x2 = y[4]!, y2 = y[5]!;
+    out[0] = y[6]!; out[1] = y[7]!; out[2] = y[8]!; out[3] = y[9]!; out[4] = y[10]!; out[5] = y[11]!;
+    let ax0 = 0, ay0 = 0, ax1 = 0, ay1 = 0, ax2 = 0, ay2 = 0;
+    {
+      const dx = x1 - x0, dy = y1 - y0, r2 = dx * dx + dy * dy, r = Math.sqrt(r2), coef = mm[1]! / r / r2;
+      const ci = coef / m[0]!, cj = coef / m[1]!;
+      ax0 = ax0 + ci * dx; ay0 = ay0 + ci * dy; ax1 = ax1 - cj * dx; ay1 = ay1 - cj * dy;
+    }
+    {
+      const dx = x2 - x0, dy = y2 - y0, r2 = dx * dx + dy * dy, r = Math.sqrt(r2), coef = mm[2]! / r / r2;
+      const ci = coef / m[0]!, cj = coef / m[2]!;
+      ax0 = ax0 + ci * dx; ay0 = ay0 + ci * dy; ax2 = ax2 - cj * dx; ay2 = ay2 - cj * dy;
+    }
+    {
+      const dx = x2 - x1, dy = y2 - y1, r2 = dx * dx + dy * dy, r = Math.sqrt(r2), coef = mm[5]! / r / r2;
+      const ci = coef / m[1]!, cj = coef / m[2]!;
+      ax1 = ax1 + ci * dx; ay1 = ay1 + ci * dy; ax2 = ax2 - cj * dx; ay2 = ay2 - cj * dy;
+    }
+    out[6] = ax0; out[7] = ay0; out[8] = ax1; out[9] = ay1; out[10] = ax2; out[11] = ay2;
   }
 
   /**

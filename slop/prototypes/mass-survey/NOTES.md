@@ -198,3 +198,128 @@ equal masses, m3 ≈ 0.36 … 0.42. Followed by `family.ts --k=…` at h = 0.002
 So the 3-return families add two wings on either side of the near-equal funnel, reaching to
 m1/m2 ≈ 0.34; nothing new near P's arc or elsewhere. The k = 2, 3 corner orbits are marginal like
 the corner family (not followed). Figure: `figures/mass-triangle-families.ts [--crop=0.3,0.7,0.3,0.46]`.
+
+## 11. How big is the stable segment on the line? (`segment.ts`), 2026-12-05
+
+For each followed family, in each 0.01 bucket of (m1, m3), the most stable orbit there (309 samples):
+from its rest point a, step 0.002 out along the line each way while the rest start stays bound for
+2000 major returns, then bisect to 0.00025. Twice: on the line (y = 0) and a step δ = 1e-4 off it (the
+island's footprint). 61 min on 10 cores. Check, 3:4:2: line 0.0490 … 0.0988, footprint 0.0648 … 0.0868
+(the island survey's numbers). `output/mass-survey/segments.json`; figure `figures/mass-segments.ts`.
+
+Footprint length (median / max): P's arcs 0.017 / 0.040 (smallest near 3:4:2, 0.02; growing toward
+the arcs' ends); `upper` 0.016 / 0.067, the max at 0.3175 : 0.32 : 0.3625 next to 8 : 8 : 9 (the
+funnel's tip has by far the biggest islands; its edges small); `k2b` 0.012 / 0.043; `k3a` 0.008 / 0.011,
+`k3b` 0.005 / 0.026, `k2a` 0.002 / 0.005 (the wings: small); the corner 0.046 / 0.060, big despite
+the marginal linear stability. On the line the segments are the same except for P's (line median
+0.050 against footprint 0.017: P's collinear tori reach much further than its island).
+Caveats: the segment ends at the first escape (a resonance gap that escapes cuts it short); δ fixed at
+1e-4 (the corner's marginal stability may need a larger δ to show); 2000 returns.
+- The corner rerun at δ = 1e-3 (`segments-corner-d1e-3.json`, 36 min): the same footprints (median
+  0.046, max 0.060; none shrank more than a few %), equal to the on-line segment. With the off-line
+  trace at 1.94 … 2.00, motion off the line grows or turns too slowly to escape within 2000 returns at
+  this size: in the corner the footprint only shows the line segment. A real thickness needs a much
+  bigger δ (~1e-2) or a test of whether y grows. (3:4:2 check at δ = 1e-3: footprint 0.0648 … 0.0860.)
+
+## 12. The full triangle at 0.005 (2026-12-06)
+
+`survey.ts --h=0.005`: 9900 triples, 26 min on 10 cores → `output/mass-survey/survey-h0.005-split.{json,svg}`.
+74,966 collinear brake orbits; **785 stable both ways, in 565 triples.** The picture of §5 sharpens:
+- The **m3 ≈ 0.22 band is an arch**, not a row: it runs through 3:4:2 and 4:3:2 and bends down to
+  the sides (m3 = 0.225 at the top, down to 0.14 at m1 = 0.145), thin, with darker (more margin)
+  points along its crest. Two stray points lower down, e.g. (0.415, 0.465, 0.12).
+- The **m3 ≈ 0.40 patch** is a small inverted triangle just above equal masses (m3 = 0.36 … 0.41, 78 triples).
+- The **top corner** (m3 ≥ 0.795) is stable both ways throughout, barely (T_off near 2, §5).
+- 906 triples have no collinear brake orbit found: near one light outer body with m3 ≈ 0.4–0.5
+  (white notches on both sides).
+
+## 13. Zooms at 0.001 (2026-12-06)
+
+`survey.ts --m3=… --h3=0.001 --m1=lo,hi --h1=0.001 --name=…` (new `--m1` option), drawn by
+`map.ts <file> --zoom [--mirror]` (new: frames just the surveyed triples).
+- `zoom889`: m3 0.355 … 0.415, m1 ≥ 0.24; 4163 triples, 127 s; 1859 stable both ways. The patch is a
+  wide inverted triangle (a darker outer rim, a lighter inner triangle, separated by a thin
+  off-only gap), with 8:8:9 at its bottom tip, where it narrows to a point near equal masses.
+- `zoom234`: m3 0.20 … 0.23, m1 0.23 … 0.39; 5,000 triples, 602 s; 2319 stable both ways. P's band is
+  a broad diagonal green ribbon here, darker (more margin) along a thin lower strand; 3:4:2 lies in
+  its lighter upper part. It runs out of the frame at both ends.
+
+## 14. Islands around the most stable points of the zooms (2026-12-06)
+
+Rough section surveys (`section/survey.ts run island-<n> --pass=1 --h=0.001 --crossings=2000
+--masses=… --x0=a,b --every=2|1`, box ±0.04 around a rest point, y 0 … 0.04), each rest point of
+the orbit separately (the orbit alternates between a and b; the slice through rest starts can show
+an island at one and not the other). Bound starts out of 3240:
+
+| name | masses | margin | around a | around b |
+|---|---|---|---|---|
+| p1 | 0.26, 0.35, 0.39 | 1.92 | 91 | 47 |
+| p2 | 0.289, 0.309, 0.402 | 1.74 | 582 | 556 |
+| p4 | 0.272, 0.346, 0.382 | 1.55 | 63 | 31 |
+| b1 | 0.296, 0.501, 0.203 | 1.94 | 1 (a = b) | — |
+| b2 | 0.335, 0.449, 0.216 | 1.90 | 0 | 9 |
+| b4 | 0.321, 0.472, 0.207 | 1.87 | 0 | 0 |
+| b5 | 0.254, 0.546, 0.200 | 1.55 | 496 (a = b) | — |
+
+Where each orbit lands was checked first (6 crossings from (a, 1e-6)): p1, p2, p4, b2, b4 alternate
+a, b, a, …; b1, b5 return to a every crossing (y changes sign). Exact runs (folders
+output/section/survey/island-<name>, figures figures/out/island-<name>-{drift,escaper}):
+```
+run() { node slop/prototypes/section/survey.ts run island-$1 --pass=1 --box=<a−0.04>,<a+0.04>,0,0.04 \
+          --h=0.001 --crossings=2000 --masses=$2 --x0=$3,$4 --every=$5 --workers=10 --hours=2; }
+run p1 0.26,0.35,0.39 -0.05577 0.14620 2       run p1b 0.26,0.35,0.39 0.14620 -0.05577 2
+run p2 0.289,0.309,0.402 -0.10337 0.11465 2    run p2b 0.289,0.309,0.402 0.11465 -0.10337 2
+run p4 0.272,0.346,0.382 -0.04606 0.15143 2    run p4b 0.272,0.346,0.382 0.15143 -0.04606 2
+run b1 0.296,0.501,0.203 -0.29275 -0.29275 1
+run b2 0.335,0.449,0.216 -0.13396 -0.08317 2   run b2b 0.335,0.449,0.216 -0.08317 -0.13396 2
+run b4 0.321,0.472,0.207 0.19310 0.21327 2     run b4b 0.321,0.472,0.207 0.21327 0.19310 2
+run b5 0.254,0.546,0.2 0.04758 0.04758 1
+```
+(the "b" runs box around the second rest point). Each took 10 s … 2 min.
+
+**Linear margin does not predict island size**: the two largest margins (b1, p1) have almost none.
+Refined at 5e-4 (`island-p2-fine`, `island-b5-fine`, figures/out/island-*-fine-drift):
+- **p2**: a long thin tongue of tori tilted to the left, ~0.006 wide, from y ≈ 0.02 past y = 0.09 (out
+  of the box), in a wider chaotic sticky sleeve; near the axis only thin torus threads.
+- **b5**: x 0.033 … 0.061, up to y ≈ 0.03; tori in the lower lobes, chaotic between, a small
+  satellite at (0.044, 0.021).
+  Fine runs: `island-p2-fine` (box −0.116 … −0.090 × 0 … 0.09, h 5e-4, 6.6 min), `island-b5-fine`
+  (0.028 … 0.066 × 0 … 0.036, 5e-4, 5 min), same masses/x0/every as above.
+- **p2 followed up** (`island-p2-up`, box x −0.145 … −0.100, y 0.085 … 0.18, 5e-4, 1.2 min): the torus
+  strip ends at y ≈ 0.09 (a last thread at (−0.114, 0.087)); its chaotic sleeve goes on as a curved
+  hook to (−0.124, 0.107); nothing bound above. So the tori run from y ≈ 0.02 to 0.09, ~0.006 wide,
+  tilted from x ≈ −0.103 to −0.114, pinched at y ≈ 0.065. **Whole strip in one picture:**
+  `island-p2-tall` (box −0.13 … −0.09 × 0 … 0.11, 5e-4, 17 820 starts, 7 min) →
+  figures/out/island-p2-tall-drift.
+
+## 15. Ranking by island size (`footprint.ts`, 2026-12-06)
+
+Score: of a 5 × 10 grid of rest starts next to each rest point (x = c ± 2·0.005, y = 0.004 … 0.04),
+how many stay bound for 1000 crossings; best over the rest points. Calibration: 8:8:9 44, p2 28,
+b5 21, 3:4:2's P 18, p1 4, b1 0, matching the island pictures. `map.ts --footprint=…` colours by it
+(`survey-*-footprint.svg`). zoom889 (486 orbits, every 2nd grid point) 19 min, zoom234 (618) 10 min,
+the 0.005 triangle (785) 21 min.
+- **zoom889**: the big islands are in the inner triangle above 8:8:9 and in a band across the outer
+  rim (m3 ≈ 0.40); the rim's high-margin lower edges score low. 84 orbits score ≥ 45. Rescored with
+  a grid 2.4 × wider (`zoom889top`, dx 0.012, dy 0.01): best **(0.316, 0.316, 0.368), symmetric
+  orbit at ±0.10013, 43**; then m3 0.37 … 0.38 near equal m1, m2 (34–36); next to 8:8:9 (0.318,
+  0.318, 0.364) 33.
+- **zoom234**: at most 32 (P-like orbits along the top edge, e.g. (0.32, 0.454, 0.226) at 0.07727;
+  b5's family at the far right end, 31).
+- **The top corner** (m3 ≳ 0.8) scores 50 everywhere: two light outer bodies on nearly Kepler orbits
+  about a heavy middle one, bound in any case. Not an island in the interesting sense.
+- Command: `footprint.ts zoom889 zoom234` (skip 2), then `footprint.ts h0.005-split --skip=1`; the
+  calibration orbits were run from a throwaway survey file. The rescoring: `zoom889top` = the 84
+  orbits scoring ≥ 45, written as a survey file, `footprint.ts zoom889top --skip=1 --dx=0.012 --dy=0.01`.
+  Maps: `map.ts output/mass-survey/survey-zoom889.json --zoom --mirror
+  --footprint=output/mass-survey/footprint-zoom889.json` (and zoom234 without --mirror; the full
+  triangle without --zoom).
+- **Checked by pictures** (lattice 7e-4, 2000 crossings, `island-f1/f2/f3`; f1, f2 box
+  −0.15 … −0.05 × 0 … 0.06, --x0=±a --every=2; f3 box 0.04 … 0.115 × 0 … 0.05, --every=1): f1 (0.316, 0.316, 0.368)
+  and f2 (0.312, 0.312, 0.376) score high because of a **huge sticky chaotic sea** (bound for 2000
+  crossings across x ≈ −0.135 … −0.073), with only a thin column of tori (~0.005 wide) at the orbit.
+  f3 (0.32, 0.454, 0.226), P-like at 0.07727: a clean island ~0.02 wide, tori up to y ≈ 0.04, like
+  2:3:4's. **So the score counts sticky chaos as island**; a better score would count only starts
+  with low frequency drift (tori).
+- **Not done** (next, if wanted): rescore with only tori counted (drift < −7 from the frequency
+  analysis, as survey.ts summarize), ~1 h for both zooms; then pictures of the top few.

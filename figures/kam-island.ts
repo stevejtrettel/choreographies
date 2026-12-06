@@ -12,6 +12,7 @@
 import { readFileSync } from "node:fs";
 
 import { brake342Section as Brake } from "../src/index.ts";
+import { namesByMass } from "./lib/mass-disc.ts";
 import { dataUrl } from "./lib/raster.ts";
 import { done, writeFigure } from "./lib/render.ts";
 import { colorOfName, FONT, INK, INK_SOFT, PAPER, STROKE, TEXT_WIDTH } from "./lib/style.ts";
@@ -22,9 +23,12 @@ interface MapData {
   readonly settings: { readonly tMax: number };
   readonly panels: readonly { readonly masses: number[]; readonly codes: number[]; readonly times: number[] }[];
 }
-const file = "island-342";
-const data = JSON.parse(readFileSync(new URL(`../data/decay/${file}.json`, import.meta.url), "utf8")) as MapData;
-const panel = data.panels.find((p) => p.masses.join() === Brake.MASSES.join())!;
+// --decay=<file>: another decay map (any masses; with --escaper), e.g. the Nov 25 near-equal island.
+const DECAY = process.argv.find((a) => a.startsWith("--decay="))?.slice(8);
+const file = DECAY ?? "island-342";
+const data = JSON.parse(readFileSync(DECAY ?? new URL(`../data/decay/${file}.json`, import.meta.url), "utf8")) as MapData;
+const panel = DECAY ? data.panels[0]! : data.panels.find((p) => p.masses.join() === Brake.MASSES.join())!;
+const IS342 = panel.masses.join() === Brake.MASSES.join();
 console.log(`data: ${file} (spacing ${data.spacing})`);
 
 /** The window drawn. */
@@ -43,7 +47,7 @@ const [x0, y0, x1, y1] = ESCAPER ? [data.x0, data.y0, data.x0 + (data.cols - 1) 
   : SURVEY ? [0.045, 0, 0.105, 0.045] : [0.055, 0, 0.105, 0.04];
 
 // White if no body escapes by tMax, gray if one does.
-const NAME = [3, 2, 1]; // the paper names of the bodies at A, B, C (masses 3, 4, 2)
+const NAME = namesByMass(panel.masses); // the paper names of the bodies at A, B, C (3:4:2: 3, 2, 1)
 function color(code: number, _t: number): readonly number[] | null {
   if (code < 0) return null;
   if (ESCAPER) return code === 3 ? [0, 0, 0] : code > 3 ? [255, 255, 255] : hex(colorOfName(NAME[code]!));
@@ -113,20 +117,23 @@ const orbit = (x: number, y: number, name: string) => {
   out.push(`<circle${attrs({ cx: X(x), cy: Y(y), r: 2, fill: INK, stroke: PAPER, "stroke-width": 0.6 })}/>`);
   out.push(label(X(x) + 4, Y(y) - 3, name, { halo: true }));
 };
-orbit(Brake.IVAN.H1.x, Brake.IVAN.H1.y, "H_1");
-orbit(Brake.IVAN.H2.x, Brake.IVAN.H2.y, "H_2");
+if (IS342) orbit(Brake.IVAN.H1.x, Brake.IVAN.H1.y, "H_1");
+if (IS342) orbit(Brake.IVAN.H2.x, Brake.IVAN.H2.y, "H_2");
+// --mark=x1,x2,…: rest points on the axis of the stable collinear orbit (other masses), marked c.
+for (const x of (process.argv.find((a) => a.startsWith("--mark="))?.slice(7) ?? "").split(",").filter(Boolean).map(Number)) orbit(x, 0, "c");
 // P: the collinear periodic orbit the island surrounds (the light body shuttling between the other
 // two through collisions; found by Newton along the axis, regularized: slop/prototypes/periodic-newton/).
-orbit(0.07700356293284, 0, "P");
+if (IS342) orbit(0.07700356293284, 0, "P");
 
 // Axes.
 const tick = { stroke: INK_SOFT, "stroke-width": STROKE.hair };
 const small = { size: FONT.small, fill: INK_SOFT } as const;
-for (const x of ESCAPER ? [0.02, 0.04, 0.06, 0.08, 0.1, 0.12, 0.14] : SURVEY ? [0.05, 0.06, 0.07, 0.08, 0.09, 0.1] : [0.06, 0.07, 0.08, 0.09, 0.1]) {
+const steps = (a: number, b: number, d: number) => Array.from({ length: Math.floor((b - a) / d + 1e-6) + 1 }, (_, k) => +(Math.ceil(a / d - 1e-9) * d + k * d).toFixed(6)).filter((v) => v <= b + 1e-9);
+for (const x of ESCAPER ? steps(x0, x1, 0.02) : SURVEY ? [0.05, 0.06, 0.07, 0.08, 0.09, 0.1] : [0.06, 0.07, 0.08, 0.09, 0.1]) {
   out.push(`<line${attrs({ x1: X(x), y1: Y(y0), x2: X(x), y2: Y(y0) + 2.5, ...tick })}/>`);
   out.push(label(X(x), Y(y0) + 10, x.toFixed(2), { anchor: "middle", ...small }));
 }
-for (const y of ESCAPER ? [0, 0.01, 0.02, 0.03, 0.04, 0.05] : [0, 0.01, 0.02, 0.03, 0.04]) {
+for (const y of ESCAPER ? steps(y0, y1, 0.01) : [0, 0.01, 0.02, 0.03, 0.04]) {
   out.push(`<line${attrs({ x1: X(x0) - 2.5, y1: Y(y), x2: X(x0), y2: Y(y), ...tick })}/>`);
   out.push(label(X(x0) - 4, Y(y) + 2.5, y.toFixed(2), { anchor: "end", ...small }));
 }
@@ -145,5 +152,5 @@ if (DRIFT) {
   out.push(label(bx - 4, by + bh, "\\text{frequency drift, log}_{10}", { anchor: "end", ...small }));
 }
 
-await writeFigure(ESCAPER ? "kam-island-escaper" : DRIFT ? `kam-island-drift${SUFFIX ? `-${SUFFIX}` : ""}` : "kam-island", svgDocument(W, H, out.join("\n")));
+await writeFigure(ESCAPER ? (DECAY ? `escaper-${panel.masses.join("-")}` : "kam-island-escaper") : DRIFT ? `kam-island-drift${SUFFIX ? `-${SUFFIX}` : ""}` : "kam-island", svgDocument(W, H, out.join("\n")));
 await done();

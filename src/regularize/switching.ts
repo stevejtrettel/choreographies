@@ -52,11 +52,15 @@ export function pairRatio(q: Float64Array, pair: Pair): number {
  * LC(i–j), or null for Cartesian.
  */
 export function chooseChart(q: Float64Array, current: Pair | null, thresholds: SwitchingThresholds = DEFAULT_THRESHOLDS): Pair | null {
-  if (current !== null && pairRatio(q, current) <= thresholds.leave) return current;
+  // The three distances once (r_ij = r_ji exactly: hypot ignores signs), then ρ as pairRatio has it.
+  const r01 = Math.hypot(q[2]! - q[0]!, q[3]! - q[1]!), r02 = Math.hypot(q[4]! - q[0]!, q[5]! - q[1]!), r12 = Math.hypot(q[4]! - q[2]!, q[5]! - q[3]!);
+  const r = (a: number, b: number) => (a + b === 1 ? r01 : a + b === 2 ? r02 : r12);
+  const ratio = (pair: Pair) => { const [i, j] = pair, k = 3 - i - j; return r(i, j) / Math.min(r(i, k), r(j, k)); };
+  if (current !== null && ratio(current) <= thresholds.leave) return current;
   let best: Pair | null = null, bestRatio = thresholds.enter;
   for (const pair of PAIRS) {
-    const ratio = pairRatio(q, pair);
-    if (ratio < bestRatio) { best = pair; bestRatio = ratio; }
+    const rho = ratio(pair);
+    if (rho < bestRatio) { best = pair; bestRatio = rho; }
   }
   return best;
 }
@@ -84,6 +88,10 @@ export class RegularizedStepper implements Stepper {
   private readonly atol: number;
   private readonly thresholds: SwitchingThresholds;
   private readonly cartesian: Dop853; // reused for every Cartesian leg
+  // The LC legs, one per pair (by i + j − 1), made on first entry and reused: entering resets the
+  // pair's energy and the stepper, which is the same as making new ones. A leg is never re-entered
+  // while it is `last` (entering means the chart changed), so rewind() and interpolate() are safe.
+  private readonly lcLegs: (Leg | undefined)[] = [undefined, undefined, undefined];
 
   private next!: Leg; // takes the next step
   private last!: Leg; // took the last accepted step; keeps its dense output
@@ -228,12 +236,17 @@ export class RegularizedStepper implements Stepper {
       return { stepper: this.cartesian, pair: null };
     }
     const energy = this.system.energy(y.subarray(0, 6), y.subarray(6));
-    const pair = new LeviCivitaPair({ masses: [...this.system.masses], pair: chart, energy });
-    const w = new Float64Array(9);
-    pair.fromCartesian(y, t, w);
-    const stepper = new Dop853(pair, { rtol: this.rtol, atol: this.atol });
-    stepper.reset(0, w, this.direction);
-    return { stepper, pair };
+    const slot = chart[0] + chart[1] - 1;
+    let leg = this.lcLegs[slot];
+    if (leg === undefined) {
+      const pair = new LeviCivitaPair({ masses: [...this.system.masses], pair: chart, energy });
+      leg = { stepper: new Dop853(pair, { rtol: this.rtol, atol: this.atol }), pair };
+      this.lcLegs[slot] = leg;
+    } else leg.pair!.setEnergy(energy);
+    const w = this.w;
+    leg.pair!.fromCartesian(y, t, w);
+    leg.stepper.reset(0, w, this.direction);
+    return leg;
   }
 }
 

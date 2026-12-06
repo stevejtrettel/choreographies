@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Island survey: progress</title>
+<style>
+  :root { --ink: #1a1a1a; --soft: #6b6a66; --rule: #d9d8d2; --paper: #ffffff; --bg: #f4f3ef; --warn: #b3541e; --ok: #2f7d4f; }
+  body { margin: 0; font: 14px/1.45 -apple-system, system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+  main { display: grid; grid-template-columns: minmax(380px, 1fr) auto; gap: 24px; padding: 20px 24px; align-items: start; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .sub { color: var(--soft); margin: 0 0 16px; }
+  section { background: var(--paper); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; }
+  section.picked { border-color: var(--ink); }
+  .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; cursor: pointer; }
+  .name { font-weight: 600; }
+  .big { font-variant-numeric: tabular-nums; }
+  .bar { height: 6px; background: var(--rule); border-radius: 3px; margin: 8px 0 10px; overflow: hidden; }
+  .bar > div { height: 100%; background: var(--ink); }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 3px 6px; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--soft); font-weight: 500; border-bottom: 1px solid var(--rule); }
+  .stale { color: var(--warn); }
+  .done { color: var(--ok); }
+  .muted { color: var(--soft); }
+  figure { margin: 0; position: sticky; top: 20px; }
+  #map { display: block; height: calc(100vh - 120px); max-width: 52vw; image-rendering: pixelated; background: var(--bg); border: 1px solid var(--rule); }
+  figcaption { color: var(--soft); margin-top: 6px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  figcaption > span { white-space: nowrap; }
+  .ramp { display: inline-block; vertical-align: -1px; height: 10px; }
+  .ramp { width: 160px; height: 10px; border: 1px solid var(--rule); }
+  .swatch { display: inline-block; width: 12px; height: 10px; border: 1px solid var(--rule); vertical-align: -1px; }
+  #hover { min-width: 16em; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <h1>Island survey</h1>
+    <p class="sub" id="sub">connecting…</p>
+    <div id="list"></div>
+  </div>
+  <figure>
+    <canvas id="map" width="1" height="1"></canvas>
+    <figcaption>
+      <span>drift <span id="lo"></span> <canvas class="ramp" id="ramp" width="160" height="1"></canvas> <span id="hi"></span></span>
+      <span><span class="swatch" id="esc"></span> escaped</span>
+      <span id="hover" class="muted"></span>
+    </figcaption>
+  </figure>
+</main>
+<script>
+// Polls /state every 5 s, and /points of the surveys drawn. The picture is the picked survey's
+// lattice; the passes of the same box below it are painted as blocks first, finer data over them.
+const $ = (id) => document.getElementById(id);
+let state = null, picked = null;
+const loaded = new Map(); // survey name → points read so far
+let img = null; // { key, pass, w, h, data: ImageData, level: Uint8Array, drift: Float32Array, render }
+
+const fmtN = (n) => n.toLocaleString("en-US");
+const fmtH = (s) => s == null || !isFinite(s) ? "—" : s < 3600 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`;
+const fmtAgo = (ms) => ms < 60e3 ? `${Math.round(ms / 1000)} s ago` : ms < 3600e3 ? `${Math.round(ms / 60e3)} min ago` : `${(ms / 3600e3).toFixed(1)} h ago`;
+const boxKey = (r) => r ? JSON.stringify([r.box, r.h]) : null;
+
+function color(outcome, d) {
+  if (outcome === 2) return state.escaped;
+  if (outcome !== 1 || d == null) return [255, 255, 255];
+  const R = state.ramp, [lo, hi] = state.range;
+  const t = Math.min(1, Math.max(0, (d / 100 - lo) / (hi - lo))) * (R.length - 1), i = Math.min(R.length - 2, Math.floor(t)), f = t - i;
+  return [0, 1, 2].map((c) => Math.round(R[i][c] * (1 - f) + R[i + 1][c] * f));
+}
+
+function render() {
+  const now = state.now, list = $("list");
+  list.innerHTML = "";
+  const all = state.surveys.slice().sort((a, b) => (a.render?.pass ?? 0) - (b.render?.pass ?? 0) || a.name.localeCompare(b.name));
+  $("sub").textContent = all.length ? `${all.length} survey${all.length > 1 ? "s" : ""} · updated ${new Date(now).toLocaleTimeString()}` : "no surveys yet: start a run with --report, or run one on this machine";
+  for (const s of all) {
+    const el = document.createElement("section");
+    if (s.name === picked) el.className = "picked";
+    const rates = s.machines.filter((m) => m.running && m.ago < 120e3 && m.rate > 0).reduce((a, m) => a + m.rate, 0);
+    const pct = (100 * s.done) / s.total;
+    el.innerHTML = `<div class="head"><span class="name">${s.name}</span><span class="big">${fmtN(s.done)} / ${fmtN(s.total)} · ${pct.toFixed(1)} %${rates ? ` · ${rates.toFixed(1)}/s · ~${fmtH((s.total - s.done) / rates)} left` : ""}</span></div>
+      <div class="bar"><div style="width:${pct}%"></div></div>`;
+    if (s.machines.length) {
+      const rows = s.machines.sort((a, b) => a.host.localeCompare(b.host)).map((m) => {
+        const left = m.shardTotal - m.shardDone, finished = left <= 0;
+        const st = finished ? `<span class="done">done</span>` : !m.running ? `<span class="muted">stopped</span>` : m.ago > 120e3 ? `<span class="stale">silent</span>` : "running";
+        return `<tr><td>${m.host}</td><td>${m.shard}</td><td>${fmtN(m.shardDone)} / ${fmtN(m.shardTotal)}</td><td>${m.rate == null ? "—" : m.rate.toFixed(2) + "/s"}</td><td>${finished || !m.running ? "" : fmtH(m.rate > 0 ? left / m.rate : null)}</td><td>${st}</td><td class="${m.ago > 120e3 && m.running ? "stale" : "muted"}">${fmtAgo(m.ago)}</td></tr>`;
+      }).join("");
+      el.innerHTML += `<table><tr><th>machine</th><th>shard</th><th>done</th><th>speed</th><th>left</th><th></th><th>last report</th></tr>${rows}</table>`;
+    } else el.innerHTML += `<div class="muted">from this machine's folder (no reports)</div>`;
+    el.querySelector(".head").onclick = () => { picked = s.name; img = null; render(); draw(); };
+    list.appendChild(el);
+  }
+}
+
+function setup(s) {
+  const r = s.render, hp = r.h / 2 ** (r.pass - 1);
+  const w = Math.round((r.box[1] - r.box[0]) / hp) + 1, h = Math.round((r.box[3] - r.box[2]) / hp);
+  const c = $("map");
+  c.width = w; c.height = h;
+  const data = new ImageData(w, h);
+  img = { key: boxKey(r), pass: r.pass, w, h, data, level: new Uint8Array(w * h), drift: new Float32Array(w * h).fill(NaN), out: new Uint8Array(w * h), render: r };
+  for (const n of [...loaded.keys()]) loaded.set(n, 0); // repaint everything on the new lattice
+}
+
+function paint(pass, p) {
+  const s = 2 ** (img.pass - pass), half = Math.floor(s / 2), { w, h, data, level, drift, out } = img;
+  for (let k = 0; k < p.length; k += 4) {
+    const i = p[k] * s, j = p[k + 1] * s, o = p[k + 2], d = p[k + 3], col = color(o, d);
+    for (let dy = -half; dy < s - half; dy++) for (let dx = -half; dx < s - half; dx++) {
+      const x = i + dx, row = h - (j + dy); // j = 1 … h is the bottom row up
+      if (x < 0 || x >= w || row < 0 || row >= h) continue;
+      const q = row * w + x;
+      if (level[q] > pass || (level[q] === pass && (dx || dy))) continue;
+      level[q] = pass; drift[q] = d == null ? NaN : d / 100; out[q] = o;
+      data.data.set([col[0], col[1], col[2], 255], 4 * q);
+    }
+  }
+}
+
+async function draw() {
+  const s = state?.surveys.find((t) => t.name === picked);
+  if (!s || !s.render) { $("map").width = 1; return; }
+  if (!img || img.key !== boxKey(s.render) || img.pass !== s.render.pass) setup(s);
+  const layers = state.surveys.filter((t) => t.render && boxKey(t.render) === img.key && t.render.pass <= img.pass);
+  for (const t of layers) {
+    for (;;) {
+      const since = loaded.get(t.name) ?? 0;
+      if (since >= t.done) break;
+      const r = await fetch(`/points?name=${encodeURIComponent(t.name)}&since=${since}`).then((x) => x.json());
+      paint(t.render.pass, r.p);
+      loaded.set(t.name, r.next);
+      if (r.p.length === 0) break;
+    }
+  }
+  $("map").getContext("2d").putImageData(img.data, 0, 0);
+}
+
+function legend() {
+  const c = $("ramp").getContext("2d");
+  for (let x = 0; x < 160; x++) { const [lo, hi] = state.range, col = color(1, 100 * (lo + ((x + 0.5) / 160) * (hi - lo))); c.fillStyle = `rgb(${col})`; c.fillRect(x, 0, 1, 1); }
+  $("lo").textContent = state.range[0]; $("hi").textContent = state.range[1];
+  $("esc").style.background = `rgb(${state.escaped})`;
+}
+
+$("map").addEventListener("mousemove", (e) => {
+  if (!img) return;
+  const c = $("map"), b = c.getBoundingClientRect(), x = Math.floor(((e.clientX - b.left) / b.width) * img.w), row = Math.floor(((e.clientY - b.top) / b.height) * img.h);
+  if (x < 0 || x >= img.w || row < 0 || row >= img.h) return;
+  const r = img.render, hp = r.h / 2 ** (r.pass - 1), q = row * img.w + x, o = img.out[q], d = img.drift[q];
+  $("hover").textContent = `x ${(r.box[0] + x * hp).toFixed(6)}, y ${(r.box[2] + (img.h - row) * hp).toFixed(6)}: ${o === 0 ? "not yet" : o === 2 ? "escaped" : o === 1 ? (isNaN(d) ? "bound" : `drift ${d.toFixed(2)}`) : "stopped (other)"}`;
+});
+
+let first = true;
+async function tick() {
+  try {
+    state = await fetch("/state").then((r) => r.json());
+    if (first) { legend(); first = false; }
+    if (!picked || !state.surveys.some((s) => s.name === picked)) {
+      const withRender = state.surveys.filter((s) => s.render);
+      const live = withRender.filter((s) => s.machines.some((m) => m.running && m.ago < 120e3));
+      picked = (live.length ? live : withRender).sort((a, b) => b.render.pass - a.render.pass)[0]?.name ?? null;
+    }
+    render();
+    await draw();
+  } catch (e) { $("sub").textContent = `cannot reach the server (${e.message}); retrying`; }
+  setTimeout(tick, 5000);
+}
+tick();
+</script>
+</body>
+</html>

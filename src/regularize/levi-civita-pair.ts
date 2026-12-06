@@ -42,8 +42,8 @@ export class LeviCivitaPair implements RegularizedSystem {
   readonly pair: readonly [number, number];
   /** The third body, k. */
   readonly third: number;
-  /** The total energy E. */
-  readonly energy: number;
+  /** The total energy E. Changed only by setEnergy(). */
+  energy: number;
   /** μ = m_i + m_j, the pair's mass. */
   readonly mu: number;
 
@@ -75,6 +75,12 @@ export class LeviCivitaPair implements RegularizedSystem {
     this.mPair = (this.mi * this.mj) / this.mu;
     this.mOut = (this.mu * this.mk) / M;
     this.kOut = M / this.mu;
+  }
+
+  /** Start over on a new total energy: the same system as `new LeviCivitaPair` with that energy. */
+  setEnergy(energy: number): void {
+    if (!Number.isFinite(energy)) throw new RangeError(`energy must be finite, got ${energy}`);
+    this.energy = energy;
   }
 
   rhs(_s: number, w: Float64Array, out: Float64Array): void {

@@ -6,7 +6,7 @@
 //   node slop/prototypes/mass-survey/survey.ts --masses=3,4,2          one triple, printed
 //   --k=2: orbits at rest again at the k-th major return (not earlier: the k = 1 orbits are dropped)
 //   node slop/prototypes/mass-survey/survey.ts --m3=0.16,0.28 --h3=0.005 --h1=0.01 --name=band22
-//        a band of middle masses m3 (step h3), m1 ≤ m2 in steps of h1
+//        a band of middle masses m3 (step h3), m1 ≤ m2 in steps of h1; --m1=lo,hi limits m1
 // Writes output/mass-survey/survey-h<h>.json.
 
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -73,7 +73,11 @@ if (!isMainThread) {
   const jobs: number[][] = [], N = Math.round(1 / h), band = flag("m3", "");
   if (band) {
     const [lo, hi] = band.split(",").map(Number) as [number, number], h3 = Number(flag("h3", "0.005")), h1 = Number(flag("h1", "0.01"));
-    for (let m3 = lo; m3 <= hi + 1e-9; m3 += h3) for (let m1 = h1; m1 <= (1 - m3) / 2 + 1e-9; m1 += h1) jobs.push([m1, 1 - m3 - m1, m3].map((v) => +v.toFixed(6)));
+    const [a1, b1] = (flag("m1", "") || `${h1},1`).split(",").map(Number) as [number, number];
+    for (let k = 0; lo + k * h3 <= hi + 1e-9; k++) {
+      const m3 = lo + k * h3;
+      for (let i = 0; a1 + i * h1 <= Math.min(b1, (1 - m3) / 2) + 1e-9; i++) { const m1 = a1 + i * h1; jobs.push([m1, 1 - m3 - m1, m3].map((v) => +v.toFixed(6))); }
+    }
   } else for (let i = 1; i < N; i++) for (let j = i; i + j < N; j++) jobs.push([i * h, j * h, 1 - (i + j) * h].map((v) => +v.toFixed(6)));
   console.log(`${jobs.length} mass triples (h = ${h}), M = ${M} periods, ε = ${eps}`);
   const t0 = Date.now(), w = availableParallelism();

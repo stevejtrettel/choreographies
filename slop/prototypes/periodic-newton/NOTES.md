@@ -358,3 +358,36 @@ at about half the size.
 Orbits outside the island are now colored by k too, on the same scale with the saturation and
 contrast turned down. Seen this way: near the island (its edges, and two arms rising from its top)
 they are high k; far from it, low k.
+
+## 16. The exact test on the nudge-stable orbits (2026-12-06)
+
+The floquet prototype's Lemaître monodromy (`monodromyLemaitre`, `traceTest(M, 4)`) on the 9
+stable-looking orbits of §15 beyond P, H1, H2 and the k = 22 one, and on the 3 borderline ones; starts
+and periods from `perturb-window-K22.json` (Desktop copy of output/). `refineBrakeOrbit` (with the
+right energy) moves no start by more than 3e-11, so the stored orbits are already exact; the
+monodromy's own closure is 1e-8 … 2e-7 over these long periods. Each run is 2–6 s. Verdicts are the
+same at tol 1e-11, 1e-12, 1e-13 and 1e-14 (T moves by ≤ 1e-5).
+
+| k | start (x, y) | nudge | T₁, T₂ (tol 1e-13) | exact |
+|---|---|---|---|---|
+| 15 | (0.075939, 0.039304) | stable | 0.7721, −0.5941 | **stable** |
+| 19 | (0.067499, 0.016176) | stable | 0.8484, −1.7583 | **stable** |
+| 19 | (0.081007, 0.008454) | stable | 1.99593, 1.2635 | **stable** (margin 4e-3) |
+| 21 | (0.073695, 0) | stable | 1.99997, 0.1261 | **stable**, just (margin 3e-5, like k = 22) |
+| 21 | (0.085355, 0.001483) | stable | 1.99997, −1.4421 | **stable**, just (margin 3e-5) |
+| 21 | (0.091211, 0.018070) | borderline | 1.6831, −1.4820 | **stable** |
+| 14 | (0.076711, 0.015264) | stable | 2.00022, 1.99999 | unstable, mildly (complex at tol 1e-12) |
+| 15 | (0.077969, 0.030737) | stable | 2.1269, 2.00023 | unstable, mildly |
+| 16 | (0.069323, 0.010790) | stable | 2.1414, 1.5132 | unstable, mildly |
+| 21 | (0.069232, 0.004204) | stable | 2.00138, 1.99995 | unstable, mildly |
+| 16 | (0.083569, 0.004831) | borderline | 2.3431, 2.1790 | unstable |
+| 11 | (0.069454, 0.017493) | borderline | 2.4107, 1.8950 | unstable |
+
+Checks: P gives 1.2154, −1.4642 and k = 22 gives 1.99997, −0.34187, as in floquet NOTES §4.
+
+**So the island has 10 linearly stable periodic brake orbits we know of:** P, H1, H2, the k = 22
+mirror orbit, and the 6 above. The nudge test's "stable" is right 5 times out of 9; its misses all
+have a trace within 0.15 of 2 (growth ≲ 1.5 per period over 8 periods looks bounded). Several traces
+sit within 5e-5 of 2, as Poincaré–Birkhoff chain orbits close to an elliptic centre should.
+Script: `slop/prototypes/floquet/island.ts [tol …]` (reads the Desktop copy of perturb-window-K22.json;
+`PERTURB=<file>` for another).

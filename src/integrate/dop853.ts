@@ -33,6 +33,38 @@ const BHH1 = T.bhh[0]!, BHH2 = T.bhh[8]!, BHH3 = T.bhh[11]!;
 // Dense-output coefficients d_K, K = 4..7 (stages 1, 6..16).
 const D = T.d.map((row) => sparse(row, 16));
 
+// The weighted sums of stages, Σ_q c_q k_{J_q}[i], are the hot loop of the method. They are
+// generated once per dimension n with the coefficients and offsets as literals, which V8 compiles
+// to straight-line code. The sum is taken in the same order as the plain loop (acc = 0, then the
+// terms in increasing stage order), so the results are bit-for-bit the same.
+
+/** stage[i] = y[i] + h Σ c k[i]: the state at which a stage is evaluated. */
+type StageSum = (K: Float64Array, y: Float64Array, stage: Float64Array, h: number) => void;
+/** out[i] = Σ c k[i]. */
+type WeightedSum = (K: Float64Array, out: Float64Array) => void;
+
+interface Sums {
+  readonly stages: StageSum[];   // ROWS[s]
+  readonly b: WeightedSum;       // B
+  readonly er: WeightedSum;      // ER
+  readonly d: WeightedSum[];     // D[K]
+}
+
+const SUMS = new Map<number, Sums>();
+
+function sumsFor(n: number): Sums {
+  let sums = SUMS.get(n);
+  if (sums === undefined) {
+    // Number → string is exact (the shortest decimal that reads back as the same double).
+    const acc = (row: SparseRow) => `let acc = 0; ${Array.from(row.coefs, (c, q) => `acc += ${c} * K[${row.stages[q]! * n} + i];`).join(" ")}`;
+    const stage = (row: SparseRow) => new Function("K", "y", "stage", "h", `for (let i = 0; i < ${n}; i++) { ${acc(row)} stage[i] = y[i] + h * acc; }`) as StageSum;
+    const weighted = (row: SparseRow) => new Function("K", "out", `for (let i = 0; i < ${n}; i++) { ${acc(row)} out[i] = acc; }`) as WeightedSum;
+    sums = { stages: ROWS.map(stage), b: weighted(B), er: weighted(ER), d: D.map(weighted) };
+    SUMS.set(n, sums);
+  }
+  return sums;
+}
+
 export interface Dop853Options {
   /** Relative tolerance. Required. */
   rtol: number;
@@ -77,7 +109,12 @@ export class Dop853 implements Stepper {
 
   // --- buffers, all length n, allocated once ---------------------------------
   // k[S−1] holds stage S (Hairer's numbering, 1..16). k[12] = f(t + h, y_new).
+  // The stages share one buffer, kAll (stage S at offset (S−1)·n), and k[S−1] is a view of it:
+  // the weighted sums (sumsFor) read kAll at fixed offsets.
+  private readonly kAll: Float64Array;
   private readonly k: Float64Array[];
+  private readonly sums: Sums;               // the weighted sums of stages for this n
+  private readonly e5: Float64Array;         // scratch: the 5th-order error terms
   private readonly stage: Float64Array;      // scratch: y + h Σ a k
   private readonly bsum: Float64Array;       // Σ b_J k_J (the increment without h)
   private readonly yNew: Float64Array;       // candidate new state
@@ -142,7 +179,10 @@ export class Dop853 implements Stepper {
     this.maxRejections = options.maxRejections ?? 50;
 
     const n = this.n;
-    this.k = Array.from({ length: 16 }, () => new Float64Array(n));
+    this.kAll = new Float64Array(16 * n);
+    this.k = Array.from({ length: 16 }, (_, s) => this.kAll.subarray(s * n, (s + 1) * n));
+    this.sums = sumsFor(n);
+    this.e5 = new Float64Array(n);
     this.stage = new Float64Array(n);
     this.bsum = new Float64Array(n);
     this.yNew = new Float64Array(n);
@@ -195,9 +235,7 @@ export class Dop853 implements Stepper {
     // First-same-as-last: f(t, y) from the previous step becomes stage 1.
     // After this the previous step can no longer be interpolated or rewound.
     if (this.fsalPending) {
-      const k1 = this.k[0]!;
-      this.k[0] = this.k[12]!;
-      this.k[12] = k1;
+      this.kAll.copyWithin(0, 12 * this.n, 13 * this.n);
       this.fsalPending = false;
     }
     this.denseValid = false;
@@ -310,14 +348,9 @@ export class Dop853 implements Stepper {
    * last step intact, i.e. fsalPending.
    */
   private computeDense(): void {
-    const n = this.n, k = this.k, h = this.hLast, t0 = this.tStart, y0 = this.yPrev, stage = this.stage;
+    const n = this.n, k = this.k, K = this.kAll, h = this.hLast, t0 = this.tStart, y0 = this.yPrev, stage = this.stage;
     for (let s = 13; s < 16; s++) {
-      const { stages, coefs } = ROWS[s]!, m = stages.length;
-      for (let i = 0; i < n; i++) {
-        let acc = 0;
-        for (let q = 0; q < m; q++) acc += coefs[q]! * k[stages[q]!]![i]!;
-        stage[i] = y0[i]! + h * acc;
-      }
+      this.sums.stages[s]!(K, y0, stage, h);
       this.evaluate(s, t0 + T.c[s]! * h, stage);
     }
 
@@ -330,13 +363,10 @@ export class Dop853 implements Stepper {
       r[2]![i] = bspl;
       r[3]![i] = ydiff - h * k13[i]! - bspl;
     }
-    for (let K = 0; K < 4; K++) {
-      const { stages, coefs } = D[K]!, m = stages.length, rK = r[4 + K]!;
-      for (let i = 0; i < n; i++) {
-        let acc = 0;
-        for (let q = 0; q < m; q++) acc += coefs[q]! * k[stages[q]!]![i]!;
-        rK[i] = h * acc;
-      }
+    for (let d = 0; d < 4; d++) {
+      const rK = r[4 + d]!;
+      this.sums.d[d]!(K, rK);
+      for (let i = 0; i < n; i++) rK[i] = h * rK[i]!;
     }
     this.denseValid = true;
   }
@@ -349,14 +379,9 @@ export class Dop853 implements Stepper {
 
   /** Stages 2..12 for a step of size h from (tCur, yCur); stage 1 is already in k[0]. */
   private computeStages(h: number): void {
-    const n = this.n, k = this.k, y = this.yCur, stage = this.stage, t = this.tCur;
+    const K = this.kAll, y = this.yCur, stage = this.stage, t = this.tCur, sums = this.sums.stages;
     for (let s = 1; s < 12; s++) {
-      const { stages, coefs } = ROWS[s]!, m = stages.length;
-      for (let i = 0; i < n; i++) {
-        let acc = 0;
-        for (let q = 0; q < m; q++) acc += coefs[q]! * k[stages[q]!]![i]!;
-        stage[i] = y[i]! + h * acc;
-      }
+      sums[s]!(K, y, stage, h);
       this.evaluate(s, t + T.c[s]! * h, stage);
     }
   }
@@ -367,14 +392,11 @@ export class Dop853 implements Stepper {
    * Also stores Σ b_J k_J in bsum. Returns false if any component is not finite.
    */
   private computeNewState(h: number): boolean {
-    const n = this.n, k = this.k, y = this.yCur, yNew = this.yNew, bsum = this.bsum;
-    const { stages, coefs } = B, m = stages.length;
+    const n = this.n, y = this.yCur, yNew = this.yNew, bsum = this.bsum;
+    this.sums.b(this.kAll, bsum);
     let finite = true;
     for (let i = 0; i < n; i++) {
-      let acc = 0;
-      for (let q = 0; q < m; q++) acc += coefs[q]! * k[stages[q]!]![i]!;
-      bsum[i] = acc;
-      const delta = h * acc;
+      const delta = h * bsum[i]!;
       let yi: number;
       if (this.compensated) {
         const d = delta + this.carry[i]!;
@@ -395,15 +417,14 @@ export class Dop853 implements Stepper {
     const nErr = this.nErr;
     if (nErr === 0) return 0;
     const k = this.k, y = this.yCur, yNew = this.yNew, bsum = this.bsum, atol = this.atol, rtol = this.rtol;
-    const { stages, coefs } = ER, m = stages.length;
+    const e5s = this.e5;
+    this.sums.er(this.kAll, e5s);
     const k1 = k[0]!, k9 = k[8]!, k12 = k[11]!;
     let err5 = 0, err3 = 0;
     for (let i = 0; i < nErr; i++) {
       const sk = atol[i]! + rtol * Math.max(Math.abs(y[i]!), Math.abs(yNew[i]!));
       const e3 = bsum[i]! - BHH1 * k1[i]! - BHH2 * k9[i]! - BHH3 * k12[i]!;
-      let e5 = 0;
-      for (let q = 0; q < m; q++) e5 += coefs[q]! * k[stages[q]!]![i]!;
-      const q3 = e3 / sk, q5 = e5 / sk;
+      const q3 = e3 / sk, q5 = e5s[i]! / sk;
       err3 += q3 * q3;
       err5 += q5 * q5;
     }

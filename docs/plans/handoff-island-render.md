@@ -13,90 +13,101 @@ resonance zones. The figure colours each start of the island by its **frequency 
 torus, bright = resonance or chaos, grey = escaped). The current figure is too coarse for print;
 tonight's run makes it finer.
 
-Everything needed is in the repo:
+Everything needed is in the repo, already written and tested (2026-12-05, on the Mac it was written on):
 
-- `slop/prototypes/section/core.ts`: `sectionRun(x, y, crossings)` integrates one start (the
-  section İ = 0, regularized integrator, escape when the system grows 20× its starting size).
-- `slop/prototypes/section/frequency.ts`: `analyze(points)` gives `nuIn`, `nuTr` (the two main
-  frequencies), `ampIn`, `ampTr`, and `diffusion` = log₁₀ of the largest change in the frequencies
-  between the first and second halves of the run (the drift).
 - `slop/prototypes/section/survey.ts`: the parallel, resumable survey runner (worker threads,
-  appends one JSON line per finished start to `results.jsonl`). Notes: `slop/prototypes/section/NOTES.md` §7.
-- `figures/kam-island.ts --drift`: the figure (run on Steve's machine; not needed here).
+  one JSON line per finished start in `results.jsonl`). Its header comment documents the render
+  passes; its `Summary` interface documents every output field. Notes: `slop/prototypes/section/NOTES.md` §7.
+- `sectionRun` (`src/sections/brake-342.ts`, re-exported by `slop/prototypes/section/core.ts`)
+  integrates one start; `analyze` (`slop/prototypes/section/frequency.ts`) gives the frequencies
+  and the drift.
 - Background on the choices below: `docs/plans/island-drift-fine-run.md`.
 
-**Change nothing in the dynamics or the analysis**: not `sectionRun`, its tolerance, its escape
-rule, nor `analyze`. Only the list of starts, the output fields, and the run length change.
+**Change nothing in the code.** If something does not work, write down what and send that to Steve.
 
-## Step 1: check that this machine reproduces the old numbers (~10 min)
+## Setup
 
-Run these starts with `sectionRun(x, y, 10000)` and `analyze`, and compare with the old survey's
-values (10 000 crossings, Nov 21):
+Node 24 or later (it runs the `.ts` files directly; the survey needs no `npm install`). Clone the
+repo, check out the commit Steve names, and run everything from the repo root.
 
-| start | x | y | old outcome | nuIn | nuTr | drift |
-|---|---|---|---|---|---|---|
-| H1 | 0.077307467 | 0.014290221 | bound | 0.142857143 | 0.071428571 | −10.03 |
-| H2 | 0.085541127 | 0.002711297 | bound | 0.312500000 | 0.125000000 | −10.90 |
-| torus | 0.0735 | 0.012 | bound | 0.315635669 | 0.076594993 | −9.87 |
-| torus | 0.079 | 0.00575 | bound | 0.311762456 | 0.074223465 | −9.96 |
-| torus | 0.076 | 0.01725 | bound | 0.323965583 | 0.071543210 | −9.19 |
-| resonance | 0.073 | 0.016 | bound | 0.320327141 | 0.076990033 | −4.98 |
-| resonance | 0.06675 | 0.01075 | bound | 0.313264943 | 0.104236980 | −3.41 |
-| resonance | 0.08125 | 0.02025 | bound | 0.336548539 | 0.071163855 | −4.47 |
-| escape | 0.0685 | 0.028 | escape at crossing 44 | | | |
-| escape | 0.08725 | 0.01675 | escape at crossing 51 | | | |
-| escape | 0.08875 | 0.03 | escape at crossing 44 | | | |
+## Step 1: check that this machine reproduces the old numbers (~1–2 min)
 
-Pass: the bound starts stay bound, nuIn and nuTr agree to ~1e-7, the drift within a few tenths
-(drifts below about −9 may differ more: that is rounding, not a problem); the escapes escape (the
-crossing may differ by a little: chaos). **If the frequencies do not agree, stop**, write down what
-differs, and send that to Steve instead of running.
+```bash
+node slop/prototypes/section/survey.ts check
+```
 
-Also time one bound start at 2000 crossings: that, times the counts below, is the night's budget.
+It reruns eleven starts from the Nov 21 survey (the table and the criteria are in `KNOWN` and
+`check` in survey.ts), prints the comparison, and ends with PASS or FAIL (exit code 0 or 1). It
+compares verdicts, not digits, on the chaotic starts: another machine's last-bit rounding moves a
+resonance's frequencies and an escape's crossing (aurora, 2026-12-05: by up to 4e-4, and 44 → 56),
+which is chaos, not a fault. **If it
+says FAIL, stop** and send Steve its output instead of running. It also prints the speed and an
+estimate per pass; that estimate is from the single-thread speed and optimistic (on that Mac a
+bound start took 1.8 s alone but ~3.5 s with all cores busy), so trust the run's own "h left" line.
 
 ## Step 2: the run
 
-**Settings**: 2000 crossings per start (not 10 000; this was calibrated: a start that reads as a
-torus at 2000 crossings is a torus at 10 000 too). Workers: all cores but one or two.
+Three passes over the box x ∈ [0.062, 0.090], y ∈ (0, 0.042] (the island plus a margin; the grey
+escapes are cheap), coarse to fine, so that whatever time is left there is a complete picture.
+2000 crossings per start (calibrated: a start that reads as a torus at 2000 crossings is a torus at
+10 000 too). Workers: all cores but one or two (below, `N`).
 
-**Where**: the box x ∈ [0.062, 0.090], y ∈ (0, 0.042]. This is the island plus a margin; the grey
-part is cheap (escapes take a fraction of a second).
-
-**In passes, coarse to fine**, so that whatever time is left, there is a complete picture:
-
-| pass | lattice | new starts | name |
+| pass | spacing | new starts | that Mac, 9 workers |
 |---|---|---|---|
-| 1 | h = 1.25e-4: x = 0.062 + i·h (i = 0 … 224), y = j·h (j = 1 … 336) | 75 600 | `pass1` |
-| 2 | h = 6.25e-5: the points of that lattice not in pass 1 | ~227 000 | `pass2` |
-| 3 | h = 3.125e-5: the points not in passes 1–2 | ~904 000 | `pass3` |
+| 1 | 1.25e-4 | 75 600 | ~3.5 h |
+| 2 | 6.25e-5 (points not in pass 1) | 226 128 | ~10 h |
+| 3 | 3.125e-5 (points not in passes 1–2) | 903 840 | ~40 h (a bonus) |
 
-Finish a pass before starting the next. Each pass its own output folder
-(`output/section/survey/render-pass1/` etc.) so each can be sent on its own. Store x and y exactly
-as the lattice gives them (rounded to 9 decimals), and the lattice indices (i, j at that pass's h):
-later passes and Steve's figure find neighbours by them.
+These hours are for the code of da209d6. From 83383dc a start is about 2.7–2.9× faster with
+bit-identical results, so a pass run with newer code matches one run with older code; `check`
+prints the estimate for the code at hand.
 
-Rough cost on Steve's Mac: ~3 s per bound start at 2000 crossings, ~0.3 s per escape, ~40 % of the
-box bound: pass 1 ≈ 30 core-hours, pass 2 ≈ 90, pass 3 ≈ 350. Measure this machine's speed in step 1
-and say which passes fit the night. Pass 3 is a bonus.
+```bash
+node slop/prototypes/section/survey.ts run render-pass1 --pass=1 --workers=N --hours=24
+```
 
-**Code**: `survey.ts` builds its start list in `makeStarts` with fixed windows. Add an option for
-the box and the pass (e.g. `--box=0.062,0.090,0,0.042 --pass=1`), or write a small runner beside it
-that reuses its worker. Keep it resumable (the existing runner already is: it skips ids already in
-`results.jsonl`).
+```bash
+node slop/prototypes/section/survey.ts run render-pass2 --pass=2 --workers=N --hours=24
+```
 
-**Output fields**, one JSON line per start (the old `Summary` plus four):
+```bash
+node slop/prototypes/section/survey.ts run render-pass3 --pass=3 --workers=N --hours=24
+```
 
-- the old: `id, phase, x, y, crossings, stopped, seconds, nuIn, nuTr, ampIn, ampTr, diffusion, minSpeed, minSpeedAt`
-- `i, j`: the lattice indices at the pass's spacing;
-- `escaper`: for an escape, which body is far (0 = mass 3 at (−½, 0), 1 = mass 4 at (½, 0), 2 = mass 2,
-  the one started at (x, y)), else null. Add it in the escape test of the integration loop (the body
-  farthest from the centre of mass when the escape fires);
-- `diffusion1000`: `analyze` on the first 1001 crossings only (a free check of how settled the drift
-  is), null if fewer.
+Finish a pass before starting the next. Each writes `output/section/survey/render-pass<p>/`. A run
+is resumable: stopped (Ctrl-C, `--hours`, a reboot), the same command line continues where it left
+off. `node slop/prototypes/section/survey.ts status render-pass1` says how far a pass got. The
+box and spacing are the defaults; the first run of a name fixes its settings in `config.json`.
 
-**Saved orbits**: turn the default saving off (it would be gigabytes). Instead, in pass 1 only, save
-the crossings of every start with i and j both multiples of 8 (~1200 orbits × 32 KB ≈ 40 MB), as
-`orbits/<id>.bin` (Float32 x′, y′, ẋ′, ẏ′ per crossing, as survey.ts writes them).
+Pass 1 also saves the crossings of every start with lattice indices i and j both multiples of 8
+(~1200 orbits, ~40 MB) in `orbits/`; the other passes save none.
+
+## Several machines on one pass
+
+A pass can be split between machines: each runs the same `run` command line plus its own
+`--shard` (every n-th start by id), and one machine merges the others' folders into its own. Split
+by speed, e.g. aurora `--shard=0-2/8` and a Mac about 1.7× faster `--shard=3-7/8`:
+
+```bash
+node slop/prototypes/section/survey.ts run render-pass2 --pass=2 --workers=N --shard=0-2/8
+```
+
+Then, on the machine that collects them, with the other machine's `render-pass2` folder copied
+beside its own under another name:
+
+```bash
+node slop/prototypes/section/survey.ts merge render-pass2 output/section/survey/render-pass2-aurora
+```
+
+`merge` says how many starts are still missing; any machine can rerun its `run` line to fill them.
+A machine that finishes early helps a slower one by running that one's shard with `--reverse` in
+its own folder (stop it once they meet). Details: the header of survey.ts.
+
+**Watching it**: on the Mac, `node slop/prototypes/section/progress.ts` (or the `island-progress`
+entry of `.claude/launch.json`) serves a live page at http://localhost:8765/: per machine, done,
+speed and time left, and the island filling in. Each run reports to it with
+`--report=http://<the Mac's address>:8765` (the server prints the address); the Mac's own runs show
+up from their folders without it. If the Mac is unreachable, the runs go on and send later.
 
 ## What to send Steve (Google Drive)
 
@@ -104,8 +115,7 @@ Per finished pass, one zip: `results.jsonl` + `config.json` (+ for pass 1, the `
 Sizes, roughly: pass 1 ~25 MB of text (zip ~6 MB, plus ~40 MB of orbits), pass 2 ~70 MB (zip ~15 MB),
 pass 3 ~280 MB (zip ~60 MB). A partly finished pass is still worth sending: say how far it got.
 
-Also a short `README.txt`: the machine (cores, speed per bound start), the step-1 comparison table
-as measured, which passes finished, the exact command lines, the repo commit, and anything changed
-in the code (a diff).
+Also a short `README.txt`: the machine (cores), the output of `check`, which passes finished (and
+how far a partial one got, from `status`), the exact command lines, and the repo commit.
 
-Don't push to the repo; the data goes by Drive. Code changes can go in the README as a diff.
+Don't push to the repo; the data goes by Drive.

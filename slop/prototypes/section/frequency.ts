@@ -62,10 +62,10 @@ export function mainFrequency(a: Float64Array, b: Float64Array): number {
 }
 
 /** The two signals of section points [from, to), each scaled so that position and rate weigh equally. */
-function signals(P: SectionPoint[], from: number, to: number) {
+function signals(P: SectionPoint[], from: number, to: number, x0: number) {
   const n = to - from;
   const ai = new Float64Array(n), bi = new Float64Array(n), at = new Float64Array(n), bt = new Float64Array(n);
-  for (let k = 0; k < n; k++) { const p = P[from + k]!; ai[k] = p[0] - X0; bi[k] = p[2]; at[k] = p[1]; bt[k] = p[3]; }
+  for (let k = 0; k < n; k++) { const p = P[from + k]!; ai[k] = p[0] - x0; bi[k] = p[2]; at[k] = p[1]; bt[k] = p[3]; }
   const rms = (v: Float64Array) => Math.sqrt(v.reduce((s, x) => s + x * x, 0) / v.length) || 1;
   const si = rms(ai) / rms(bi), st = rms(at) / rms(bt);
   for (let k = 0; k < n; k++) { bi[k] = bi[k]! * si; bt[k] = bt[k]! * st; }
@@ -77,17 +77,18 @@ export interface Analysis {
   diffusion: number | null; minSpeed: number | null; minSpeedAt: number | null;
 }
 
-/** Frequencies (|main frequency| of each signal), drift between halves (log10), amplitudes, closest return to rest. */
-export function analyze(P: SectionPoint[]): Analysis {
+/** Frequencies (|main frequency| of each signal), drift between halves (log10), amplitudes, closest return to rest.
+ *  x0: the centre orbit's rest point, which the in-line signal is measured from (default 3:4:2's X0). */
+export function analyze(P: SectionPoint[], x0 = X0): Analysis {
   const n = P.length;
   let minSpeed = Infinity, minSpeedAt = -1, ampIn = 0, ampTr = 0;
   for (let k = 0; k < n; k++) {
     const p = P[k]!;
-    ampIn = Math.max(ampIn, Math.abs(p[0] - X0)); ampTr = Math.max(ampTr, Math.abs(p[1]));
+    ampIn = Math.max(ampIn, Math.abs(p[0] - x0)); ampTr = Math.max(ampTr, Math.abs(p[1]));
     if (k > 0) { const s = Math.hypot(p[2], p[3]); if (s < minSpeed) { minSpeed = s; minSpeedAt = k; } }
   }
   if (n < 200) return { nuIn: null, nuTr: null, ampIn, ampTr, diffusion: null, minSpeed: n > 1 ? minSpeed : null, minSpeedAt: n > 1 ? minSpeedAt : null };
-  const all = signals(P, 0, n), h = n >> 1, A = signals(P, 0, h), B = signals(P, h, 2 * h);
+  const all = signals(P, 0, n, x0), h = n >> 1, A = signals(P, 0, h, x0), B = signals(P, h, 2 * h, x0);
   const nuIn = mainFrequency(all.ai, all.bi), nuTr = mainFrequency(all.at, all.bt);
   const dIn = Math.abs(mainFrequency(A.ai, A.bi) - mainFrequency(B.ai, B.bi));
   const dTr = Math.abs(mainFrequency(A.at, A.bt) - mainFrequency(B.at, B.bt));

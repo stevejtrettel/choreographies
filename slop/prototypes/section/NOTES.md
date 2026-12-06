@@ -275,3 +275,73 @@ Plan agreed 2026-11-21 (Steve):
 
 Older ideas:
 - The 3/10 island chain: find its collinear periodic orbits and their planar Floquet multipliers.
+
+## 9. The 8 : 8 : 9 island (2026-12-05/06)
+
+**Speed-up (2026-12-05, from the other machine's island-render tarball):** generated straight-line
+DOP853 stage sums sharing one `kAll` buffer (`src/integrate/dop853.ts`), an unrolled three-body
+`rhs3` (`src/model/nbody.ts`), and Levi-Civita legs reused with `setEnergy`
+(`src/regularize/levi-civita-pair.ts`, `switching.ts`): 2.7–2.9× faster, bit-identical results
+(`survey.ts check`). Also from it: `survey.ts run --pass/--box/--h/--shard/--reverse/--report`,
+`merge`, `status`, `pack`; `render.ts` (the lattice), `progress.ts`/`progress.html` (live page).
+Handoff for other machines: docs/plans/handoff-island-render.md.
+
+Masses 8 : 8 : 9 (A, B equal, the middle body C 1/8 heavier): the near-equal-mass stable family's
+island, the biggest of the mass triangle (mass-survey NOTES §11). The section code now takes masses:
+`sectionRun(x, y, n, { masses })` at energy −M^{5/3}/2 (3:4:2 unchanged: `survey.ts check` PASS,
+same digits); `survey.ts run … --masses=8,8,9 --x0=0.07095,0.12379 --every=2`.
+- The centre orbit is at rest at 0.07095 and at −0.12379 (the mirror image of +0.12379), alternately:
+  the section points of every orbit near it alternate between the two lobes. So the frequencies and
+  drifts are taken from every 2nd crossing, measured from the nearer rest point (without that, tori
+  read as chaos), and the runs are 4000 crossings (2000 returns to a lobe, as the 2:3:4 calibration).
+- Survey `island-889`: box x ∈ [0.04, 0.16], y ∈ (0, 0.07], spacing 5e-4, 33 740 starts, 45 min on 9
+  workers. 9174 bound for 4000 crossings: 2262 tori (drift < −7), 852 borderline, 6060 chaotic.
+  Escapes: 10 683 A, 10 360 B, 3523 C. Fast escapes agree with the Nov 25 decay map, body included.
+- Picture (`figures/island-survey.ts <folder>… --escaper|--drift`): two islands of tori, around
+  0.071 (to y ≈ 0.024) and 0.124 (to 0.019), the same orbits seen at alternate crossings (same
+  transverse frequency 0.1147); resonance arcs through both; a satellite island on the axis at
+  x ≈ 0.085 … 0.092; thin slivers at 0.046 … 0.064. Around them a wide band of starts that stay bound
+  for 4000 crossings but are chaotic (at 2:3:4 this band is thin): the decay map's "6×" was mostly this.
+- Zoom on the left island, x ∈ [0.058, 0.095], y ∈ (0, 0.026]: `island-889-zoom-pass1` (2.5e-4,
+  15 496 starts, 69 min; 95 % bound, 5119 tori), `island-889-zoom-pass2` (1.25e-4, 46 280 more).
+  Pass 2 done 2026-12-06 (147 min, 44 151 of 46 280 bound). Combined picture (61 776 starts, one
+  pixel per 1.25e-4): `node figures/island-survey.ts output/section/survey/island-889-zoom-pass1
+  output/section/survey/island-889-zoom-pass2 --drift --name=island-889-zoom` →
+  figures/out/island-889-zoom-drift. Shows: the core of tori, two chaotic resonance bands crossing
+  it, the 1 : 1 band at x ≈ 0.082, and the collar beyond (0.083 … 0.093) with the chains below.
+- Is the chaotic band trapped or only sticky? `long-check.ts island-889`: 3000 of its chaotic bound
+  starts and 500 tori rerun to 40 000 crossings (result below).
+- **Escape-time picture** (`island-survey.ts … --time`, new 2026-12-06): escapes coloured by log of the
+  crossing they left at, bound black → figures/out/island-889-time, island-889-zoom-time. At 4000
+  crossings the black is the tori **and** the sticky chaotic band (9174 bound: 2262 tori, 6060
+  chaotic), so it is much bigger than the island. To make the black the island, rerun the bound
+  starts much longer (to 40 000: ~3–4 h here; ≥ 100 000: overnight). Not run (Steve: not now).
+  Outside the island the fast escapes (pale) show folds and tongues: the manifold structure.
+- The "satellite" at x ≈ 0.085 … 0.092 is not a separate island: along the axis the in-line
+  frequency (every 2nd crossing) falls smoothly from 0.129 at the core to 0.080 at x = 0.093, with
+  plateaus at 1/9 (x ≈ 0.0840), 1/10 (0.0880) and 1/11 (0.0903): outer tori of the same island
+  with island chains between them. The chaotic band at x ≈ 0.081 … 0.083 that cuts it off is where
+  ν_in crosses ν_tr (both ≈ 0.1165): a 1 : 1 coupling resonance.
+- The chains' collinear centres (rest at x, at rest again at crossing 2q; secant to ẋ′ ~ 1e-14;
+  split traces from mass-survey/stability.ts at 0.32 : 0.32 : 0.36):
+  | chain | rest at | other rest at | period | T along | T off |
+  |---|---|---|---|---|---|
+  | (centre) | 0.07095 | −0.12379 | 3.698 | 1.368 | 1.502 |
+  | 1/9 | 0.0841724222 | −0.131581 | 33.28 | 1.978 | 1.940 (stable: the chain's centre) |
+  | 1/10 | 0.0880011256 | 0.061788 | 36.97 | 2.111 | 0.994 (unstable along: the twin, X point) |
+  | 1/11 | 0.0905807352 | −0.133153 | 40.67 | 1.688 | −0.540 (stable) |
+  Script: `slop/prototypes/section/chains.ts` (the scan, and the traces).
+  The 1/10 chain's stable centre, and the 1/9, 1/11 twins, are still to find (not on these stretches
+  of the axis at the first rest point; perhaps at the other).
+
+### The long check, done (2026-12-06)
+
+`long-check.ts island-889 --chaos=3000 --tori=500 --crossings=40000`, 80 min on 9 workers →
+`output/section/survey/island-889-long/results.jsonl`. Starts that stayed bound for 4,000 crossings:
+- **Tori (drift < −7): 0 of 500 escape** in 40,000 crossings.
+- **Chaos (drift ≥ −5): 1435 of 3000 (48%) escape.** Escaped by 8,000 crossings: 18%; 16,000: 33%;
+  32,000: 45%; 40,000: 48%. Slow decay (sticky, not trapped); median escape at crossing 10,300.
+  The more chaotic, the faster: drift −5…−4: 7% escape; −4…−3: 28%; −3…−2: 49%; ≥ −2: 66%.
+- Who leaves: body 0 627, body 1 611 (the two 8's), body 2 (the 9) 197.
+So the wide chaotic band of the 4,000-crossing survey is a sticky layer that drains slowly, not a
+second trapped region; only the tori are bound.
