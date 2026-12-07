@@ -49,6 +49,11 @@ def main():
     basefile = os.environ.get("PICTURE_BASE", "wedge-double.txt")
     global COL
     COL, _ = for_masses(masses_in(os.path.join(runs, basefile)))      # colours by mass rank: lightest blue, middle red-orange, heaviest green
+    if os.environ.get("PICTURE_COLOURS", "") == "paper":              # the paper's rule (picture_paper_disc.py, zoom_picker.py):
+        ms = masses_in(os.path.join(runs, basefile))                  # by (mass, body): blue, green, orange; equal masses:
+        order = sorted(range(3), key=lambda i: (ms[i], i))            # body 1 blue, 2 green, 3 orange (Steve 2026-12-07:
+        COL = COL.copy()                                              # the old wedge picture had green and orange flipped)
+        for r, c in zip(order, [(0x2a, 0x78, 0xd6), (0x1b, 0xaf, 0x7a), (0xeb, 0x68, 0x34)]): COL[r + 1] = c
     Nb = 2 ** base
     side = [] if stretchy else None
     L, A, B, C = read_points(os.path.join(runs, basefile), base, side)
@@ -110,7 +115,7 @@ def main():
             for c in range(3): img[..., c] = np.where(inside, 255.0 - (255.0 - img[..., c]) * bs, img[..., c]).astype(np.uint8)
         else:
             for c in range(3): img[..., c] = np.where(inside, img[..., c] * bs, img[..., c]).astype(np.uint8)
-        out = f"adaptive-{name}-stretch{'-white' if white else ''}.png"
+        out = f"adaptive-{name}-stretch{'-white' if white else ''}{'-paper' if os.environ.get('PICTURE_COLOURS', '') == 'paper' else ''}.png"
         Image.fromarray(img).save(os.path.join(pics, out)); print("stretch picture", out, img.shape[1], "x", img.shape[0]); return
     if dim:
         for level in range(base, target + 1):                 # verified cells are known inside: full brightness

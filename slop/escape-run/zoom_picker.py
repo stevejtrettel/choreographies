@@ -19,7 +19,7 @@ root = os.path.join(here, "..", "..", "output", "escape-engine")
 out = os.path.join(root, "zoom-picker"); T = 2048
 
 MAPS = [   # key, title, masses (run's body order), reason map or picture, level
-    ("1-1-1", "Equal masses 1:1:1", (1, 1, 1), "picture:adaptive-wedge14f-stretch-white", 14),
+    ("1-1-1", "Equal masses 1:1:1", (1, 1, 1), "picture:adaptive-wedge14f-stretch-white-paper", 14),
     ("1-1-2", "1:1:2", (1, 1, 2), "1-1-2-level-11", 11),
     ("1-2-2", "1:2:2 (run as 2:2:1)", (2, 2, 1), "2-2-1-level-10", 10),
     ("2-3-4", "2:3:4", (2, 3, 4), "2-3-4-level-10", 10),
