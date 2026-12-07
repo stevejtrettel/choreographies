@@ -34,7 +34,25 @@ MAPS = [   # key, title, masses (run's body order), reason map or picture, level
     # the paper figure's third panels (queue_paper.sh), to draw the fourth inside
     ("S2-1-2-2", "S2 in region S, 1:2:2, level 16", (2, 2, 1), "region-S2-1-2-2", 16),
     ("E1z-equal", "E1z in region E1, equal masses, level 17", (1, 1, 1), "region-E1z-equal", 17),
+    # the same, turned as the paper's discs (paper_zoom_figure.py), to draw the fourth frames page-upright
+    ("S2-page", "S2, 1:2:2, as on the paper's page", (2, 2, 1), "region-S2-1-2-2", 16, 90 - 48.1897),
+    ("E1z-page", "E1z, equal masses, as on the paper's page", (1, 1, 1), "region-E1z-equal", 17, 90 - 180.0),
 ]
+
+def turned(im, aL, bT, deg):
+    """The picture turned by deg (page = R(deg) run), one pixel per lattice unit; returns it and its page origin
+    (X_left, Y_top) in lattice units: pixel (x, y) covers the page point (X_left + x + .5, Y_top - y - .5)."""
+    c, s_ = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+    W, H = im.size; xs, ys = [], []
+    for a in (aL - .5, aL + W - .5):
+        for b in (bT + .5, bT - H + .5):
+            xs.append(c * a - s_ * b); ys.append(s_ * a + c * b)
+    XL, YT = math.floor(min(xs)), math.ceil(max(ys)); OW, OH = math.ceil(max(xs)) - XL, YT - math.floor(min(ys))
+    # output (px, py) -> page (XL + px + .5, YT - py - .5) -> run a = c X + s Y, b = -s X + c Y -> source (a - aL + .5, bT - b + .5)
+    A = (c, -s_, c * (XL + .5) + s_ * (YT - .5) - aL + .5)
+    D = (s_, c, bT - (-s_ * (XL + .5) + c * (YT - .5)) + .5)
+    return im.transform((OW, OH), Image.AFFINE, (*A, *D), resample=Image.BICUBIC, fillcolor=(0, 0, 0, 0)), XL, YT
+
 
 def draw(masses, name):
     z = np.load(os.path.join(root, "reasons", name + ".npz"))
@@ -66,7 +84,7 @@ def tiles(key, im):
 meta_path = os.path.join(out, "maps.json")
 meta = {m["key"]: m for m in json.load(open(meta_path))} if os.path.exists(meta_path) else {}
 want = sys.argv[1:] or [m[0] for m in MAPS]
-for key, title, masses, src, L in MAPS:
+for key, title, masses, src, L, *turn in MAPS:
     if key not in want: continue
     if src.startswith("picture:"):
         im = Image.open(os.path.join(root, "pictures", src[8:] + ".png")).convert("RGBA")
@@ -74,8 +92,11 @@ for key, title, masses, src, L in MAPS:
     else:
         if not os.path.exists(os.path.join(root, "reasons", src + ".npz")): print("missing", src); continue
         im, aL, bT = draw(masses, src)
+    extra = {}
+    if turn:                                               # page-oriented: a_left, b_top kept for the run window
+        im, XL, YT = turned(im, aL, bT, turn[0]); extra = dict(turn=turn[0], X_left=XL, Y_top=YT)
     Z, n = tiles(key, im)
-    meta[key] = dict(key=key, title=title, level=L, W=im.size[0], H=im.size[1], a_left=aL, b_top=bT, Z=Z, tile=T, source=src)
+    meta[key] = dict(key=key, title=title, level=L, W=im.size[0], H=im.size[1], a_left=aL, b_top=bT, Z=Z, tile=T, source=src, **extra)
     print(f"{key}: {im.size[0]} x {im.size[1]} px, level {L}, zooms 0..{Z}, {n} tiles", flush=True)
 order = [m[0] for m in MAPS]
 json.dump(sorted(meta.values(), key=lambda m: order.index(m["key"])), open(meta_path, "w"), indent=1)
