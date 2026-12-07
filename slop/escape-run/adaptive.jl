@@ -9,7 +9,7 @@
 #     summary.txt         one line per level
 # A level's points are planned, the plan is printed, then they are run; rerunning continues an interrupted level.
 using ThreeBody, Escape, Printf
-import Escape: load_points, all_cells, PointInfo
+import Escape: load_points, PointInfo
 include("masses.jl")      # MASSES, TAG, INSIDE: with MASSES=1,1,2 the base is runs/masses-1-1-2/base.txt and the domain the lower half
 
 function main()
@@ -20,8 +20,22 @@ function main()
     rule = haskey(ENV, "ADAPTIVE_FACTOR") ? RefineRule(factor = parse(Float64, ENV["ADAPTIVE_FACTOR"])) : RefineRule()      # ADAPTIVE_FACTOR: the rule's upper limit, for comparisons
     t0 = time()
     # ADAPTIVE_BASE=<runner file under runs/>: a different uniform base (e.g. a finer base laid over one window)
-    points = load_points(joinpath(root, get(ENV, "ADAPTIVE_BASE", HAS_MASSES ? joinpath("masses" * TAG, "base.txt") : "wedge-double.txt")), base)
-    cells = all_cells(points, base)
+    # ADAPTIVE_BASE may list several files, comma-separated (2026-12-06: a sweep tile with its neighbours, so the cells
+    # on the tile's border have all four corners).
+    points = Dict{Tuple{Int,Int},PointInfo}()
+    for f in split(get(ENV, "ADAPTIVE_BASE", HAS_MASSES ? joinpath("masses" * TAG, "base.txt") : "wedge-double.txt"), ",")
+        load_points(joinpath(root, f), base; into = points)
+    end
+    # The cells with a corner among the points, as Escape.all_cells gives them (same set, same order: a, then b), but
+    # found from the points instead of a scan of the whole lattice (70 s at level 15). Checked 2026-12-06: identical
+    # split files on the port test window.
+    N = 2^base
+    cellset = Set{Tuple{Int,Int}}()
+    for (a, b) in keys(points), da in (-1, 0), db in (-1, 0)
+        A, B = a + da, b + db
+        (-N <= A <= N - 1 && -N <= B <= N - 1) && push!(cellset, (A, B))
+    end
+    cells = sort!(collect(cellset))
     window === nothing || (cells = [(a, b) for (a, b) in cells if window[1] <= a < window[2] && window[3] <= b < window[4]])
     summary = open(joinpath(dir, "summary.txt"), "a")
     say(args...) = (println(args...); println(summary, args...); flush(summary); flush(stdout))
@@ -79,4 +93,4 @@ function main()
     say(@sprintf("# done in %.0f s", time() - t0))
     close(summary)
 end
-main()
+abspath(PROGRAM_FILE) == (@__FILE__) && main()      # (sweep_refine.jl includes this file and calls main per tile)

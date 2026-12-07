@@ -1617,3 +1617,64 @@ Not established: any of that away from one line; the thresholds; anything about 
   or package versions); not looked into, as verdicts agree.
 - The Julia startmap still has Z1 = sqrt((1 + s1)/2) and divides by it: the cancellation near the 1-2 collision
   is fixed only in the TypeScript (`src/coords/shape.ts`, commit 2b4bdef). Far from island A.
+
+### 2026-12-06 night: choices for the big island-A run (Steve: do items 1-3, and 5 where cheap)
+- Interior skip, straight from level 13 to 15: a level-13 cell is skipped when its 4 corners and all their
+  neighbours (margin 1) are stable at 1e4 in the level-13 map. Test: of the 14,652 level-15 points of the pilot
+  EDGE tile it would skip, 0 are decided by t = 1000; of the 5,740 level-15 points at the waist (rerun to 1e4,
+  `waist-15-t1e4.txt`) it would skip, 0 are not stable. Whole window: 42,661 level-13 cells, ~683k level-15 points.
+- Stable components of the level-13 map: 676; sizes 45,329 (main), 1,462, 340, 25, 16, then smaller; 1,164
+  stable points lie outside the two largest. The pink (sticky) starts spread far: within 5 level-13 cells of the
+  main island 5,593 of 21,847, within 40 cells 17,403.
+- Rerun band: undecided-at-1000 level-15 points within 5 level-13 cells of a stable component of >= 16 points
+  (5 = the edge fuzz measured at 1e5). In the EDGE tile 74% of the band's level-15 points are undecided at 1000
+  (B 3: 85%, 8: 60%, 10: 53%). Estimate ~180k reruns with the island's own edge cells, ~11 h at 8 threads. The
+  undecided-at-1000 starts outside the band are left as they are (reason code 4).
+- Frequencies (`slop/escape-run/frequencies.jl`): the render's section (maxima of I; crossing by bisection on the
+  quintic Hermite interpolant of (q, v, a) between step ends) and its analysis (frequency.ts ported line by line:
+  Hann window, zero-padded FFT, golden section; nuIn from (x' - X0) + i x'', nuTr from y' + i y''), plain Float64,
+  plus the three deepest kinetic minima as Newton seeds. Check: the render's map (x, y) -> (u, v) gives H1 to 12
+  digits; 48 random bound starts of render pass 1 at 2,000 crossings: |nu ours - theirs| median 5e-11 (nuIn) /
+  1e-10 (nuTr), 90% 2e-9 / 9e-10; two differ (1.6e-2, 2.4e-3), both with diffusion ~ -2 (frequency moving 1%
+  between halves: sticky, not tori). Mean crossing time 9.80 = TAU0 x 5.511, as it should be. ~1 cpu-s per start
+  for 2,000 crossings. Against our own 2,000-crossing values on the 42 tori (diffusion < -4): 250 crossings median
+  2e-6 / 90% 5e-5; 500: 8e-8 / 6e-6; 1,000: 2.5e-8 / 5e-6. Chosen: 500 crossings (~0.25 cpu-s per start).
+- Sweep pilot (`slop/escape-run/plan_sweep.py`, `island_sweep.jl`; 156 tiles of 64 x 64 level-13 cells, island
+  tiles first; files `runs/masses-2-3-4/sweep-15/`): tile 0 (interior) 40 starts, 65,496 skipped, 12 s. Tile 155
+  (far sea) 65,536 starts in 144 s (2.2 ms per start), 751 undecided at 1000. Tile 14 (island edge) 33,768 starts
+  (31,768 skipped) in 463 s (13.7 ms), 12,119 undecided at 1000. Tile 14 against the old-engine pilot at t = 1000:
+  16,628 of 16,651 same verdict and body.
+- The 5-step band was too narrow: tile 14's reason map showed the band's staircase edge, with sticky whiskers past
+  it (of the 2,585 undecided starts left out: 33 within 5 steps, 2,054 within 10, 2,429 within 15, all within 30).
+  Changed: every start undecided at 1000 is rerun to 1e4 (band13.txt no longer used). Cost: tile 14 9,534 + 2,585
+  reruns in 1,786 + 198 s; tile 155 751 in 33 s. So ~41 min for a heavy edge tile, ~3 min for a sea tile.
+- Of tile 155's 751, 125 stay undecided to 1e4 far out in the sea. They are not islands: the frequency pass shows a
+  side passing 20x the start's size by crossing 3-8 (t ~ 300), a body on a long bound excursion not back by 1e4.
+  The runner calls them undecided and the picture would draw them black. The frequency pass (or a size check)
+  separates them; to do before the final picture.
+- Frequency pass on all 12,870 rerun starts of tiles 14 and 155 at 500 crossings: 299 s. No tori by the render's
+  test (drift < 1e-7) in tile 14; drift at 500 crossings median 10^-3.6 for its 4,121 stable starts. A sample of
+  400 of them at 2,000 crossings: 25 escape (20x rule) between crossings 1,221 and 1,881 (t ~ 12k-18k, past our
+  1e4); of the 375 bound, drift < 1e-7: 5, < 1e-5: 70, median 10^-3.75. So in this tile "stable at 1e4" at the
+  edge is mostly sticky chaos, as the render's kicked-copies test found for the rim. Drift at 500 vs 2,000
+  crossings correlates only 0.55: the settled test needs 2,000 crossings.
+- Steve, 2026-12-06: the final colouring should tell chaotic-bound, chaotic-escape, nice (trusted, stripe) escapes
+  and true tori apart. Stages for that: sweep (t = 1000, undecided rerun to 1e4); `sweep_free.jl` (every start
+  stopped at the stretch limit run on without derivatives to t = 2e4, ~2,000 crossings, the render's horizon);
+  `sweep_refine.jl` (strand-following 15 -> 17 per tile, base = the tile and its neighbours); frequency pass at
+  2,000 crossings on the starts undecided at 1000 (tori: drift < 1e-7; long excursions; seeds); kicked copies of the
+  unsettled rim (to write); the island interior's frequencies from the render's passes 1-2 (105,526 bound starts
+  with nu, 54,655 of them drift < 1e-7; none at the box's edges; spacing ~0.7 level-13 cell), interpolated.
+- `sweep_free.jl` 2e4 on the pilot: tile 155 51,424 chaotic starts in 51 s: 99.2% escape (time median 227, 90%
+  824), 0.8% bound at 2e4. Tile 14 27,776 in 406 s: 88.3% escape (median 560, 90% 3,533), 11.7% (3,243) bound at
+  2e4. Whole window ~4-5 h at 8 threads.
+- `adaptive.jl` (slop/escape-run): cells now found from the loaded points instead of Escape.all_cells' scan of the
+  whole lattice; ADAPTIVE_BASE takes several files. Port-test window 15 -> 17: split-15/16 and finished-15/16/17
+  identical to the earlier run, 9 s instead of 79 s.
+- Float64 vs Double64 (Steve: "are you sure we are really just sticking floating point?"; `slop/escape-run/
+  precision_check.jl`, 343 starts of tile 14 by class, the sweep's three steps in each number type): nice escapes
+  43/43, faded escapes 60/60, interior 60/60, chaotic 60/60, sticky 60/60 same final verdict and body; stable at 1e4
+  59/60. Escape times at t <= 1000 differ < 1e-3 relative (the tolerance). Run on without the stretch limit to 2e4:
+  chaotic 60/60 escape in both, but the same body only 35/60; sticky bound 23 vs 24 of 60 (same bound/escape for
+  57), same body 19. So double decides everything that is decidable per pixel; past the stretch limit more digits
+  only resample the single start, not the statistics. Double64 cost 27x (1,573 s vs 59 s).
