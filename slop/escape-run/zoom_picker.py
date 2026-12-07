@@ -25,6 +25,12 @@ MAPS = [   # key, title, masses (run's body order), reason map or picture, level
     ("2-3-4", "2:3:4", (2, 3, 4), "2-3-4-level-10", 10),
     ("1-2-4", "1:2:4", (1, 2, 4), "1-2-4-level-10", 10),
     ("1-1.1-1.21", "1:1.1:1.21", (1, 1.1, 1.21), "1-1.1-1.21-level-10", 10),
+    # the night regions (queue_regions.sh): rectangles at a finer level, each its own map
+    ("E1-equal", "Region E1, equal masses, level 15", (1, 1, 1), "region-E1-equal", 15),
+    ("E2-equal", "Region E2, equal masses, level 15", (1, 1, 1), "region-E2-equal", 15),
+    ("E3-equal", "Region E3, equal masses, level 15", (1, 1, 1), "region-E3-equal", 15),
+    ("S-1-2-2", "Region S, 1:2:2, level 13", (2, 2, 1), "region-S-1-2-2", 13),
+    ("X-2-3-4", "Region X, 2:3:4, level 13", (2, 3, 4), "region-X-2-3-4", 13),
 ]
 
 def draw(masses, name):
