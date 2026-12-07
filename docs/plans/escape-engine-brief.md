@@ -1701,3 +1701,20 @@ Not established: any of that away from one line; the thresholds; anything about 
   `reasons/1-1-2-level-11.*` (pre-rerun versions; they can be remade from base.txt alone); the score file is kept.
 - All five grey discs are now filled (1:2:4, 1:1.1:1.21, 1:2:2, 1:1:1, 1:1:2). Islands: only 1:2:2's island I (and
   2:3:4's island A, 8:8:9's lobes from the earlier maps).
+
+### 2026-12-07 ~01:00: level 10 for 1:2:4 and 1:1.1:1.21; a start check in the new code refuses 0.5% of 1:2:4
+- Pilot (`slop/escape-run/disc_level.jl`, SAMPLE=4000 random new level-10 starts, 8 threads): 1:2:4 2.24 ms per start,
+  1:1.1:1.21 2.81. Queue `slop/escape-run/queue_level10.sh` (log `runs/level10.log`) started 21:23 on 2026-12-06:
+  1:2:4 level 10 (2,470,624 new starts) 3,001 s (1.22 ms per start), its 64,788 undecided rerun to 1e4 in 1,945 s;
+  then 1:1.1:1.21. Reason map `reasons/1-2-4-level-10` (3,294,092 points: full colour 21.9%, faded 50.5%, chaotic
+  24.6%, late escape 0.51%, undecided-then-chaotic 1.61%, stable 0.51%, failed 0.38%).
+- The 0.38% "failed" are 12,439 `error ArgumentError` lines with 0 steps: ThreeBody's `check_start(SwitchingLeviCivita)`
+  (compute/src/threebody/levicivita.jl:170, added in refactor 4.3) refuses them: "needs the centre of mass at rest at
+  the origin; the start's derivative part 1 ... is at -2.5e-16 in coordinate 2". The tolerance is 64 eps times the
+  sum of m|x| of that one coordinate of that one part; for a derivative part whose three terms nearly cancel this
+  scale is tiny, and the rounding residue of masses not exact in binary (3/7, 6/7, 12/7) passes it. The old engine had
+  no such check (level 9: 2 failed, other causes). Measured without integrating (check alone): 1:2:4 level 10, 824
+  refused of 157,037 (0.52%); 2:3:4 island-A window (Andrew's run), 0 refused of 1,000,000 random level-15 starts.
+  1:1.1:1.21 level 10 also hit (3,633 error lines by 00:35). 1:1:2 (0.75, 0.75, 1.5) and equal masses are exact.
+  Not fixed yet (core code, Steve's call). Proposed: compare against the size of the whole part (all coordinates),
+  so every start accepted now stays bit-identical; then delete the error lines and resume (run_many redoes them).
