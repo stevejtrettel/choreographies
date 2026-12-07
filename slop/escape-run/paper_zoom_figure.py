@@ -21,7 +21,7 @@ spec = importlib.util.spec_from_file_location("zp", os.path.join(here, "zoom_pic
 zp = importlib.util.module_from_spec(spec); spec.loader.exec_module(zp)
 Image.MAX_IMAGE_PIXELS = None
 root = zp.root
-ASPECT = 1.0; PW = 900; PH = round(PW / ASPECT); GAP = 30; MARGIN = 40; ROWGAP = 60; OVER = 2
+ASPECT = float(os.environ.get("ASPECT", "1")); PW = 900; PH = round(PW / ASPECT); GAP = 30; MARGIN = 40; ROWGAP = 60; OVER = 2
 
 def on_white(im):
     bg = Image.new("RGBA", im.size, "white"); bg.alpha_composite(im); return bg.convert("RGB")
@@ -136,5 +136,5 @@ if __name__ == "__main__":
                 X0, X1, Y0, Y1 = crops[i]; L = win[0]; h = math.sqrt(2) / 2 ** L
                 print(f"{label} panel {i + 1}: page box {(X1 - X0) / h:.0f} points of level {L} across"
                       + (f", {(X1 - X0) / (crops[i + 1][1] - crops[i + 1][0]):.1f}x the next" if i < n - 1 and crops[i + 1] else ""))
-    out = os.path.join(root, "pictures", "paper", "zoom-figure-trial.png"); os.makedirs(os.path.dirname(out), exist_ok=True)
+    out = os.path.join(root, "pictures", "paper", "zoom-figure-trial" + ("" if ASPECT == 1 else f"-aspect-{ASPECT:g}") + ".png"); os.makedirs(os.path.dirname(out), exist_ok=True)
     sheet.save(out); print(out, sheet.size)
