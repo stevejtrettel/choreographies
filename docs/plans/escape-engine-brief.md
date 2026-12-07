@@ -1738,3 +1738,6 @@ Not established: any of that away from one line; the thresholds; anything about 
   picture's level 14), the other two at level 13 (8x), each with a 2,000-start pilot and a rerun to 1e4 of its
   starts undecided at 1000. About 9.8 M starts, estimated 5-6 h on 8 threads after the level-10 queue (~02:30).
   Not run: free runs of the chaotic starts (the paper colouring draws them white either way).
+- Level-10 queue ended 02:06: 1:1.1:1.21 level 10 took 10,029 s (4.07 ms per start; its 4,000-start pilot said
+  2.81, the level-9 run suggested ~4: a small random pilot can underestimate by ~1.5x), its 69,351 undecided rerun
+  to 1e4 in 1,941 s. Night queue started 02:07 with the repair of 12,439 refused 1:2:4 starts.
