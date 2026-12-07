@@ -1,6 +1,7 @@
-# Trial of the paper's zoom figure, print 2 (Steve 2026-12-07): one row per mass ratio, three panels left to right:
-# the outer frame B with the night region's frame drawn in it, the night region with the deeper frame drawn in it,
-# the deeper frame (a grey placeholder while it is computing). Every panel is cropped to the same shape ASPECT
+# Trial of the paper's zoom figure, print 2 (Steve 2026-12-07): one row per mass ratio, four panels left to right:
+# the outer frame B with the night region's frame drawn in it, the night region with the next frame in it, and so on,
+# each one zoom deeper (a grey placeholder while one is computing or not yet chosen). The whole disc with B on it is
+# a separate print. Every panel is cropped to the same shape ASPECT
 # (width / height in u, v), inside out: the deepest panel is the largest ASPECT box centred in its data; each outer
 # panel is the largest ASPECT box in its data that contains the next panel's box, as near its data's centre as that
 # allows. The frame drawn in a panel is exactly the next panel's crop, so the nesting is true to the data.
@@ -70,27 +71,32 @@ ROWS = [   # label; panels outer -> deepest: (source or None, data window as (le
         (("picture", "adaptive-wedge14f-stretch-white-paper", 14), (14, 9209, 13014, -8521, -3116), None),
         (("reasons", (1, 1, 1), "region-E1-equal", 15), (15, 21124, 22582, -11930, -10164), None),
         (None, (17, 87944, 88839, -41984, -40817), "E1z, level 17: computing"),
+        (None, None, "fourth zoom: frame to draw in E1z"),
     ]),
     ("1:2:2", [
         (("reasons", (2, 2, 1), "2-2-1-level-10", 10), (10, -526, -36, -685, -45), None),     # level 11 run queued
         (("reasons", (2, 2, 1), "region-S-1-2-2", 13), (13, -3312, -2184, -3672, -2256), None),
         (("reasons", (2, 2, 1), "region-S2-1-2-2", 16), (16, -23800, -22864, -25400, -24072), None),
+        (None, None, "fourth zoom: frame to draw in S2"),
     ]),
 ]
 
-W = 2 * MARGIN + 3 * PW + 2 * GAP; H = 2 * MARGIN + len(ROWS) * (PH + 40) + (len(ROWS) - 1) * ROWGAP
+N = max(len(p) for _, p in ROWS)
+W = 2 * MARGIN + N * PW + (N - 1) * GAP; H = 2 * MARGIN + len(ROWS) * (PH + 40) + (len(ROWS) - 1) * ROWGAP
 sheet = Image.new("RGB", (W, H), "white"); dr = ImageDraw.Draw(sheet)
 for r, (label, panels) in enumerate(ROWS):
-    crops = [None] * 3
-    for i in (2, 1, 0): crops[i] = fit(box(*panels[i][1]), crops[i + 1] if i < 2 else None)
+    n = len(panels); crops = [None] * n
+    for i in reversed(range(n)):
+        crops[i] = fit(box(*panels[i][1]), crops[i + 1] if i < n - 1 else None) if panels[i][1] else None
     y = MARGIN + r * (PH + 40 + ROWGAP)
     dr.text((MARGIN, y), label, fill=(16, 19, 26), font=font(30))
     for i, (src, win, ph) in enumerate(panels):
         p = placeholder(ph) if src is None else render(source(src[0], *src[1:]), crops[i])
-        if i < 2: frame(p, crops[i], crops[i + 1])
+        if i < n - 1 and crops[i + 1]: frame(p, crops[i], crops[i + 1])
         sheet.paste(p, (MARGIN + i * (PW + GAP), y + 40))
+        if not crops[i]: continue
         u0, u1, v0, v1 = crops[i]
         print(f"{label} panel {i + 1}: u {u0:+.5f}..{u1:+.5f}, v {v0:+.5f}..{v1:+.5f}, width {u1 - u0:.4g}"
-              + (f", {(crops[i][1] - crops[i][0]) / (crops[i + 1][1] - crops[i + 1][0]):.1f}x the next" if i < 2 else ""))
+              + (f", {(crops[i][1] - crops[i][0]) / (crops[i + 1][1] - crops[i + 1][0]):.1f}x the next" if i < n - 1 and crops[i + 1] else ""))
 out = os.path.join(root, "pictures", "paper", "zoom-figure-trial.png"); os.makedirs(os.path.dirname(out), exist_ok=True)
 sheet.save(out); print(out, sheet.size)

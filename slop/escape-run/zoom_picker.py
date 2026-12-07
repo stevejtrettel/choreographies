@@ -31,6 +31,9 @@ MAPS = [   # key, title, masses (run's body order), reason map or picture, level
     ("E3-equal", "Region E3, equal masses, level 15", (1, 1, 1), "region-E3-equal", 15),
     ("S-1-2-2", "Region S, 1:2:2, level 13", (2, 2, 1), "region-S-1-2-2", 13),
     ("X-2-3-4", "Region X, 2:3:4, level 13", (2, 3, 4), "region-X-2-3-4", 13),
+    # the paper figure's third panels (queue_paper.sh), to draw the fourth inside
+    ("S2-1-2-2", "S2 in region S, 1:2:2, level 16", (2, 2, 1), "region-S2-1-2-2", 16),
+    ("E1z-equal", "E1z in region E1, equal masses, level 17", (1, 1, 1), "region-E1z-equal", 17),
 ]
 
 def draw(masses, name):
