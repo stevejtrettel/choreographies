@@ -1678,3 +1678,26 @@ Not established: any of that away from one line; the thresholds; anything about 
   chaotic 60/60 escape in both, but the same body only 35/60; sticky bound 23 vs 24 of 60 (same bound/escape for
   57), same body 19. So double decides everything that is decidable per pixel; past the stretch limit more digits
   only resample the single start, not the statistics. Double64 cost 27x (1,573 s vs 59 s).
+
+### 2026-12-06 evening: the 1:1:2 grey rerun finished on the new code
+- Resumed 17:38 (Steve: "continue finishing up those"): `slop/escape-run/rerun_long.jl` (ThreeBody + Escape),
+  MASSES=1,1,2, source `masses-1-1-2/base.txt` level 11, to t = 1e4, 8 threads. 184,551 starts undecided at 1000;
+  61,749 were done by the old engine before the 14:05 stop, the other 122,802 by the new code into the same file
+  (same settings line, so run_many resumed it). Mixed file: per-start bits may differ between the two codes past the
+  stretch limit; verdicts agreed on 99.9% in the restructure comparison. Estimate ~2.3 h (68 ms per start before).
+- Ended 18:32: 122,802 starts in 3,246 s (26 ms per start; the old engine's first part ran 68 ms per start, but
+  the two parts are different starts, so this is not a speed comparison). All 184,551: escaped 27,662, chaotic
+  121,162, still undecided at 1e4 35,727. Reason map `reasons/1-1-2-level-11` (6,586,315 points: full colour 22.4%,
+  faded 42.2%, stopped chaotic 32.6%, late escape 0.42%, undecided-then-chaotic 1.84%, stable 0.54%, failed 4; no
+  code 4 left). Disc `pictures/paper/escape-disc-1-1-2-stable.png` (stable black 0.54%).
+- Island candidates (`island_candidates.py`, now on the rerun map): 35,727 stable in 26,696 clusters, 4 with a core
+  of 8 or more. The largest (core 209, size 1,535, compactness 0.01, centre (-0.791, -0.380)) is a thin black line
+  along the edge of a large full-colour escape lobe (crop `reasons/1-1-2-level-11-cluster1.png`): slow escapes at a
+  smooth lobe edge, not an island. The others sit where the earlier island test (`island_score-1-1-2-level-11.txt`,
+  cores rerun to 1e4, made from the pre-rerun map) already called them "slow, not stable": (-0.348, -0.817) = its
+  #4 (9.3% stable), (-1.098, -0.314) = #8 (10.7%), and the collinear rim blob (+0.471, -1.332) = #6 (6.0%), at the
+  2-3 collision (r23 = 0.001; crop `-cluster4.png`). So no island at 1:1:2 at level 11; the full rerun agrees with the
+  sample test. Note: this run overwrote the earlier `island_candidates-1-1-2-level-11.{txt,csv}`, `-cores.txt` and
+  `reasons/1-1-2-level-11.*` (pre-rerun versions; they can be remade from base.txt alone); the score file is kept.
+- All five grey discs are now filled (1:2:4, 1:1.1:1.21, 1:2:2, 1:1:1, 1:1:2). Islands: only 1:2:2's island I (and
+  2:3:4's island A, 8:8:9's lobes from the earlier maps).
