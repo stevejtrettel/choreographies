@@ -1718,3 +1718,23 @@ Not established: any of that away from one line; the thresholds; anything about 
   1:1.1:1.21 level 10 also hit (3,633 error lines by 00:35). 1:1:2 (0.75, 0.75, 1.5) and equal masses are exact.
   Not fixed yet (core code, Steve's call). Proposed: compare against the size of the whole part (all coordinates),
   so every start accepted now stays bit-identical; then delete the error lines and resume (run_many redoes them).
+- Fixed (Steve: go ahead, 2026-12-07 ~01:30): `check_start` now scales by both coordinates of the part
+  (Σ over bodies and x, y of m|x|), not one coordinate; any start accepted before is still accepted, so runs are
+  bit-identical. Check alone again: 1:2:4 0 refused of 157,037 (was 824); 2:3:4 island A 0 of 1,000,000. Tests:
+  ThreeBody fast 219/219 (row "invariance 6" still refuses derivatives moving the centre of mass), escape fast 308/308.
+  The error lines of the two level-10 discs are removed and rerun by `queue_regions.sh` (step 1).
+
+### 2026-12-07: five regions to see in more detail (Steve, from the zoom picker)
+- `slop/escape-run/zoom_picker.py` draws the maps in run coordinates (one pixel per start; paper colours faded by
+  P, stable black) and cuts 2048-px WebP tiles; the page (Leaflet, CRS.Simple) is the artifact "Escape zoom picker"
+  (claude.ai/artifact/AHW36tyDfDaV2qG5KVNMvh, private), frames copied out as text. Checked: island A's Newton centre
+  falls on a black pixel of the 2:3:4 map.
+- Steve's frames (not nested; regions to see finer, then pick one or two for deeper zooms after a look):
+  equal E1 u 0.912..0.975, v -0.515..-0.439; E2 u 0.408..0.463, v -0.615..-0.553; E3 u 0.741..0.788,
+  v -0.262..-0.202 (the existing data there: strands at level 14 where followed, level-11 blocks elsewhere);
+  1:2:2 swirls u -0.572..-0.377, v -0.634..-0.389 (level 10 now, 142 x 178 points); 2:3:4 saddle
+  u -0.584..-0.338, v -0.012..+0.257 (level 10, 179 x 196; three strand families meet at a small knot).
+- Run (`slop/escape-run/queue_regions.sh`, log `runs/zoom-regions.log`): uniform, equal masses at level 15 (2x the
+  picture's level 14), the other two at level 13 (8x), each with a 2,000-start pilot and a rerun to 1e4 of its
+  starts undecided at 1000. About 9.8 M starts, estimated 5-6 h on 8 threads after the level-10 queue (~02:30).
+  Not run: free runs of the chaotic starts (the paper colouring draws them white either way).

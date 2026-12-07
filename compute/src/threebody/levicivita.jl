@@ -162,7 +162,7 @@ select(r::SwitchingLeviCivita, y, current, plain::PlainEquations) = select_chart
 """
 The chart equations assume the centre of mass at rest at the origin; given a start that is not, a run
 would return wrong states with status :ok (off by 4.5 in a test of 2026-12-03). So the start is checked:
-Σ m q and Σ m v must be within 64 ε of Σ m|q| and Σ m|v|, per coordinate, on the values and on each
+Σ m q and Σ m v must be within 64 ε of Σ m|q| and Σ m|v| (both coordinates), per coordinate, on the values and on each
 derivative part (a derivative that moves the centre of mass came back off by m1/M, ok, before
 2026-12-03). A start centred in its own arithmetic is within a few ε (the escape study's starts: at most
 1.4 ε, measured 2026-12-03).
@@ -172,7 +172,10 @@ function check_start(::SwitchingLeviCivita, y0::AbstractVector{NT}, plain::Plain
     parts = (value, (x -> derivs(x)[n] for n in 1:length(derivs(y0[1])))...)
     for (p, part) in enumerate(parts), (off, what) in ((0, "is at"), (6, "moves at")), d in 1:2
         s = sum(m[b] * part(y0[off+2b-2+d]) for b in 1:3)
-        size = sum(m[b] * abs(part(y0[off+2b-2+d])) for b in 1:3)
+        # the scale: both coordinates of this part (positions or velocities). Per coordinate alone it is tiny
+        # where the three terms nearly cancel, and the rounding residue of masses not exact in binary was
+        # refused: 0.5% of the 1:2:4 starts at level 10 (2026-12-07; e.g. a residue 2.5e-16 in coordinate 2).
+        size = sum(m[b] * abs(part(y0[off+2b-2+e])) for b in 1:3, e in 1:2)
         abs(s) <= 64 * eps(B) * size ||
             throw(ArgumentError("SwitchingLeviCivita needs the centre of mass at rest at the origin; the start's " *
                                 (p == 1 ? "" : "derivative part $(p - 1) of the ") * "$what $(s / sum(m)) in coordinate $d"))
