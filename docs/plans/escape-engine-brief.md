@@ -1845,3 +1845,6 @@ POINTS=, free_region.jl, exact_start.jl, minisland.sh, picture_minisland.py; out
 - Machine speed (22:55): the 8 busy P-cores run at about 2.7 GHz (i7-12700KF; normal all-core boost about 4.7);
   power plan High performance, max state 100%; Windows performance limit flag 2, limit 95%. Cause not known
   (BIOS / IT power limit or cooling); about 40% slower than the chip can run.
+- 23:20: the +-0.002 level-18 box stopped at 69,494 of 1,992,803 starts (Steve: "we don't need to run this better than
+  we found here"; the deep zoom answers the question). Partial file kept. Paper queue restarted: X2-2-3-4 resumes from
+  its file (1,638,677 of its starts), then its rerun, then B-2-3-4.
