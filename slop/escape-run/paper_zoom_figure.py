@@ -108,7 +108,7 @@ ROWS = [   # label, page turn ALPHA (degrees); panels outer -> deepest: (source 
         (("picture", "adaptive-wedge14f-stretch-white-paper", 14), (14, 9209, 13014, -8521, -3116), None),
         (("reasons", (1, 1, 1), "region-E1-equal", 15), (15, 21124, 22582, -11930, -10164), None),
         (("reasons", (1, 1, 1), "region-E1z-equal", 17), (17, 87944, 88839, -41984, -40817), None),
-        (None, None, "fourth zoom: frame to draw in E1z"),
+        (None, (20, 705788, 706874, -332222, -331412), "E1z2, level 20: queued"),
     ]),
     ("1:2:2", 90 - 48.1897, [                          # theta13 of escape-disc-1-2-2-*.txt (run as 2,2,1)
         (("reasons", (2, 2, 1), "region-B-1-2-2", 11), (11, -1052, -72, -1370, -90), None),
