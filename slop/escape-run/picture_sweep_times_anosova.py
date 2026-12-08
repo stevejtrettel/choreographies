@@ -4,6 +4,7 @@
 # else the free run's (to 2e4, a fresh run from t = 0 without derivatives; tile-k-free.txt). Free-run times are
 # per-start untrusted (past the stretch limit; differ on other CPUs), their distribution per region is not.
 # Stable starts (bound at 1e4, never chaotic) were not run past 1e4: taken as bound at 2e4 (marked in the legend).
+# The skipped island interior is drawn black too (Steve 2026-12-07: "make the gray black").
 #   python slop/escape-run/picture_sweep_times_anosova.py
 # -> pictures/2-3-4-sweep-15-anosova-times{,-legend}.png (heat map), -bound.png (bound at T, six panels), -times.txt
 import os, sys, glob, math, numpy as np
@@ -38,7 +39,7 @@ q = tesc[cls == 1]
 lines.append("  escape time percentiles (escapes seen): " + ", ".join(f"{p}% {np.percentile(q, p):.0f}" for p in (10, 50, 90, 99)))
 
 # colours: log10 escape time from 10 to 2e4 on a ramp from pale cream (early) through rose and purple to deep indigo
-# (late); no blue, green or orange (the bodies' colours). Bound at 2e4: black; stable: black; interior: dark grey.
+# (late); no blue, green or orange (the bodies' colours). Bound at 2e4, stable, interior: all black.
 STOPS = [(0.0, (255, 248, 225)), (0.35, (245, 175, 175)), (0.6, (205, 70, 140)), (0.82, (110, 25, 120)), (1.0, (35, 10, 60))]
 LO, HI = 1.0, math.log10(20000)
 def ramp(x):
@@ -48,7 +49,7 @@ def ramp(x):
     return out
 rgb = np.zeros((H, W, 3)); rgb[:] = (225, 225, 225)
 m = cls == 1; rgb[m] = ramp((np.log10(np.maximum(tesc[m], 10)) - LO) / (HI - LO))
-rgb[cls == 2] = (0, 0, 0); rgb[cls == 3] = (0, 0, 0); rgb[cls == 4] = (90, 90, 90); rgb = rgb.astype(np.uint8)
+rgb[cls == 2] = (0, 0, 0); rgb[cls == 3] = (0, 0, 0); rgb[cls == 4] = (0, 0, 0); rgb = rgb.astype(np.uint8)
 
 raw = [2, 3, 4]; M3 = [x * 3 / sum(raw) for x in raw]; m1, m2, m3 = M3
 mu1 = m1 * m2 / (m1 + m2); mu2 = m3 * (m1 + m2) / (m1 + m2 + m3)
@@ -95,7 +96,7 @@ for T in (10, 30, 100, 300, 1000, 3000, 10000, 20000):
     d.text((bx + 70, yy - 13), f"t = {T:,}", fill=(0, 0, 0), font=f)
 y += bar_h + 40
 for col, name in [((0, 0, 0), "never seen to escape: bound at 20,000"), (None, "  (free run), or stable (bound at 10,000,"),
-                  (None, "  not run further)"), ((90, 90, 90), "island interior, not computed")]:
+                  (None, "  not run further), or island interior"), (None, "  (not computed; its neighbours were stable)")]:
     if col: d.rectangle([X + 10, y + 4, X + 40, y + 30], fill=col, outline=(120, 120, 120))
     d.text((X + 56, y), name, fill=(0, 0, 0), font=f); y += 38
 y += 10
@@ -108,11 +109,11 @@ PS = 640; kk = PS / Hd; pw = round(Wd * kk); G = 30
 im = Image.new("RGB", (3 * pw + 4 * G, 2 * (PS + 60) + 2 * G), "white"); d = ImageDraw.Draw(im)
 for n_, T in enumerate(TS):
     c = np.zeros((H, W, 3)); c[:] = (225, 225, 225)
-    c[cls == 1] = (230, 215, 240); c[(cls == 1) & (tesc > T)] = (0, 0, 0); c[cls == 2] = (0, 0, 0); c[cls == 3] = (0, 0, 0); c[cls == 4] = (90, 90, 90)
+    c[cls == 1] = (230, 215, 240); c[(cls == 1) & (tesc > T)] = (0, 0, 0); c[cls == 2] = (0, 0, 0); c[cls == 3] = (0, 0, 0); c[cls == 4] = (0, 0, 0)
     pan = Image.fromarray(inD_image(c.astype(np.uint8))).resize((pw, PS), Image.LANCZOS)
     x0 = G + (n_ % 3) * (pw + G); y0 = G + (n_ // 3) * (PS + 60)
     im.paste(pan, (x0, y0 + 50)); d.rectangle([x0, y0 + 50, x0 + pw, y0 + 50 + PS], outline=(150, 150, 150)); mark_P(d, x0, y0 + 50, kk)
     nb = int(((cls == 1) & (tesc > T)).sum() + (cls == 2).sum() + (cls == 3).sum())
-    d.text((x0, y0 + 8), f"bound at t = {T:,}: {100 * nb / tot:.2f}% (+ grey interior)", fill=(0, 0, 0), font=font(26))
+    d.text((x0, y0 + 8), f"bound at t = {T:,}: {100 * nb / tot:.2f}% (+ interior)", fill=(0, 0, 0), font=font(26))
 im.save(os.path.join(root, "pictures", "2-3-4-sweep-15-anosova-bound.png"))
 print("\n".join(lines)); open(os.path.join(root, "pictures", "2-3-4-sweep-15-anosova-times.txt"), "w").write("\n".join(lines) + "\n")
