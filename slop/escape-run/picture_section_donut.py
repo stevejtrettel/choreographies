@@ -4,7 +4,10 @@
 # the in-line pair as the cross-section: 3D point ((R + p) cos th, (R + p) sin th, q), (p, q) the in-line pair scaled
 # to the tube's radius. A torus orbit lies on a surface (each cross-section a closed curve); a chaotic one does not.
 # Drawn in perspective from above at an angle, dots darker nearer the eye, two views per orbit.
+# PROJECT=1 (environment): instead, the plain projection onto three of the four coordinates, (x', x'', y'), each
+# centred and scaled by its spread (y'' dropped).
 #   python slop/escape-run/picture_section_donut.py <out png> <section file> <title> [...]
+import os
 import sys, math, numpy as np
 from PIL import Image, ImageDraw, ImageFont
 P_ = 700; M = 60; R = 1.0; TUBE = 0.42
@@ -15,6 +18,8 @@ def font(s):
     return ImageFont.load_default()
 def donut(P):
     z = lambda c: (c - c.mean()) / c.std()
+    if os.environ.get("PROJECT") == "1":
+        X = np.stack([z(P[:, 0]), z(P[:, 2]), z(P[:, 1])], 1); return X * (R + TUBE) / np.percentile(np.abs(X), 99.5)
     th = np.arctan2(z(P[:, 3]), z(P[:, 1])); p, q = z(P[:, 0]), z(P[:, 2])
     k = TUBE / np.percentile(np.hypot(p, q), 99); p, q = p * k, q * k
     return np.stack([(R + p) * np.cos(th), (R + p) * np.sin(th), q], 1)
