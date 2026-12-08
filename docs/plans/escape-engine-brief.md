@@ -1788,3 +1788,12 @@ Also: the picker's frames lived only in the browser's localStorage and were lost
 - Steve's fourth equal-mass frame (on E1z-page): page box X -41527.4..-41426.8, Y -88359.0..-88223.8 (level-17 units, turned -90), 6.6x deeper than E1z in the picker. Level 20 so the square panel has 811 points across (level 19: ~400, coarser than the others): window a 705788..706874, b -332222..-331412 (page box + 2 points margin), 881,557 starts, ~75 min at E1z's 4.95 ms/start + the 1e4 rerun. Queued as E1z2-equal after X2 (paper-jobs.txt); watcher set; frame 2 of E1z-page in the picker; figure's fourth equal panel framed (E1z panel 8.8x the next).
 - Frame lines thickened (Steve): zoom panels white 11 / dark 5 px of 900 (was 7 / 3), discs white 13 / dark 6 of 1600 (was 9 / 4).
 - 19:13 E1z2 moved ahead of X2 (Steve): paper-jobs.txt reordered, STOP file, X2 julia tree ended (X2 file ends on a whole line, ~1.0M of 2.07M starts; uniform_patch resumes), queue restarted (queue_paper.sh 1) at 19:13:44 on E1z2; X2 resumes after it. Expected E1z2 finish ~20:35.
+
+### Per-start export of the island-A sweep (2026-12-07)
+
+For the stable-story write-up (the Mac agent's request): output/escape-engine/exports/island-A-2-3-4-sweep-15/
+starts.txt.gz (239 MB, one line per start: main verdict, 1e4 rerun, 2e4 free run, largest stretch, tile, host) and
+README.md; script slop/escape-run/export_sweep_starts.py. Counts: 5,895,920 computed (791,517 escaped, 4,671,585
+chaotic, 432,818 undecided, 0 failed) + 687,280 skipped interior. Every undecided start was rerun to 1e4; free runs =
+all 5,021,828 chaotic starts (main 4,671,585 + rerun 350,243). P = (−0.755058, 1.195779) is on the rim (a ≈ −17495,
+b ≈ 27707, tile 12): every computed start within 2 spacings is bound to 1e4, largest stretch 3e4..2e5 (black).
