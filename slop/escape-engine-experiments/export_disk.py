@@ -5,7 +5,7 @@
 # figure_atlas.py: the bodies are relabelled by a permutation that leaves the masses unchanged until the triangle falls
 # on a computed lattice point, and the escaper is relabelled back (the mirror image has the same escaper). Points on
 # symmetry lines, which are not starts, take a neighbour's colour. No start is recomputed; no colour is interpolated.
-# Colours by mass rank (palette.py): lightest blue, middle red-orange, heaviest green; not decided near-black; outside white.
+# Colours by mass rank (palette.py): lightest blue, middle green, heaviest orange; not decided near-black; outside white.
 import sys, os, math, itertools
 import numpy as np
 from PIL import Image

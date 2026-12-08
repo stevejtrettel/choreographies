@@ -2,14 +2,14 @@
 #   python escape-engine/experiments/picture_disk.py <runner file under runs/> <level> <output name>
 #   -> output/escape-engine/pictures/<output name>.png, one pixel per lattice point of that level, cropped to the
 #      points present. u to the right, v up (so the lower half disk is the lower half of the picture).
-# Colour = decided, by mass rank: lightest body blue, middle red-orange, heaviest green (palette.py; ties in body order). Near-black = not decided. White = no point.
+# Colour = decided, by mass rank: lightest body blue, middle green, heaviest orange (palette.py; ties in body order). Near-black = not decided. White = no point.
 import sys, os
 import numpy as np
 from PIL import Image
 from palette import for_masses, masses_in
 path, L, out = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 here = os.path.dirname(os.path.abspath(__file__)); root = os.path.join(here, "..", "..", "output", "escape-engine")
-COL, _ = for_masses(masses_in(os.path.join(root, "runs", path)))      # colours by mass rank: lightest blue, middle red-orange, heaviest green
+COL, _ = for_masses(masses_in(os.path.join(root, "runs", path)))      # colours by mass rank: lightest blue, middle green, heaviest orange (the paper)
 N = 2 ** L; img = np.full((2 * N + 1, 2 * N + 1), -1, dtype=np.int8); count = [0, 0, 0, 0]
 for line in open(os.path.join(root, "runs", path), encoding="utf8"):
     if line.startswith("#"): continue

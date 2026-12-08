@@ -5,9 +5,10 @@ BLACK = (0x14, 0x14, 0x14)
 BODY = {1: (0x2a, 0x78, 0xd6), 2: (0xeb, 0x68, 0x34), 3: (0x1b, 0xaf, 0x7a)}      # blue, red-orange, green
 COL = np.array([BLACK, BODY[1], BODY[2], BODY[3]], dtype=np.uint8)
 
-# Colour by mass rank (Steve, 2026-11-24): the lightest body blue, the middle one red-orange, the heaviest green.
+# Colour by mass rank, the paper's order (Steve, 2026-12-07; was middle red-orange, heaviest green until then): the
+# lightest body blue #2a78d6, the middle one green #1baf7a, the heaviest orange #eb6834.
 # Bodies of equal mass take neighbouring colours in body order (so the picture still shows which of them escapes).
-RANK = [(0x2a, 0x78, 0xd6), (0xeb, 0x68, 0x34), (0x1b, 0xaf, 0x7a)]                    # lightest, middle, heaviest
+RANK = [(0x2a, 0x78, 0xd6), (0x1b, 0xaf, 0x7a), (0xeb, 0x68, 0x34)]                    # lightest, middle, heaviest
 def for_masses(masses):
     "(COL, BODY) for these masses: COL[k] is the colour of escaping body k (0 = not decided), BODY the same as a dictionary"
     order = sorted(range(3), key=lambda i: (masses[i], i))                             # body indices from lightest to heaviest

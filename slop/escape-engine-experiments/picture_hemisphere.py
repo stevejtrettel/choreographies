@@ -11,7 +11,7 @@
 # A change of the pair only turns the mass-weighted sphere about its pole (or mirrors it), so this is the computed
 # disk turned by an angle that depends on the masses. Each pixel shows the nearest computed lattice point, the
 # uncomputed part filled by the symmetries of the masses as in export_disk.py. No start is recomputed.
-# Colour by mass rank (palette.py): lightest blue, middle red-orange, heaviest green. Not decided: white. A decided
+# Colour by mass rank (palette.py): lightest blue, middle green, heaviest orange. Not decided: white. A decided
 # point fades toward white with P = grid spacing x sideways stretch (palette.stretch_brightness).
 # The spacing used is the map's (level given), not the point's name level: see the brief, 2026-12-05.
 import sys, os, math, itertools

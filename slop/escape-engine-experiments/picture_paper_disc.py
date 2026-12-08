@@ -7,7 +7,7 @@
 # seen from its pole), only turned and, if needed, flipped. Not re-centred on the equilateral point.
 # Paper names of the bodies: sort by (mass, body number); the first is paper body 1, the second 3, the third 2.
 # Colours: paper 1 (lightest) blue #2a78d6, paper 3 (second lightest) green #1baf7a, paper 2 (heaviest) orange #eb6834.
-# (This is not palette.for_masses, which gives the middle body red-orange and the heaviest green.)
+# (The same as palette.for_masses since 2026-12-07.)
 # Orientation: collision of paper bodies 1 and 3 at the top; going clockwise the next is that of 1 and 2. A page
 # point (X, Y) of the unit disc with angle phi reads the run's disc at angle theta(1,3) + sigma (phi - 90 degrees),
 # radius sqrt(2) r.

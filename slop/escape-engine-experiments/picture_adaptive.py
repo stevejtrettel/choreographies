@@ -48,7 +48,7 @@ def main():
     # left of the centre (a < 0) the picture is the lower half disk, with the centre in the middle of the top edge.
     basefile = os.environ.get("PICTURE_BASE", "wedge-double.txt")
     global COL
-    COL, _ = for_masses(masses_in(os.path.join(runs, basefile)))      # colours by mass rank: lightest blue, middle red-orange, heaviest green
+    COL, _ = for_masses(masses_in(os.path.join(runs, basefile)))      # colours by mass rank: lightest blue, middle green, heaviest orange
     if os.environ.get("PICTURE_COLOURS", "") == "paper":              # the paper's rule (picture_paper_disc.py, zoom_picker.py):
         ms = masses_in(os.path.join(runs, basefile))                  # by (mass, body): blue, green, orange; equal masses:
         order = sorted(range(3), key=lambda i: (ms[i], i))            # body 1 blue, 2 green, 3 orange (Steve 2026-12-07:

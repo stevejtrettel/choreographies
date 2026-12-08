@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw, ImageFont
 from palette import for_masses
 raw = [float(x) for x in sys.argv[1].split(",")]; M = [x * 3 / sum(raw) for x in raw]
 path, L, out = sys.argv[2], int(sys.argv[3]), sys.argv[4]
-COL, BODY = for_masses(raw)                              # colours by mass rank: lightest blue, middle red-orange, heaviest green
+COL, BODY = for_masses(raw)                              # colours by mass rank: lightest blue, middle green, heaviest orange (the paper)
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "output", "escape-engine")
 m1, m2, m3 = M; mu1 = m1 * m2 / (m1 + m2); mu2 = m3 * (m1 + m2) / (m1 + m2 + m3)
 PERMS = [p for p in itertools.permutations(range(3)) if all(raw[p[i]] == raw[i] for i in range(3))]     # identity first
