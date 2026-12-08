@@ -1,7 +1,8 @@
 # The island-A sweep (2:3:4, level 15) with the chaotic starts split by their free run to 2e4, in the Agekyan-Anosova
 # domain D, upright (y up), the point P marked (asked by the Mac agent through Steve, 2026-12-07). Classes, per start:
 #   escaped      escaped in the main run (to 1000) or the 1e4 rerun, with derivatives: the body's colour by mass rank
-#                (palette.RANK: lightest blue, middle red-orange, heaviest green), unfaded
+#                (the paper's colours, Steve 2026-12-07: lightest #2a78d6 blue, middle #1baf7a green, heaviest #eb6834
+#                orange), unfaded; island interior black like the stable starts (Steve: "just black")
 #   chaotic, then escaped in the free run: the escaping body's colour, very pale (an untrusted body)
 #   chaotic, still bound at 2e4: magenta
 #   stable (bound at 1e4, never chaotic): black;   island interior, not computed: dark grey;   outside: light grey
@@ -13,7 +14,7 @@ import os, sys, math, numpy as np
 from PIL import Image, ImageDraw, ImageFont
 Image.MAX_IMAGE_PIXELS = None
 here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(here, "..", "escape-engine-experiments"))
-from palette import RANK
+RANK = [(0x2a, 0x78, 0xd6), (0x1b, 0xaf, 0x7a), (0xeb, 0x68, 0x34)]     # lightest, middle, heaviest (the paper)
 root = os.path.join(here, "..", "..", "output", "escape-engine")
 z = np.load(os.path.join(root, "reasons", "2-3-4-sweep-15.npz")); code, body, bf = z["code"], z["body"], z["body_free"]
 a0, b0 = int(z["a0"]), int(z["b0"]); H, W = code.shape; a1, b1 = a0 + W - 1, b0 + H - 1
@@ -29,7 +30,7 @@ assert not np.isin(code, (4, 8)).any()
 rgb = np.zeros((H, W, 3), float); rgb[:] = (225, 225, 225)
 e = cls == 1; rgb[e] = BODYC[body[e]]
 p = cls == 2; rgb[p] = 255 - PALE * (255 - BODYC[bf[p]])
-rgb[cls == 3] = (200, 0, 160); rgb[cls == 4] = (0, 0, 0); rgb[cls == 5] = (90, 90, 90)
+rgb[cls == 3] = (200, 0, 160); rgb[cls == 4] = (0, 0, 0); rgb[cls == 5] = (0, 0, 0)
 rgb = rgb.astype(np.uint8)
 NAMES = ["outside the disc", "escaped (main run or 1e4 rerun)", "chaotic, then escaped in the free run",
          "chaotic, still bound at 20,000", "stable: bound at 10,000, never chaotic", "island interior, not computed"]
@@ -89,10 +90,10 @@ for t in [f"x {X0:.4f}..{X1:.4f} to the right, y {Y0:.0f}..{Y1:.4f} up", "mass 3
           f"P (triangle): ({x:.5f}, 0), collinear", ""]:
     d.text((X, y), t, fill=(0, 0, 0), font=f); y += 34
 LEG = [([RANK[0], RANK[1], RANK[2]], NAMES[1], n[1]), ([tuple(int(255 - PALE * (255 - c)) for c in RANK[i]) for i in range(3)], NAMES[2], n[2]),
-       ([(200, 0, 160)], NAMES[3], n[3]), ([(0, 0, 0)], NAMES[4], n[4]), ([(90, 90, 90)], NAMES[5], n[5])]
+       ([(200, 0, 160)], NAMES[3], n[3]), ([(0, 0, 0)], "stable, or island interior (not computed)", n[4] + n[5])]
 for cols, name, c in LEG:
     for i, col in enumerate(cols): d.rectangle([X + 30 * i, y + 4, X + 30 * i + 24, y + 28], fill=tuple(col), outline=(120, 120, 120))
     d.text((X + 100, y), name, fill=(0, 0, 0), font=f); d.text((X + 100, y + 30), f"{c:,} starts, {100 * c / tot:.2f}%", fill=(90, 90, 90), font=f); y += 72
 d.text((X, y + 10), "body colours: lightest (2) blue, middle (3)", fill=(0, 0, 0), font=f)
-d.text((X, y + 44), "red-orange, heaviest (4) green", fill=(0, 0, 0), font=f)
+d.text((X, y + 44), "green, heaviest (4) orange", fill=(0, 0, 0), font=f)
 p = os.path.join(root, "pictures", "2-3-4-sweep-15-anosova-free-legend.png"); im.save(p); print(p, im.size)
