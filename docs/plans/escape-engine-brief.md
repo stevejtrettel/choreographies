@@ -1815,3 +1815,7 @@ the 687,280 skipped interior extra): 1000 13.43%, 2000 7.79%, 4000 5.11%, 5000 4
 percentiles of the escapes seen: 10% 105, 50% 288, 90% 1228, 99% 8778. The slow escapes (t > 3000) sit in two places:
 the band between the island's two upper lobes, and the left flank of the lower lobe. Stable starts (bound at 1e4) not run
 further: counted bound at 2e4.
+- E1z2 (equal masses, level 20, 881,557 starts) finished 21:29 (main 19:13..21:25 + 4 min rerun of 9,404 to 1e4; my
+  ETA of 20:35 was wrong: a mid-run count read the wrong number). reasons/region-E1z2-equal: escaped 20.3%, chaotic
+  78.6% (+0.9% pink), stable 0.16%. In the zoom figure as the fourth equal-mass panel: both rows complete. Queue on
+  X2-2-3-4 (resumed 21:29), then B-2-3-4.
