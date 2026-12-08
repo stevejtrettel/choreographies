@@ -107,14 +107,14 @@ ROWS = [   # label, page turn ALPHA (degrees); panels outer -> deepest: (source 
     ("Equal masses 1:1:1", 90 - 180.0, [               # theta13 of escape-disc-1-1-1-*.txt
         (("picture", "adaptive-wedge14f-stretch-white-paper", 14), (14, 9209, 13014, -8521, -3116), None),
         (("reasons", (1, 1, 1), "region-E1-equal", 15), (15, 21124, 22582, -11930, -10164), None),
-        (None, (17, 87944, 88839, -41984, -40817), "E1z, level 17: computing"),
+        (("reasons", (1, 1, 1), "region-E1z-equal", 17), (17, 87944, 88839, -41984, -40817), None),
         (None, None, "fourth zoom: frame to draw in E1z"),
     ]),
     ("1:2:2", 90 - 48.1897, [                          # theta13 of escape-disc-1-2-2-*.txt (run as 2,2,1)
         (("reasons", (2, 2, 1), "region-B-1-2-2", 11), (11, -1052, -72, -1370, -90), None),
         (("reasons", (2, 2, 1), "region-S-1-2-2", 13), (13, -3312, -2184, -3672, -2256), None),
         (("reasons", (2, 2, 1), "region-S2-1-2-2", 16), (16, -23800, -22864, -25400, -24072), None),
-        (None, (19, -186796, -185995, -198804, -198003), "S3, level 19: queued"),
+        (None, (19, -186796, -185995, -198804, -198003), "S3, level 19: computing"),
     ]),
 ]
 
