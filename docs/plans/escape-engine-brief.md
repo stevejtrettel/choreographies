@@ -1820,3 +1820,19 @@ further: counted bound at 2e4.
   78.6% (+0.9% pink), stable 0.16%. In the zoom figure as the fourth equal-mass panel: both rows complete. Queue on
   X2-2-3-4 (resumed 21:29), then B-2-3-4.
 - Final zoom figure for the paper (2026-12-07): FINAL=1 python slop/escape-run/paper_zoom_figure.py -> pictures/paper/zoom-figure.png (3770 x 1910, no row labels, rows 30 px apart). Palette switched to the paper's order (lightest blue, middle green, heaviest orange); the paper pictures already set it themselves.
+
+### Mini-island near the 2:3:4 island (2026-12-07)
+
+Request (the Mac agent through Steve): a Newton brake orbit at D (0.0912107151512, 0.0180702150350), period 21 maxima
+of I (rest to rest 37.3576), stable by nudge and Floquet tests, about 0.005 outside island A, pale blue at level 15.
+Wanted: the fates picture around it, much finer. Tools: dbox_points.py (lattice points in a D square), uniform_patch.jl
+POINTS=, free_region.jl, exact_start.jl, minisland.sh, picture_minisland.py; output runs/masses-2-3-4/minisland/.
+- Paper queue paused 21:48 (X2 at 1,638,677 starts; resumes from its file).
+- Exact start in our engine: bound at 1e4, largest stretch 3.4e5 (as island starts); bound without derivatives too.
+- Pilot +-0.0001 at level 20 (79,714 starts, spacing 7e-7 in D; 19 min main + 4 rerun + 4 free; 14.4 ms per start on
+  8 threads, 1.7x the sweep's mean: twice as many starts bound at 1000): 95.2% chaotic then escaped, 4.1% escaped,
+  0.72% chaotic bound at 2e4, 24 stable. Of the stable, 4 are the lattice points touching the orbit (D distance
+  1.3e-7 .. 1.7e-6, one lattice row, largest stretch 4e5 .. 1.3e6 like the orbit); the other 20 are scattered (distance
+  >= 3e-5, stretch 2e8 .. 3e9: sticky, near the limit). So a stable patch exists but is of order 1e-6 across.
+- Queued (queue_minisland.sh, 22:25): deep +-5e-6 at level 24 (spacing 4.4e-8), then Steve's +-0.002 at level 18 (the
+  context; the patch is below its spacing 2.9e-6), then the paper queue again.
