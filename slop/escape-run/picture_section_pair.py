@@ -60,13 +60,12 @@ isl = Image.open(os.path.join(root, "pictures", "2-3-4-sweep-15-anosova-reasons-
 k = P_ / max(isl.size); isl_s = isl.resize((round(isl.width * k), round(isl.height * k)), Image.LANCZOS)
 box = (G["X0"] + G["left"] / G["K"], G["X0"] + (G["right"] + 1) / G["K"], G["Y1"] - (G["bottom"] + 1) / G["K"], G["Y1"] - G["top"] / G["K"])
 
-im = Image.new("RGB", (3 * P_ + 4 * M, P_ + 2 * M), "white"); d = ImageDraw.Draw(im); y0 = M
+im = Image.new("RGB", (3 * P_ + 4 * M, P_ + 2 * M), "white"); d = ImageDraw.Draw(im); y0 = M   # no titles (Steve)
 tag = lambda st: "-".join(map(str, st[1:] if st[0] == "D" else st))
 for i, (st, title, dark, light) in enumerate(ORBITS):
     P = np.loadtxt(os.path.join(S, f"section-{tag(st)}.txt")); x0 = M + i * (P_ + M)
-    projected(d, x0, y0, P, dark, light); d.text((x0, y0 - 12), title, fill=dark, font=font(30), anchor="ls")
+    projected(d, x0, y0, P, dark, light)
 x0 = M + 2 * (P_ + M); im.paste(isl_s, (x0, y0)); d.rectangle([x0, y0, x0 + isl_s.width, y0 + isl_s.height], outline=(170, 170, 170), width=2)
-d.text((x0, y0 - 12), "Where they start in the island", fill=(16, 19, 26), font=font(30), anchor="ls")
 for st, title, dark, light in ORBITS:
     if st[0] == "D": t, err = complex(float(st[1]), float(st[2])), 0.0
     else: t, err = in_D(*st, box)
