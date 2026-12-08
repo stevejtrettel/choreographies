@@ -1836,3 +1836,12 @@ POINTS=, free_region.jl, exact_start.jl, minisland.sh, picture_minisland.py; out
   >= 3e-5, stretch 2e8 .. 3e9: sticky, near the limit). So a stable patch exists but is of order 1e-6 across.
 - Queued (queue_minisland.sh, 22:25): deep +-5e-6 at level 24 (spacing 4.4e-8), then Steve's +-0.002 at level 18 (the
   context; the patch is below its spacing 2.9e-6), then the paper queue again.
+- Deep zoom +-5e-6 at level 24 (51,012 starts, spacing 4.4e-8; 18 min main at 21 ms per start, 4 min free) finished
+  23:01: a real mini-island. 555 stable starts (1.09%) form one thin needle through the orbit's start, about 8e-6 long
+  and 3e-7 wide in D, tilted about 15 degrees from vertical (x up-left to down-right), ending inside the box; a few
+  black specks continue its line beyond the bottom end. Around it: 96.9% chaotic then escaped, 0.76% chaotic bound at
+  2e4, 1.2% escaped. pictures/minisland-deep-5e-6-L24.png. The context box +-0.002 at level 18 started 23:01:
+  1,992,803 starts (more than estimated), about 10 h at tonight's rates.
+- Machine speed (22:55): the 8 busy P-cores run at about 2.7 GHz (i7-12700KF; normal all-core boost about 4.7);
+  power plan High performance, max state 100%; Windows performance limit flag 2, limit 95%. Cause not known
+  (BIOS / IT power limit or cooling); about 40% slower than the chip can run.
