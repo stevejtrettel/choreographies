@@ -84,6 +84,9 @@ print(f"largest rectangle with data everywhere: {r_ - l + 1} x {b_ - t + 1} px, 
 for k in out:
     p = os.path.join(root, "pictures", f"2-3-4-sweep-15-anosova-{k}-clip.png"); Image.fromarray(out[k][t:b_ + 1, l:r_ + 1]).save(p, optimize=True); print(p)
 CLIP = (X0 + l / K, X0 + (r_ + 1) / K, Y1 - (b_ + 1) / K, Y1 - t / K)
+import json                                            # geometry, for marking starts on the clip (picture_section_pair.py)
+json.dump(dict(K=K, X0=X0, Y1=Y1, top=int(t), left=int(l), bottom=int(b_), right=int(r_)),
+          open(os.path.join(root, "pictures", "2-3-4-sweep-15-anosova-clip.json"), "w"))
 
 # the whole of D, with the box drawn and the window's footprint filled
 KW = 1600; W2, H2 = KW // 2 + 1, int(KW * math.sqrt(3) / 2) + 1
