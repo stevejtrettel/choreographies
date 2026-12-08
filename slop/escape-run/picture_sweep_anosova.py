@@ -7,6 +7,8 @@
 # x < 0, outside D: flip left-right to match it.
 # Each pixel of D shows the nearest lattice point's pixel of the source picture; no start recomputed. K (pixels per
 # unit of D) so that a pixel step is at most one lattice spacing on 90% of the window's points.
+# Also clipped (Steve 2026-12-07): the largest axis-aligned rectangle of the box in which every pixel has data (in D,
+# in the window, and not outside the start domain: reason map colour 0), -clip.png.
 #   python slop/escape-run/picture_sweep_anosova.py [K]
 # -> pictures/2-3-4-sweep-15-anosova-{paper,reasons}.png (box of D around the window), 2-3-4-sweep-15-anosova-whole.png
 import os, sys, math
@@ -49,7 +51,7 @@ Wd, Hd = int((X1 - X0) * K) + 1, int((Y1 - Y0) * K) + 1
 print(f"K {K}: box x {X0:.4f}..{X1:.4f}, y {Y0:.4f}..{Y1:.4f}, {Wd} x {Hd} px")
 
 src = {k: np.asarray(Image.open(p).convert("RGB")) for k, p in SRC.items()}
-out = {k: np.empty((Hd, Wd, 3), np.uint8) for k in src}
+out = {k: np.empty((Hd, Wd, 3), np.uint8) for k in src}; valid = np.zeros((Hd, Wd), bool)
 CH = 256
 for r0 in range(0, Hd, CH):
     r = np.arange(r0, min(r0 + CH, Hd)); x, y = np.meshgrid(X0 + (np.arange(Wd) + .5) / K, Y1 - (r + .5) / K)
@@ -59,9 +61,29 @@ for r0 in range(0, Hd, CH):
     px = np.clip(a - a0, 0, a1 - a0); py = np.clip(b1 - b, 0, b1 - b0)
     for k in src:
         blk = np.where(ok[..., None], src[k][py, px], OUTSIDE[None, None, :]); blk[~inD] = 255; out[k][r0:r0 + len(r)] = blk
+    valid[r0:r0 + len(r)] = ok & np.any(src["reasons"][py, px] != (225, 225, 225), axis=-1)
 for k in out:
     p = os.path.join(root, "pictures", f"2-3-4-sweep-15-anosova-{k}.png"); Image.fromarray(out[k]).save(p, optimize=True)
     print(p, out[k].shape[1], "x", out[k].shape[0])
+
+def largest_rectangle(m):                             # (area, top, left, bottom, right) of the largest all-True rectangle
+    H, W = m.shape; hgt = np.zeros(W + 1, np.int64); best = (0, 0, 0, 0, 0)
+    for r in range(H):
+        hgt[:W] = np.where(m[r], hgt[:W] + 1, 0); hs = hgt.tolist(); st = []
+        for c, x in enumerate(hs):
+            start = c
+            while st and st[-1][1] >= x:
+                i, y = st.pop(); A = y * (c - i)
+                if A > best[0]: best = (A, r - y + 1, i, r, c - 1)
+                start = i
+            st.append((start, x))
+    return best
+A, t, l, b_, r_ = largest_rectangle(valid)
+print(f"largest rectangle with data everywhere: {r_ - l + 1} x {b_ - t + 1} px, D x {X0 + l / K:.5f}..{X0 + (r_ + 1) / K:.5f}, "
+      f"y {Y1 - (b_ + 1) / K:.5f}..{Y1 - t / K:.5f}; {100 * A / valid.sum():.1f}% of the pixels with data")
+for k in out:
+    p = os.path.join(root, "pictures", f"2-3-4-sweep-15-anosova-{k}-clip.png"); Image.fromarray(out[k][t:b_ + 1, l:r_ + 1]).save(p, optimize=True); print(p)
+CLIP = (X0 + l / K, X0 + (r_ + 1) / K, Y1 - (b_ + 1) / K, Y1 - t / K)
 
 # the whole of D, with the box drawn and the window's footprint filled
 KW = 1600; W2, H2 = KW // 2 + 1, int(KW * math.sqrt(3) / 2) + 1
@@ -72,4 +94,5 @@ W = Image.fromarray(im); d = ImageDraw.Draw(W)
 d.arc([-1.5 * KW, H2 - KW, 0.5 * KW, H2 + KW], 270, 360, fill=(16, 19, 26), width=3)        # the arc (x + 1/2)^2 + y^2 = 1
 d.line([0, H2 - 1, W2 - 1, H2 - 1], fill=(16, 19, 26), width=3); d.line([1, 0, 1, H2], fill=(16, 19, 26), width=3)
 d.rectangle([X0 * KW, H2 - Y1 * KW, X1 * KW, H2 - Y0 * KW], outline=(200, 40, 40), width=3)
+d.rectangle([CLIP[0] * KW, H2 - CLIP[3] * KW, CLIP[1] * KW, H2 - CLIP[2] * KW], outline=(40, 90, 200), width=2)
 p = os.path.join(root, "pictures", "2-3-4-sweep-15-anosova-whole.png"); W.save(p); print(p, W.size)
