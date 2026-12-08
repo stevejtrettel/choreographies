@@ -1805,3 +1805,13 @@ upright in D, P marked. Of 6,583,200 starts in the window (counts = area fractio
 (main or 1e4 rerun) 12.07%; chaotic then escaped in the free run 74.96%; chaotic and still bound at 2e4 1.32% (87,045,
 1.73% of the chaotic starts; they hug the island's edge); stable 1.21%; skipped interior 10.44%. P lands on D at
 (0.07700356, 0), the frequencies.jl X0 (map error 3e-13). Also pictures/2-3-4-sweep-15-reasons-P.png (disc, P ringed, zoom).
+
+### Escape times and "bound at T", in D (2026-12-07)
+
+Steve: a heat map of when each start escaped; "bound at 5k? 4k?". slop/escape-run/picture_sweep_times_anosova.py ->
+pictures/2-3-4-sweep-15-anosova-times{,-legend}.png, -bound.png (six panels), -times.txt. Escape time: main run or 1e4
+rerun if it escaped there, else the free run's (fresh run from t = 0, to 2e4). Computed starts bound at t (of 6,583,200;
+the 687,280 skipped interior extra): 1000 13.43%, 2000 7.79%, 4000 5.11%, 5000 4.52%, 1e4 3.20%, 2e4 2.53%. Escape-time
+percentiles of the escapes seen: 10% 105, 50% 288, 90% 1228, 99% 8778. The slow escapes (t > 3000) sit in two places:
+the band between the island's two upper lobes, and the left flank of the lower lobe. Stable starts (bound at 1e4) not run
+further: counted bound at 2e4.
