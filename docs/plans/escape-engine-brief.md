@@ -1797,3 +1797,11 @@ README.md; script slop/escape-run/export_sweep_starts.py. Counts: 5,895,920 comp
 chaotic, 432,818 undecided, 0 failed) + 687,280 skipped interior. Every undecided start was rerun to 1e4; free runs =
 all 5,021,828 chaotic starts (main 4,671,585 + rerun 350,243). P = (−0.755058, 1.195779) is on the rim (a ≈ −17495,
 b ≈ 27707, tile 12): every computed start within 2 spacings is bound to 1e4, largest stretch 3e4..2e5 (black).
+
+### The sweep split by the free run, in D (2026-12-07)
+
+For the Mac agent: pictures/2-3-4-sweep-15-anosova-free{,-legend}.png and .txt (slop/escape-run/picture_sweep_free_anosova.py),
+upright in D, P marked. Of 6,583,200 starts in the window (counts = area fractions, Lambert is equal-area): escaped
+(main or 1e4 rerun) 12.07%; chaotic then escaped in the free run 74.96%; chaotic and still bound at 2e4 1.32% (87,045,
+1.73% of the chaotic starts; they hug the island's edge); stable 1.21%; skipped interior 10.44%. P lands on D at
+(0.07700356, 0), the frequencies.jl X0 (map error 3e-13). Also pictures/2-3-4-sweep-15-reasons-P.png (disc, P ringed, zoom).
