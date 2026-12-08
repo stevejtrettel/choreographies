@@ -111,10 +111,10 @@ ROWS = [   # label, page turn ALPHA (degrees); panels outer -> deepest: (source 
         (None, None, "fourth zoom: frame to draw in E1z"),
     ]),
     ("1:2:2", 90 - 48.1897, [                          # theta13 of escape-disc-1-2-2-*.txt (run as 2,2,1)
-        (("reasons", (2, 2, 1), "2-2-1-level-10", 10), (10, -526, -36, -685, -45), None),     # level 11 run under way
+        (("reasons", (2, 2, 1), "region-B-1-2-2", 11), (11, -1052, -72, -1370, -90), None),
         (("reasons", (2, 2, 1), "region-S-1-2-2", 13), (13, -3312, -2184, -3672, -2256), None),
         (("reasons", (2, 2, 1), "region-S2-1-2-2", 16), (16, -23800, -22864, -25400, -24072), None),
-        (None, None, "fourth zoom: frame to draw in S2"),
+        (None, (19, -186796, -185995, -198804, -198003), "S3, level 19: queued"),
     ]),
 ]
 
