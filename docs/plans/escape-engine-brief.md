@@ -1819,3 +1819,4 @@ further: counted bound at 2e4.
   ETA of 20:35 was wrong: a mid-run count read the wrong number). reasons/region-E1z2-equal: escaped 20.3%, chaotic
   78.6% (+0.9% pink), stable 0.16%. In the zoom figure as the fourth equal-mass panel: both rows complete. Queue on
   X2-2-3-4 (resumed 21:29), then B-2-3-4.
+- Final zoom figure for the paper (2026-12-07): FINAL=1 python slop/escape-run/paper_zoom_figure.py -> pictures/paper/zoom-figure.png (3770 x 1910, no row labels, rows 30 px apart). Palette switched to the paper's order (lightest blue, middle green, heaviest orange); the paper pictures already set it themselves.

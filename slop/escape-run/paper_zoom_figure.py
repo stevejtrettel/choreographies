@@ -11,6 +11,7 @@
 # outer panel the largest such box inside its window that contains the next panel's box, as near the window's centre
 # as that allows. The frame drawn in a panel is exactly the next panel's box.
 #   python slop/escape-run/paper_zoom_figure.py      -> output/escape-engine/pictures/paper/zoom-figure-trial.png
+#   FINAL=1 python slop/escape-run/paper_zoom_figure.py   -> .../paper/zoom-figure.png (no row labels: the paper's)
 # Pictures as the zoom picker draws them (zoom_picker.draw: paper colours by (mass, body), faded by P; stable black).
 import os, sys, math, importlib.util
 import numpy as np
@@ -119,22 +120,24 @@ ROWS = [   # label, page turn ALPHA (degrees); panels outer -> deepest: (source 
 ]
 
 if __name__ == "__main__":
+    FINAL = os.environ.get("FINAL") == "1"               # the paper's version (Steve 2026-12-07): no row labels, rows GAP apart
+    LAB, RG = (0, GAP) if FINAL else (40, ROWGAP)
     N = max(len(p) for _, _, p in ROWS)
-    W = 2 * MARGIN + N * PW + (N - 1) * GAP; H = 2 * MARGIN + len(ROWS) * (PH + 40) + (len(ROWS) - 1) * ROWGAP
+    W = 2 * MARGIN + N * PW + (N - 1) * GAP; H = 2 * MARGIN + len(ROWS) * (PH + LAB) + (len(ROWS) - 1) * RG
     sheet = Image.new("RGB", (W, H), "white"); dr = ImageDraw.Draw(sheet)
     for r, (label, alpha, panels) in enumerate(ROWS):
         T = Turn(alpha); n = len(panels); crops = [None] * n
         for i in reversed(range(n)):
             if panels[i][1]: crops[i] = fit(T, window(*panels[i][1]), crops[i + 1] if i < n - 1 else None)
-        y = MARGIN + r * (PH + 40 + ROWGAP)
-        dr.text((MARGIN, y), f"{label}  (turned {alpha:+.2f} degrees, as the paper's disc)", fill=(16, 19, 26), font=font(30))
+        y = MARGIN + r * (PH + LAB + RG)
+        if not FINAL: dr.text((MARGIN, y), f"{label}  (turned {alpha:+.2f} degrees, as the paper's disc)", fill=(16, 19, 26), font=font(30))
         for i, (src, win, ph) in enumerate(panels):
             p = placeholder(ph) if src is None else render(T, source(src[0], *src[1:]), crops[i])
             if i < n - 1 and crops[i + 1]: frame(p, crops[i], crops[i + 1])
-            sheet.paste(p, (MARGIN + i * (PW + GAP), y + 40))
+            sheet.paste(p, (MARGIN + i * (PW + GAP), y + LAB))
             if crops[i]:
                 X0, X1, Y0, Y1 = crops[i]; L = win[0]; h = math.sqrt(2) / 2 ** L
                 print(f"{label} panel {i + 1}: page box {(X1 - X0) / h:.0f} points of level {L} across"
                       + (f", {(X1 - X0) / (crops[i + 1][1] - crops[i + 1][0]):.1f}x the next" if i < n - 1 and crops[i + 1] else ""))
-    out = os.path.join(root, "pictures", "paper", "zoom-figure-trial" + ("" if ASPECT == 1 else f"-aspect-{ASPECT:g}") + ".png"); os.makedirs(os.path.dirname(out), exist_ok=True)
+    out = os.path.join(root, "pictures", "paper", ("zoom-figure" if FINAL else "zoom-figure-trial") + ("" if ASPECT == 1 else f"-aspect-{ASPECT:g}") + ".png"); os.makedirs(os.path.dirname(out), exist_ok=True)
     sheet.save(out); print(out, sheet.size)
