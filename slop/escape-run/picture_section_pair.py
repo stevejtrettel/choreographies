@@ -11,9 +11,11 @@ from PIL import Image, ImageDraw, ImageFont
 Image.MAX_IMAGE_PIXELS = None
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "output", "escape-engine")
 S = os.path.join(root, "runs", "masses-2-3-4", "section-examples-100k")
-ORBITS = [  # (L, a, b), title, dark colour, light colour
-    ((14, -8565, 13529), "Quasi-periodic", (60, 20, 110), (205, 190, 238)),
-    ((15, -17859, 27067), "Chaotic, still bound", (150, 15, 45), (245, 190, 200)),
+ORBITS = [  # start: (L, a, b) lattice, or ("D", x, y) in D (= the island render's coordinates); title; dark, light colour
+    # 2026-12-07, Steve: both deep inside the island, from the Dec 6 render's pass 1 (frequencies on the whole island;
+    # the sweep measured them only near the edge). Depth = grid steps (h 1.25e-4) to the nearest escaping start; max 59.
+    (("D", "0.073625", "0.008250"), "Quasi-periodic (deep inside)", (60, 20, 110), (205, 190, 238)),    # depth 56, drift -9.4
+    (("D", "0.069250", "0.010250"), "Chaotic band (inside)", (150, 15, 45), (245, 190, 200)),          # depth 26, drift -2.9 (render) / -3.3 (here); (0.067625, 0.013500): depth 14, drift -2.3 / -2.8
 ]
 P_ = 700; M = 60; TILT = 55
 
@@ -59,15 +61,17 @@ k = P_ / max(isl.size); isl_s = isl.resize((round(isl.width * k), round(isl.heig
 box = (G["X0"] + G["left"] / G["K"], G["X0"] + (G["right"] + 1) / G["K"], G["Y1"] - (G["bottom"] + 1) / G["K"], G["Y1"] - G["top"] / G["K"])
 
 im = Image.new("RGB", (3 * P_ + 4 * M, P_ + 2 * M), "white"); d = ImageDraw.Draw(im); y0 = M
-for i, ((L, a, b), title, dark, light) in enumerate(ORBITS):
-    P = np.loadtxt(os.path.join(S, f"section-{L}-{a}-{b}.txt")); x0 = M + i * (P_ + M)
+tag = lambda st: "-".join(map(str, st[1:] if st[0] == "D" else st))
+for i, (st, title, dark, light) in enumerate(ORBITS):
+    P = np.loadtxt(os.path.join(S, f"section-{tag(st)}.txt")); x0 = M + i * (P_ + M)
     projected(d, x0, y0, P, dark, light); d.text((x0, y0 - 12), title, fill=dark, font=font(30), anchor="ls")
 x0 = M + 2 * (P_ + M); im.paste(isl_s, (x0, y0)); d.rectangle([x0, y0, x0 + isl_s.width, y0 + isl_s.height], outline=(170, 170, 170), width=2)
 d.text((x0, y0 - 12), "Where they start in the island", fill=(16, 19, 26), font=font(30), anchor="ls")
-for (L, a, b), title, dark, light in ORBITS:
-    t, err = in_D(L, a, b, box)
+for st, title, dark, light in ORBITS:
+    if st[0] == "D": t, err = complex(float(st[1]), float(st[2])), 0.0
+    else: t, err = in_D(*st, box)
     col = (t.real - G["X0"]) * G["K"] - 0.5 - G["left"]; row = (G["Y1"] - t.imag) * G["K"] - 0.5 - G["top"]
-    print(f"{title}: start {L} {a} {b} -> D ({t.real:.6f}, {t.imag:.6f}), clip pixel ({col:.0f}, {row:.0f}); map error {err:.1e} lattice spacings")
+    print(f"{title}: start {st} -> D ({t.real:.6f}, {t.imag:.6f}), clip pixel ({col:.0f}, {row:.0f}); map error {err:.1e} lattice spacings")
     px, py = x0 + col * k, y0 + row * k
     d.ellipse([px - 13, py - 13, px + 13, py + 13], fill="white"); d.ellipse([px - 9, py - 9, px + 9, py + 9], fill=dark)
 out = os.path.join(root, "pictures", "2-3-4-section-pair-island.png"); im.save(out); print(out, im.size)
