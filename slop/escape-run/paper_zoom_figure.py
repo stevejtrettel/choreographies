@@ -91,7 +91,7 @@ def render(T, src, C):
 def frame(panel, C, inner):
     d = ImageDraw.Draw(panel); sx = PW / (C[1] - C[0]); sy = PH / (C[3] - C[2])
     r = [(inner[0] - C[0]) * sx, (C[3] - inner[3]) * sy, (inner[1] - C[0]) * sx, (C[3] - inner[2]) * sy]
-    d.rectangle(r, outline="white", width=7); d.rectangle(r, outline=(16, 19, 26), width=3)
+    d.rectangle(r, outline="white", width=11); d.rectangle(r, outline=(16, 19, 26), width=5)   # thickened (Steve)
 
 def font(size):
     for f in ("arial.ttf", "DejaVuSans.ttf"):

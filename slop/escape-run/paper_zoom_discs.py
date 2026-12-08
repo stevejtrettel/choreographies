@@ -16,6 +16,6 @@ for label, alpha, panels in pf.ROWS:
     disc = DISCS[label]; D = pf.on_white(Image.open(os.path.join(pf.root, "pictures", "paper", disc + ".png")).convert("RGBA"))
     S = D.width; X0, X1, Y0, Y1 = [c / math.sqrt(2) for c in crops[0]]
     r = [(X0 + 1) / 2 * S, (1 - Y1) / 2 * S, (X1 + 1) / 2 * S, (1 - Y0) / 2 * S]
-    d = ImageDraw.Draw(D); d.rectangle(r, outline="white", width=9); d.rectangle(r, outline=(16, 19, 26), width=4)
+    d = ImageDraw.Draw(D); d.rectangle(r, outline="white", width=13); d.rectangle(r, outline=(16, 19, 26), width=6)   # thickened (Steve)
     out = os.path.join(pf.root, "pictures", "paper", disc + "-zoom-square.png"); D.save(out)
     print(f"{label}: square {r[2] - r[0]:.0f} px of {S} at ({r[0]:.0f}, {r[1]:.0f}) -> {out}")
